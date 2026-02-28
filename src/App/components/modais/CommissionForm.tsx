@@ -1,0 +1,289 @@
+import React, { useEffect, useState, useImperativeHandle, forwardRef } from 'react'
+import { Modal, Form, Input, Select, Switch, Row, Col, Button, message } from 'antd'
+import type { Commission } from '../../../services/commissionService'
+import { createCommission, updateCommission } from '../../../services/commissionService'
+import { getProperties, Property } from '../../../services/propertyService'
+import { getCustomers, Customer } from '../../../services/customerService'
+import { getUsers } from '../../../services/userService'
+import { getCompanies, Company } from '../../../services/companyService'
+import { User, ProfileType } from '../../../types/auth'
+import InputMoney from '../inputs/inputMoney/InputMoney'
+import PersonAddIcon from '@mui/icons-material/PersonAdd'
+
+interface Props {
+  open: boolean
+  onCancel: () => void
+  onSaved?: (commission: Commission) => void
+  initialValues?: Commission | null
+  currentUser: User | null
+  onOpenCustomerModal: () => void
+  onCustomerAdded?: (customer: Customer) => void
+}
+
+export interface CommissionFormRef {
+  handleNewCustomerAdded: (customer: Customer) => void
+}
+
+const CommissionForm = forwardRef<CommissionFormRef, Props>(({
+  open,
+  onCancel,
+  onSaved,
+  initialValues,
+  currentUser,
+  onOpenCustomerModal,
+  onCustomerAdded
+}, ref) => {
+  const [form] = Form.useForm()
+  const [loading, setLoading] = useState(false)
+  const [properties, setProperties] = useState<Property[]>([])
+  const [customers, setCustomers] = useState<Customer[]>([])
+  const [users, setUsers] = useState<User[]>([])
+  const [companies, setCompanies] = useState<Company[]>([])
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null)
+
+  const isAdmin = currentUser?.profileType === ProfileType.ADMIN
+  const isBroker = currentUser?.profileType === ProfileType.BROKER
+
+  const handleNewCustomerAdded = (newCustomer: Customer) => {
+    console.log('Novo cliente adicionado no CommissionForm:', newCustomer)
+    // Atualiza lista local de clientes
+    setCustomers(prev => [newCustomer, ...prev])
+    // Auto-seleciona o novo cliente
+    form.setFieldsValue({ customerId: newCustomer.id })
+    // Propaga para o componente pai se necessário
+    if (onCustomerAdded) {
+      onCustomerAdded(newCustomer)
+    }
+  }
+
+  useImperativeHandle(ref, () => ({
+    handleNewCustomerAdded
+  }))
+
+  useEffect(() => {
+    if (open) {
+      fetchSelectData()
+      if (initialValues) {
+        setSelectedCompanyId(initialValues.property?.companyId?.toString() || null)
+        loadPropertiesForCompany(initialValues.property?.companyId?.toString())
+        form.setFieldsValue({
+          userId: isBroker ? currentUser?.id : initialValues.userId,
+          companyId: initialValues.property?.companyId,
+          propertyId: initialValues.propertyId,
+          customerId: initialValues.customerId,
+          vgv: initialValues.vgv,
+          brokerCommissionPercent: initialValues.brokerCommissionPercent?.toString().replace('.', ','),
+          propertyCommissionPercent: initialValues.propertyCommissionPercent?.toString().replace('.', ','),
+          status: initialValues.status,
+        })
+      } else {
+        form.setFieldsValue({
+          status: true,
+          userId: isBroker ? currentUser?.id : undefined
+        })
+        setSelectedCompanyId(null)
+      }
+    }
+  }, [open, initialValues, currentUser, isBroker])
+
+  const fetchSelectData = async () => {
+    setLoading(true)
+    try {
+      const [comps, custs, usersData] = await Promise.all([
+        getCompanies(),
+        getCustomers(),
+        getUsers()
+      ])
+      setCompanies(comps)
+      setCustomers(custs)
+      setUsers(usersData)
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const loadPropertiesForCompany = async (companyId?: string) => {
+    if (!companyId) return
+    setLoading(true)
+    try {
+      const props = await getProperties()
+      setProperties(props.filter(p => String(p.companyId) === String(companyId)))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleCompanyChange = async (companyId: string) => {
+    setSelectedCompanyId(companyId)
+    await loadPropertiesForCompany(companyId)
+    form.setFieldsValue({ propertyId: undefined })
+  }
+
+  const handleFinish = async (values: any) => {
+    setLoading(true)
+    try {
+      const parseBrazilianNumber = (value: string | number): number => {
+        if (typeof value === 'number') return value
+        if (!value) return 0
+        const cleaned = value.toString().replace(/[^\d,.]/g, '')
+        return parseFloat(cleaned.replace(',', '.'))
+      }
+
+      const formattedValues = {
+        ...values,
+        ...(initialValues?.id ? { id: initialValues.id } : {}),
+        userId: isBroker ? currentUser?.id : values.userId,
+        brokerCommissionPercent: parseBrazilianNumber(values.brokerCommissionPercent),
+        propertyCommissionPercent: parseBrazilianNumber(values.propertyCommissionPercent),
+        vgv: typeof values.vgv === 'string' ? parseBrazilianNumber(values.vgv) : values.vgv
+      }
+
+      if (initialValues) {
+        const updated = await updateCommission(formattedValues)
+        message.success('Comissão atualizada com sucesso!')
+        onSaved && updated && onSaved(updated as Commission)
+      } else {
+        const created = await createCommission({ ...formattedValues, status: true })
+        if (created?.id && Number(created.id) > 0) {
+          message.success('Comissão cadastrada com sucesso!')
+          onSaved && onSaved(created)
+        } else {
+          message.error('Erro ao cadastrar comissão')
+          return
+        }
+      }
+      onCancel()
+      form.resetFields()
+    } catch (e) {
+      console.error('Erro ao salvar comissão:', e)
+      message.error('Erro ao salvar comissão')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <Modal
+      title={initialValues ? 'Editar Comissão' : 'Cadastrar Comissão'}
+      open={open}
+      onCancel={() => {
+        onCancel()
+        form.resetFields()
+      }}
+      onOk={() => form.submit()}
+      okText={initialValues ? 'Salvar' : 'Cadastrar'}
+      cancelText="Cancelar"
+      width={500}
+      confirmLoading={loading}
+      destroyOnClose={false}
+    >
+      <Form form={form} layout="vertical" onFinish={handleFinish}>
+        {isAdmin && (
+          <Form.Item name="userId" label="Corretor" rules={[{ required: true, message: 'Selecione o corretor' }]}>
+            <Select placeholder="Selecione">
+              {users.map(u => (
+                <Select.Option key={u.id} value={u.id}>{u.name}</Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+        )}
+        {isBroker && (
+          <Form.Item label="Corretor">
+            <Input value={currentUser?.name} disabled />
+          </Form.Item>
+        )}
+        <Form.Item name="companyId" label="Construtora" rules={[{ required: true, message: 'Selecione a construtora' }]}>
+          <Select placeholder="Selecione" onChange={handleCompanyChange} value={selectedCompanyId}>
+            {companies.map(c => (
+              <Select.Option key={c.id} value={c.id}>{c.name}</Select.Option>
+            ))}
+          </Select>
+        </Form.Item>
+        <Form.Item name="propertyId" label="Empreendimento" rules={[{ required: true, message: 'Selecione o empreendimento' }]}>
+          <Select placeholder="Selecione">
+            {properties.map(p => (
+              <Select.Option key={p.id} value={p.id}>{p.name}</Select.Option>
+            ))}
+          </Select>
+        </Form.Item>
+        <Form.Item name="customerId" label="Cliente" rules={[{ required: true, message: 'Selecione o cliente' }]}>
+          <Row gutter={8}>
+            <Col flex="auto">
+              <Select
+                placeholder="Selecione"
+                value={form.getFieldValue('customerId')}
+                onChange={(value) => form.setFieldValue('customerId', value)}
+              >
+                {customers.map(c => (
+                  <Select.Option key={c.id} value={c.id}>{c.name}</Select.Option>
+                ))}
+              </Select>
+            </Col>
+            <Col>
+              <Button
+                type="link"
+                icon={<PersonAddIcon />}
+                onClick={onOpenCustomerModal}
+              />
+            </Col>
+          </Row>
+        </Form.Item>
+        <Form.Item name="vgv" label="VGV" rules={[{ required: true, message: 'Informe o VGV' }]}>
+          <InputMoney
+            value={form.getFieldValue('vgv') || 0}
+            onChange={val => form.setFieldValue('vgv', val)}
+          />
+        </Form.Item>
+
+        <Row gutter={16}>
+          <Col span={12}>
+            <Form.Item
+              name="propertyCommissionPercent"
+              label="% Comissão Imóvel"
+              rules={[
+                { required: true, message: 'Informe a comissão' },
+                {
+                  pattern: /^\d{1,3}([.,]\d{1,2})?$/,
+                  message: 'Valor deve ser entre 0 e 100, com até 2 casas decimais'
+                }
+              ]}
+            >
+              <Input
+                placeholder="Ex: 5,00 ou 5.5"
+                onChange={(e) => form.setFieldValue('propertyCommissionPercent', e.target.value)}
+              />
+            </Form.Item>
+          </Col>
+          <Col span={12}>
+            <Form.Item
+              name="brokerCommissionPercent"
+              label="% Comissão Corretor"
+              rules={[
+                { required: true, message: 'Informe a comissão' },
+                {
+                  pattern: /^\d{1,3}([.,]\d{1,2})?$/,
+                  message: 'Valor deve ser entre 0 e 100, com até 2 casas decimais'
+                }
+              ]}
+            >
+              <Input
+                placeholder="Ex: 50,00 ou 50.5"
+                onChange={(e) => form.setFieldValue('brokerCommissionPercent', e.target.value)}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
+
+        <Form.Item name="status" label="Status" valuePropName="checked">
+          <Switch defaultChecked={true} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  )
+})
+
+CommissionForm.displayName = 'CommissionForm'
+
+export default CommissionForm

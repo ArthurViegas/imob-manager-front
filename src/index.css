@@ -1,0 +1,59 @@
+/* Reset básico e box-sizing */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* Fonte base elegante e minimalista */
+html, body, #root {
+  height: 100%;
+  width: 100%;
+  font-family: 'Inter', 'Roboto', 'Segoe UI', Arial, sans-serif;
+  background: #f0f2f5;
+  color: #222;
+  min-height: 100vh;
+}
+
+/* Remove scroll horizontal */
+body {
+  overflow-x: hidden;
+  background: #f0f2f5;
+}
+
+/* Suaviza fontes */
+body, input, button, textarea {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Remove outline padrão em botões e inputs, mas mantém acessibilidade */
+button:focus,
+input:focus {
+  outline: 2px solid #1890ff;
+  outline-offset: 2px;
+}
+
+/* Ajuste para o antd e MUI coexistirem */
+.ant-btn, .MuiButton-root {
+  font-family: inherit;
+}
+
+/* Scrollbar minimalista */
+::-webkit-scrollbar {
+  width: 8px;
+  background: #e0e0e0;
+}
+::-webkit-scrollbar-thumb {
+  background: #bdbdbd;
+  border-radius: 4px;
+}
+
+/* Responsividade para telas pequenas */
+@media (max-width: 600px) {
+  html, body, #root {
+    font-size: 15px;
+  }
+}

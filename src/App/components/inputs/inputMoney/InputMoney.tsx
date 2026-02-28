@@ -1,0 +1,50 @@
+import { useEffect, useState } from "react";
+import { Input } from "antd";
+
+interface InputMoneyProps {
+  value?: number;
+  onChange: (value: number) => void;
+  addonBefore?: string;
+}
+
+const formatToBRL = (value: number): string => {
+  return value.toLocaleString("pt-BR", { 
+    style: "currency", 
+    currency: "BRL", 
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+};
+
+const parseValue = (input: string): number => {
+  const numericValue = input.replace(/\D/g, ""); // Remove tudo que não for número
+  return numericValue ? parseFloat(numericValue) / 100 : 0; // Ajusta para centavos
+};
+
+const InputMoney: React.FC<InputMoneyProps> = ({ value = 0, onChange, addonBefore = "R$" }) => {
+  const [displayValue, setDisplayValue] = useState<string>(formatToBRL(value));
+
+  useEffect(() => {
+    setDisplayValue(formatToBRL(value));
+  }, [value]);
+
+  const handleOnChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const newValue = parseValue(event.target.value);
+    
+    // Arredondar corretamente para duas casas decimais
+    const roundedValue = Math.round(newValue * 100) / 100;
+
+    setDisplayValue(formatToBRL(roundedValue));
+    onChange(roundedValue);
+  };
+
+  return (
+    <Input
+      // addonBefore={addonBefore}
+      value={displayValue}
+      onChange={handleOnChange}
+    />
+  );
+};
+
+export default InputMoney;

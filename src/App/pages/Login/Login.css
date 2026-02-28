@@ -1,0 +1,13 @@
+.login-container {
+  min-height: 100vh;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  background: #f0f2f5;
+  padding-right: 10vw;
+}
+
+.login-card {
+  width: 350px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}

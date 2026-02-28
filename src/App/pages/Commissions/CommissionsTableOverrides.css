@@ -1,0 +1,7 @@
+.ant-table-filter-dropdown, .ant-dropdown, .ant-table-filter-dropdown .ant-dropdown-menu {
+  z-index: 2000 !important;
+}
+
+.ant-table-filter-dropdown {
+  /* position: fixed !important; */
+}
