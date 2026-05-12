@@ -9,14 +9,15 @@ const api = axios.create({
   },
 })
 
-export const login = async (email: string, password: string): Promise<AuthResponse> => {
+export interface LoginPayload {
+  tenantSlug: string
+  email: string
+  password: string
+}
+
+export const login = async (payload: LoginPayload): Promise<AuthResponse> => {
   try {
-    console.log(api)
-    const { data } = await api.post<AuthResponse>('/Auth', { 
-      email, 
-      password,
-      "profileType": 1
-    });
+    const { data } = await api.post<AuthResponse>('/Auth', payload);
     return data;
   } catch (error) {
     if (axios.isAxiosError(error)) {

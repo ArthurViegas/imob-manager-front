@@ -11,7 +11,14 @@ export enum ProfileType {
   BROKER = 2,
 }
 
+export interface TenantInfo {
+  organizationId: string
+  organizationSlug: string
+  organizationName: string
+}
+
 export interface AuthResponse {
   token: string
   user: User
+  tenant: TenantInfo
 }

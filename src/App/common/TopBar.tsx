@@ -16,7 +16,7 @@ interface AppBarProps {
 }
 
 const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile = false }) => {
-  const { logout, user } = useAuth();
+  const { logout, user, tenant } = useAuth();
   const [auth, setAuth] = useState(true);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const theme = useTheme();
@@ -99,8 +99,27 @@ const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile
         <Box sx={{
           display: "flex",
           justifyContent: "flex-end",
+          alignItems: "center",
+          gap: 2,
           ml: "auto"
         }}>
+          {tenant && (
+            <Box sx={{
+              textAlign: 'right',
+              mr: 1,
+              maxWidth: 220,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis'
+            }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 600, lineHeight: 1.2 }}>
+                {tenant.organizationName}
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                {tenant.organizationSlug}
+              </Typography>
+            </Box>
+          )}
           {auth && (
             <>
               <div>

@@ -14,6 +14,18 @@ api.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
+    const tenantRaw = localStorage.getItem('tenant')
+    if (tenantRaw) {
+      try {
+        const tenant = JSON.parse(tenantRaw)
+        if (tenant?.organizationSlug) {
+          config.headers['X-Tenant-Slug'] = tenant.organizationSlug
+        }
+      } catch (error) {
+        console.warn('Falha ao ler tenant do storage, limpando cache', error)
+        localStorage.removeItem('tenant')
+      }
+    }
     return config
   },
   (error) => {
@@ -29,6 +41,7 @@ api.interceptors.response.use(
       // Token inválido ou expirado
       localStorage.removeItem('token')
       localStorage.removeItem('user')
+      localStorage.removeItem('tenant')
       window.location.href = '/login'
     }
     return Promise.reject(error)

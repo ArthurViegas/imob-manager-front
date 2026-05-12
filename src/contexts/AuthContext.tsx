@@ -1,15 +1,18 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { AuthResponse, User } from '../types/auth'
+import type { AuthResponse, TenantInfo, User } from '../types/auth'
 import * as authService from '../services/authService'
+import { getTenantSlugFromHostname } from '../utils/tenant'
 
 interface AuthContextProps {
   user: User | null
   token: string | null
+  tenant: TenantInfo | null
   loading: boolean 
   authenticated: boolean
-  login: (email: string, password: string) => Promise<void>
+  login: (email: string, password: string, tenantSlugOverride?: string) => Promise<void>
   logout: () => void
+  detectedTenantSlug: string | null
 }
 
 export const AuthContext = createContext<AuthContextProps | undefined>(undefined)
@@ -17,6 +20,8 @@ export const AuthContext = createContext<AuthContextProps | undefined>(undefined
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null)
   const [token, setToken] = useState<string | null>(null)
+  const [tenant, setTenant] = useState<TenantInfo | null>(null)
+  const [detectedTenantSlug, setDetectedTenantSlug] = useState<string | null>(null)
   const [loading, setLoading] = useState(true) // inicia true para carregar do storage
   const [authenticated, setAuthenticated] = useState(false)
   const navigate = useNavigate()
@@ -25,15 +30,22 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const storedUser = localStorage.getItem('user')
     const storedToken = localStorage.getItem('token')
+    const storedTenant = localStorage.getItem('tenant')
+    const detectedSlug = getTenantSlugFromHostname(window.location.hostname)
+    setDetectedTenantSlug(detectedSlug)
     if (storedUser && storedToken) {
       try {
         setUser(JSON.parse(storedUser))
         setToken(storedToken)
+        if (storedTenant) {
+          setTenant(JSON.parse(storedTenant))
+        }
         setAuthenticated(true)
       } catch (e) {
         console.error('Erro ao carregar dados do usuário:', e)
         localStorage.removeItem('user')
         localStorage.removeItem('token')
+        localStorage.removeItem('tenant')
         setAuthenticated(false)
       }
     } else {
@@ -42,15 +54,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setLoading(false)
   }, [])
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string, tenantSlugOverride?: string) => {
     setLoading(true)
     try {
-      const res: AuthResponse = await authService.login(email, password)
+      const payloadTenant = tenantSlugOverride ?? detectedTenantSlug
+      if (!payloadTenant && !tenant?.organizationSlug) {
+        throw new Error('Tenant não identificado. Informe o slug manualmente.')
+      }
+      const res: AuthResponse = await authService.login({ tenantSlug: payloadTenant ?? tenant?.organizationSlug ?? '', email, password })
       setUser(res.user)
       setToken(res.token)
+      setTenant(res.tenant)
       setAuthenticated(true)
       localStorage.setItem('user', JSON.stringify(res.user))
       localStorage.setItem('token', res.token)
+      localStorage.setItem('tenant', JSON.stringify(res.tenant))
     } finally {
       setLoading(false)
     }
@@ -60,14 +78,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     console.log('Logging out')
     setUser(null)
     setToken(null)
+    setTenant(null)
     setAuthenticated(false)
     localStorage.removeItem('user')
     localStorage.removeItem('token')
+    localStorage.removeItem('tenant')
     navigate('/login')
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, authenticated, login, logout }}>
+    <AuthContext.Provider value={{ user, token, tenant, loading, authenticated, login, logout, detectedTenantSlug }}>
       {children}
     </AuthContext.Provider>
   )
@@ -77,4 +97,9 @@ export const useAuth = () => {
   const ctx = useContext(AuthContext)
   if (!ctx) throw new Error('useAuth deve ser usado dentro de AuthProvider')
   return ctx
+}
+
+export const useTenant = () => {
+  const { tenant } = useAuth()
+  return tenant
 }
