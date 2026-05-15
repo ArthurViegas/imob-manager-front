@@ -19,7 +19,9 @@ export interface Commission {
   saleCommission: number
   brokerCommission: number
   realStateCommission: number
+  bonus?: number
   status: boolean
+  createdAt: string
 }
 
 export const getCommissions = async (
@@ -30,8 +32,11 @@ export const getCommissions = async (
   if (params.pageSize) query.append('pageSize', params.pageSize.toString())
   if (params.orderBy) query.append('orderBy', params.orderBy)
   if (params.isDesc !== undefined) query.append('isDesc', params.isDesc ? 'true' : 'false')
-  if (params.name) query.append('name', params.name)
-  if (params.email) query.append('email', params.email)
+  if (params.customerName) query.append('customerName', params.customerName)
+  if (params.brokerName) query.append('brokerName', params.brokerName)
+  if (params.brokerId != null) query.append('brokerId', params.brokerId.toString())
+  if (params.companyName) query.append('companyName', params.companyName)
+  if (params.propertyName) query.append('propertyName', params.propertyName)
   const { data } = await api.get<PagedResult<Commission>>(`/commissions?${query.toString()}`)
   return data;
 }
@@ -44,4 +49,8 @@ export const createCommission = async (commission: Omit<Commission, 'id' | 'user
 export const updateCommission = async (commission: Omit<Commission, 'id' | 'user' | 'property' | 'customer'>) => {
   const { data } = await api.put(`/commissions`, commission)
   return data;
+}
+
+export const deleteCommission = async (id: number): Promise<void> => {
+  await api.delete(`/commissions/${id}`)
 }

@@ -12,15 +12,9 @@ const images = [
   'https://images.unsplash.com/photo-1465101046530-73398c7f28ca?auto=format&fit=crop&w=1200&q=80',
 ]
 
-interface LoginFormValues {
-  tenantSlug: string
-  email: string
-  password: string
-}
-
 const Login: React.FC = () => {
   const [bgIndex, setBgIndex] = useState(0)
-  const { login, loading, detectedTenantSlug } = useAuth()
+  const { login, loading } = useAuth()
   const [modalOpen, setModalOpen] = useState(false)
   const [recoverLoading, setRecoverLoading] = useState(false)
   const navigate = useNavigate()
@@ -32,9 +26,11 @@ const Login: React.FC = () => {
     return () => clearInterval(interval)
   }, [])
 
-  const handleFinish = async (values: LoginFormValues) => {
+  const handleFinish = async (values: { email: string; password: string }) => {
     try {
-      await login(values.email, values.password, values.tenantSlug)
+
+      console.log('entrou')
+      await login(values.email, values.password)
       notification.success({
         message: 'Login realizado com sucesso!',
         description: 'Bem-vindo ao Portal do Primeiro Imóvel.',
@@ -148,25 +144,6 @@ const Login: React.FC = () => {
               requiredMark={false}
               onFinish={handleFinish}
             >
-              {!detectedTenantSlug && (
-                <Form.Item
-                  label={<span style={{ color: '#444', fontWeight: 500 }}>Slug do Inquilino *</span>}
-                  name="tenantSlug"
-                  rules={[{ required: true, message: 'Informe o slug do seu portal!' }]}
-                >
-                  <Input
-                    style={{
-                      background: '#fafafa',
-                      color: '#222',
-                      borderColor: '#e0e0e0',
-                      borderRadius: 6,
-                      height: 44,
-                      textTransform: 'lowercase',
-                    }}
-                    placeholder="ex: minha-imobiliaria"
-                  />
-                </Form.Item>
-              )}
               <Form.Item
                 label={<span style={{ color: '#444', fontWeight: 500 }}>E-mail *</span>}
                 name="email"

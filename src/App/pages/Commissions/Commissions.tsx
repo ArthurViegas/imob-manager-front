@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useRef } from 'react'
-import { Table, Button, message, Row, Col, Typography, Tooltip } from 'antd'
-import { getCommissions, Commission } from '../../../services/commissionService'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { Table, Button, message, Modal, Row, Col, Typography, Tooltip } from 'antd'
+import { getCommissions, deleteCommission, Commission } from '../../../services/commissionService'
 import { getCustomers, Customer } from '../../../services/customerService'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
@@ -11,12 +11,44 @@ import './CommissionsTableOverrides.css'
 import CustomerModal from '../../components/modais/CustomerForm'
 import CommissionForm, { CommissionFormRef } from '../../components/modais/CommissionForm'
 import CommissionDetails from '../../components/modais/CommissionDetails'
-import { EyeOutlined, EditOutlined } from '@ant-design/icons'
+import { EyeOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons'
 
 const { Title } = Typography
 
 const formatDate = (iso?: string) =>
   iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '-'
+
+// ===== Group helpers =====
+const monthKeyFromIso = (iso?: string) => {
+  if (!iso) return 'unknown'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return 'unknown'
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  return `${y}-${m}` // yyyy-MM
+}
+
+const monthLabelFromKey = (key: string) => {
+  if (key === 'unknown') return 'Sem data'
+  const [yStr, mStr] = key.split('-')
+  const y = Number(yStr)
+  const m = Number(mStr)
+  const d = new Date(y, (m || 1) - 1, 1)
+  return d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+}
+
+type MonthGroupRow = {
+  id: string
+  __type: 'month'
+  monthKey: string
+  title: string
+  count: number
+  totalVgv: number
+  totalSaleCommission: number
+  totalBrokerCommission: number
+  totalRealStateCommission: number
+  rows: Commission[]
+}
 
 const CommissionsManagement: React.FC = () => {
   const { user } = useAuth()
@@ -38,8 +70,6 @@ const CommissionsManagement: React.FC = () => {
     pageSize: 10,
     orderBy: 'CREATEDAT',
     isDesc: true,
-    name: '',
-    email: '',
   })
 
   const [selectedCommission, setSelectedCommission] = useState<Commission | null>(null)
@@ -49,9 +79,7 @@ const CommissionsManagement: React.FC = () => {
     const fetchAll = async () => {
       setLoading(true)
       try {
-        const filterToUse = isBroker && user?.id
-          ? { ...filter, brokerId: user.id }
-          : filter
+        const filterToUse = isBroker && user?.id ? { ...filter, brokerId: user.id } : filter
         const paged: PagedResult<Commission> = await getCommissions(filterToUse)
         setCommissions(paged.rows)
         setPagination(prev => ({ ...prev, total: paged.rowCount }))
@@ -104,10 +132,37 @@ const CommissionsManagement: React.FC = () => {
     setDetailModalOpen(true)
   }
 
-  const handleCommissionSaved = async (commission: Commission) => {
-    const filterToUse = isBroker && user?.id
-      ? { ...filter, brokerId: user.id }
-      : filter
+  const handleDelete = (commission: Commission) => {
+    if (!isAdmin) return
+    const id = typeof commission.id === 'string' ? parseInt(commission.id, 10) : commission.id
+    if (Number.isNaN(id)) return
+
+    Modal.confirm({
+      title: 'Excluir comissão',
+      content: 'Tem certeza que deseja excluir esta comissão?',
+      okText: 'Excluir',
+      okType: 'danger',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        try {
+          await deleteCommission(id)
+          message.success('Comissão excluída com sucesso')
+          setDetailModalOpen(false)
+          setSelectedCommission(null)
+
+          const filterToUse = isBroker && user?.id ? { ...filter, brokerId: user.id } : filter
+          const paged = await getCommissions(filterToUse)
+          setCommissions(paged.rows)
+          setPagination(prev => ({ ...prev, total: paged.rowCount }))
+        } catch (e) {
+          message.error('Erro ao excluir comissão')
+        }
+      },
+    })
+  }
+
+  const handleCommissionSaved = async (_commission: Commission) => {
+    const filterToUse = isBroker && user?.id ? { ...filter, brokerId: user.id } : filter
     const updatedData = await getCommissions(filterToUse)
     setCommissions(updatedData.rows)
     setModalOpen(false)
@@ -115,69 +170,100 @@ const CommissionsManagement: React.FC = () => {
   }
 
   const handleCustomerSaved = (customer: Customer) => {
-    console.log('Cliente salvo na tela principal:', customer)
-    // Atualiza a lista de clientes no estado da página
     setCustomers(prev => {
       const filtered = prev.filter(c => c.id !== customer.id)
       return [customer, ...filtered]
     })
     setCustomerModalOpen(false)
-    
-    // Chama o método do CommissionForm através da ref
+
     if (commissionFormRef.current) {
       commissionFormRef.current.handleNewCustomerAdded(customer)
     }
   }
 
-  const columns = (onEdit: (commission: Commission) => void, isAdmin: boolean, isBroker: boolean) => {
+  // ===== Group commissions by month =====
+  const groupedRows: MonthGroupRow[] = useMemo(() => {
+    const map = new Map<string, Commission[]>()
+    for (const c of commissions) {
+      const key = monthKeyFromIso(c.createdAt)
+      map.set(key, [...(map.get(key) ?? []), c])
+    }
+
+    const monthKeys = Array.from(map.keys()).sort((a, b) => b.localeCompare(a))
+
+    return monthKeys.map((key) => {
+      const rows = map.get(key) ?? []
+      const totalVgv = rows.reduce((sum, r) => sum + (r.vgv ?? 0), 0)
+      const totalSaleCommission = rows.reduce((sum, r) => sum + (r.saleCommission ?? 0), 0)
+      const totalBrokerCommission = rows.reduce((sum, r) => sum + (r.brokerCommission ?? 0), 0)
+      const totalRealStateCommission = rows.reduce((sum, r) => sum + (r.realStateCommission ?? 0), 0)
+
+      return {
+        id: `month-${key}`,
+        __type: 'month',
+        monthKey: key,
+        title: monthLabelFromKey(key),
+        count: rows.length,
+        totalVgv,
+        totalSaleCommission,
+        totalBrokerCommission,
+        totalRealStateCommission,
+        rows,
+      }
+    })
+  }, [commissions])
+
+  // ===== Inner (expanded) columns: your normal commission table =====
+  const commissionColumns = useMemo(() => {
     return [
       {
         title: 'Data',
         dataIndex: 'createdAt',
         key: 'createdAt',
-        render: (value: string) => formatDate(value)
+        render: (value: string) => formatDate(value),
       },
-      ...(isAdmin ? [{
-        title: 'Corretor',
-        dataIndex: ['user', 'name'],
-        key: 'user',
-        render: (_: any, record: Commission) => record.user?.name || '-'
-      }] : []),
+      ...(isAdmin
+        ? [
+            {
+              title: 'Corretor',
+              dataIndex: ['user', 'name'],
+              key: 'user',
+              render: (_: any, record: Commission) => record.user?.name || '-',
+            },
+          ]
+        : []),
       {
         title: 'Cliente',
         dataIndex: ['customer', 'name'],
         key: 'customer',
-        render: (_: any, record: Commission) => record.customer?.name || '-'
+        render: (_: any, record: Commission) => record.customer?.name || '-',
       },
       {
         title: 'Empreendimento',
         dataIndex: ['property', 'name'],
         key: 'property',
-        render: (_: any, record: Commission) => record.property?.name || '-'
+        render: (_: any, record: Commission) => record.property?.name || '-',
       },
       {
         title: 'VGV',
         dataIndex: 'vgv',
         key: 'vgv',
-        render: (value: number) => formatBRL(value)
+        render: (value: number) => formatBRL(value),
       },
       {
         title: 'Comissão Total',
-        dataIndex: 'SaleCommission',
         key: 'saleCommission',
-        render: (_: any, record: Commission) => formatBRL(record.saleCommission ?? 0)
+        render: (_: any, record: Commission) => formatBRL(record.saleCommission ?? 0),
       },
       {
         title: 'Comissão Corretor',
-        dataIndex: 'BrokerCommission',
         key: 'brokerCommission',
-        render: (_: any, record: Commission) => formatBRL(record.brokerCommission ?? 0)
+        render: (_: any, record: Commission) => formatBRL(record.brokerCommission ?? 0),
       },
       {
         title: 'Comissão Imobiliária',
-        dataIndex: 'RealStateCommission',
         key: 'realStateCommission',
-        render: (_: any, record: Commission) => formatBRL(record.realStateCommission ?? 0)
+        render: (_: any, record: Commission) => formatBRL(record.realStateCommission ?? 0),
       },
       {
         title: 'Ações',
@@ -192,21 +278,65 @@ const CommissionsManagement: React.FC = () => {
                 aria-label="Detalhes"
               />
             </Tooltip>
+
             {(isAdmin || (isBroker && record.userId === user?.id)) && (
               <Tooltip title="Editar">
                 <Button
                   type="text"
                   icon={<EditOutlined />}
-                  onClick={() => onEdit(record)}
+                  onClick={() => handleEdit(record)}
                   aria-label="Editar"
                 />
               </Tooltip>
             )}
+
+            {isAdmin && (
+              <Tooltip title="Excluir">
+                <Button
+                  type="text"
+                  danger
+                  icon={<DeleteOutlined />}
+                  onClick={() => handleDelete(record)}
+                  aria-label="Excluir"
+                />
+              </Tooltip>
+            )}
           </div>
-        )
-      }
+        ),
+      },
     ]
-  }
+  }, [isAdmin, isBroker, user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ===== Outer (collapsed) table columns: ONLY a summary row (no headers) =====
+  const monthSummaryColumns = useMemo(() => {
+    return [
+      {
+        key: 'summary',
+        render: (_: any, record: MonthGroupRow) => (
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, width: '100%' }}>
+            <div style={{ fontWeight: 700, textTransform: 'capitalize' }}>
+              {record.title} — {record.count} comissões
+            </div>
+
+            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <span>
+                <strong>VGV:</strong> {formatBRL(record.totalVgv)}
+              </span>
+              <span>
+                <strong>Total:</strong> {formatBRL(record.totalSaleCommission)}
+              </span>
+              <span>
+                <strong>Corretor:</strong> {formatBRL(record.totalBrokerCommission)}
+              </span>
+              <span>
+                <strong>Imob.:</strong> {formatBRL(record.totalRealStateCommission)}
+              </span>
+            </div>
+          </div>
+        ),
+      },
+    ]
+  }, [])
 
   const handleFetchAllCommissions = async () => {
     setLoading(true)
@@ -215,14 +345,19 @@ const CommissionsManagement: React.FC = () => {
         ...filter,
         page: 1,
         pageSize: 1000,
-        name: '',
-        email: '',
-        ...(isBroker && user?.id ? { brokerId: user.id } : {})
+        ...(isBroker && user?.id ? { brokerId: user.id } : {}),
       }
+
       const paged: PagedResult<Commission> = await getCommissions(allFilter)
       setCommissions(paged.rows)
-      setPagination(prev => ({ ...prev, total: paged.rowCount, current: 1, pageSize: allFilter.pageSize || 10 }))
+      setPagination(prev => ({
+        ...prev,
+        total: paged.rowCount,
+        current: 1,
+        pageSize: allFilter.pageSize || 10,
+      }))
       setFilter(allFilter)
+
       message.success(`Foram carregadas ${paged.rowCount} comissões`)
     } catch (e) {
       console.error(e)
@@ -246,30 +381,45 @@ const CommissionsManagement: React.FC = () => {
         </Col>
       </Row>
 
-      <Table<Commission>
+      {/* OUTER TABLE (month rows only) */}
+      <Table<MonthGroupRow>
         rowKey="id"
-        columns={columns(handleEdit, isAdmin, isBroker)}
-        dataSource={commissions}
+        columns={monthSummaryColumns}
+        dataSource={groupedRows}
         loading={loading}
-        pagination={{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
+        pagination={false}
+        showHeader={false}
+        expandable={{
+          expandRowByClick: true,
+          rowExpandable: () => true,
+          expandedRowRender: (group) => (
+            <Table<Commission>
+              rowKey={(r) => String(r.id)}
+              columns={commissionColumns}
+              dataSource={group.rows}
+              pagination={false}
+              size="small"
+              onRow={(record) => ({
+                onDoubleClick: () => handleOpenDetails(record),
+                style: { cursor: 'pointer' },
+              })}
+            />
+          ),
         }}
-        onChange={handleTableChange}
+        onRow={() => ({
+          style: { cursor: 'pointer' },
+        })}
         getPopupContainer={() => document.body}
         style={{ zIndex: 1100 }}
-        onRow={(record) => ({
-          onDoubleClick: () => handleOpenDetails(record),
-          style: { cursor: 'pointer' }
-        })}
       />
 
       <CommissionForm
         ref={commissionFormRef}
         open={modalOpen}
-        onCancel={() => { setModalOpen(false); setEditingCommission(null) }}
+        onCancel={() => {
+          setModalOpen(false)
+          setEditingCommission(null)
+        }}
         onSaved={handleCommissionSaved}
         initialValues={editingCommission}
         currentUser={user}

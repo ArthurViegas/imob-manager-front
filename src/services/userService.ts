@@ -11,7 +11,11 @@ export const createUser = async (user: { name: string; email: string; password: 
   return data
 }
 
-export const updateUser = async (id: string, user: { name: string; email: string; password?: string; profileType: number }) => {
+export const updateUser = async (id: string | number, user: { name: string; email: string; password?: string; profileType: number }) => {
   const { data } = await api.put(`/user/${id}`, user)
   return data
+}
+
+export const deleteUser = async (id: string | number): Promise<void> => {
+  await api.delete(`/user/${id}`)
 }

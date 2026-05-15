@@ -23,3 +23,7 @@ export const updateCustomer = async (id: string, customer: Omit<Customer, 'id'>)
   const { data } = await api.put(`/customers/${id}`, customer)
   return data
 }
+
+export const deleteCustomer = async (id: string): Promise<void> => {
+  await api.delete(`/customers/${id}`)
+}

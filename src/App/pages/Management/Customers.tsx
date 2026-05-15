@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { Table, Tag, Button, Modal, Form, Input, Switch, message } from 'antd'
-import { getCustomers, createCustomer, updateCustomer, Customer } from '../../../services/customerService'
+import { getCustomers, createCustomer, updateCustomer, deleteCustomer, Customer } from '../../../services/customerService'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
 import { toast } from 'react-toastify'
 
-const columns = (onEdit: (customer: Customer) => void, isAdmin: boolean) => {
+const columns = (onEdit: (customer: Customer) => void, onDelete: (customer: Customer) => void, isAdmin: boolean) => {
   const baseColumns = [
     { title: 'Nome', dataIndex: 'name', key: 'name' },
     { title: 'CPF', dataIndex: 'cpf', key: 'cpf' },
@@ -26,9 +26,10 @@ const columns = (onEdit: (customer: Customer) => void, isAdmin: boolean) => {
       title: 'Ações',
       key: 'actions',
       render: (_: any, record: Customer) => (
-        <Button type="link" onClick={() => onEdit(record)}>
-          Editar
-        </Button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <Button type="link" onClick={() => onEdit(record)}>Editar</Button>
+          <Button type="link" danger onClick={() => onDelete(record)}>Excluir</Button>
+        </div>
       )
     } as any)
   }
@@ -105,6 +106,26 @@ const CustomersManagement: React.FC = () => {
     form.setFieldsValue({ status: true })
   }
 
+  const handleDelete = (customer: Customer) => {
+    Modal.confirm({
+      title: 'Excluir cliente',
+      content: `Tem certeza que deseja excluir "${customer.name}"?`,
+      okText: 'Excluir',
+      okType: 'danger',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        try {
+          await deleteCustomer(customer.id)
+          message.success('Cliente excluído com sucesso')
+          const data = await getCustomers()
+          setCustomers(data)
+        } catch (e) {
+          message.error('Erro ao excluir cliente')
+        }
+      },
+    })
+  }
+
   return (
     <>
       {isAdmin && (
@@ -112,7 +133,7 @@ const CustomersManagement: React.FC = () => {
           Cadastrar Cliente
         </Button>
       )}
-      <Table<Customer> rowKey="id" columns={columns(handleEdit, isAdmin)} dataSource={customers} loading={loading} />
+      <Table<Customer> rowKey="id" columns={columns(handleEdit, handleDelete, isAdmin)} dataSource={customers} loading={loading} />
       <Modal
         title={editingCustomer ? 'Editar Cliente' : 'Cadastrar Cliente'}
         open={modalOpen}

@@ -74,6 +74,7 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(({
           vgv: initialValues.vgv,
           brokerCommissionPercent: initialValues.brokerCommissionPercent?.toString().replace('.', ','),
           propertyCommissionPercent: initialValues.propertyCommissionPercent?.toString().replace('.', ','),
+          bonus: initialValues.bonus != null ? initialValues.bonus.toString().replace('.', ',') : undefined,
           status: initialValues.status,
         })
       } else {
@@ -137,7 +138,8 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(({
         userId: isBroker ? currentUser?.id : values.userId,
         brokerCommissionPercent: parseBrazilianNumber(values.brokerCommissionPercent),
         propertyCommissionPercent: parseBrazilianNumber(values.propertyCommissionPercent),
-        vgv: typeof values.vgv === 'string' ? parseBrazilianNumber(values.vgv) : values.vgv
+        vgv: typeof values.vgv === 'string' ? parseBrazilianNumber(values.vgv) : values.vgv,
+        bonus: values.bonus != null && values.bonus !== '' ? parseBrazilianNumber(values.bonus) : 0,
       }
 
       if (initialValues) {
@@ -275,6 +277,13 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(({
             </Form.Item>
           </Col>
         </Row>
+
+        <Form.Item name="bonus" label="Bônus (opcional)">
+          <InputMoney
+            value={form.getFieldValue('bonus') ?? 0}
+            onChange={val => form.setFieldValue('bonus', val)}
+          />
+        </Form.Item>
 
         <Form.Item name="status" label="Status" valuePropName="checked">
           <Switch defaultChecked={true} />

@@ -1,12 +1,17 @@
 import api from './api'
 
 export interface DashboardSummary {
-  totalCommissions: number
+  totalSaleCommissions: number
   totalVgv: number
   totalBrokerCommissions: number
   totalCompanyCommissions: number
   totalCustomers: number
   commissionsByMonth: { month: string; value: number }[]
+  totalBrokerPayments?: number
+  totalBrokerOutstanding?: number
+  salesCount?: number
+  ticketAverage?: number
+  paymentsByMonth?: { month: string; value: number }[]
 }
 
 export const getDashboardSummary = async (

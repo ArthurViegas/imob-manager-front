@@ -3,6 +3,9 @@ export interface CommissionSearchParameter {
   pageSize?: number;
   orderBy?: string;
   isDesc?: boolean;
-  name?: string;
-  email?: string;
+  customerName?: string;
+  brokerName?: string;
+  brokerId?: number;
+  companyName?: string;
+  propertyName?: string;
 }

@@ -17,15 +17,18 @@ export interface LoginPayload {
 
 export const login = async (payload: LoginPayload): Promise<AuthResponse> => {
   try {
-    const { data } = await api.post<AuthResponse>('/Auth', payload);
-    return data;
+    const { data } = await api.post<AuthResponse>('/Auth', payload)
+    return data
   } catch (error) {
     if (axios.isAxiosError(error)) {
-      console.error('Erro login:', error);
+      const apiMessage = (error.response?.data as { message?: string })?.message
+      const friendlyMessage = apiMessage ?? 'Não foi possível realizar o login. Verifique as credenciais e tente novamente.'
+      console.error('Erro login:', error.response?.data ?? error.message)
+      throw new Error(friendlyMessage)
     }
-    throw error;
+    throw error
   }
-};
+}
 
 // Exemplo de recuperação de senha
 export const recoverPassword = async (email: string): Promise<{ message: string }> => {

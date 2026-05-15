@@ -19,16 +19,21 @@ const PropertyForm: React.FC<Props> = ({ open, onCancel, onSaved, initialValues 
   useEffect(() => {
     if (open) {
       form.resetFields()
-      if (initialValues) form.setFieldsValue(initialValues);
+      form.setFieldsValue({
+        enablePdfUnitImport: initialValues?.enablePdfUnitImport ?? false,
+        ...(initialValues ?? {}),
+      })
       // fetch companies para o select
-      (async () => {
+      const fetchCompanies = async () => {
         try {
           const comps = await getCompanies()
           setCompanies(comps)
         } catch (e) {
           console.error(e)
         }
-      })()
+      }
+
+      fetchCompanies()
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialValues])
@@ -86,8 +91,16 @@ const PropertyForm: React.FC<Props> = ({ open, onCancel, onSaved, initialValues 
         <Form.Item name="cnpj" label="CNPJ" rules={[{ required: true, message: 'Informe o CNPJ' }]}>
           <Input />
         </Form.Item>
-        <Form.Item name="status" label="Status" valuePropName="checked">
+        <Form.Item name="isActive" label="Status" valuePropName="checked">
           <Switch checkedChildren="Ativo" unCheckedChildren="Inativo" />
+        </Form.Item>
+        <Form.Item
+          name="enablePdfUnitImport"
+          label="Importar unidades via PDF"
+          valuePropName="checked"
+          tooltip="Permite importar unidades a partir de uma tabela de preços em PDF"
+        >
+          <Switch checkedChildren="Ativado" unCheckedChildren="Desativado" />
         </Form.Item>
       </Form>
     </Modal>

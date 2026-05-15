@@ -1,114 +1,623 @@
 import React, { useEffect, useState } from 'react'
-import { Table, Tag, Button, Tooltip, Row, Col, Typography } from 'antd'
-import { EditOutlined } from '@ant-design/icons'
-import { getProperties, Property } from '../../../services/propertyService'
+import {
+  Table,
+  Tag,
+  Button,
+  Modal,
+  message,
+  Tooltip,
+  Row,
+  Col,
+  Typography,
+  Image,
+  Descriptions,
+  Spin,
+  Empty,
+  Select,
+} from 'antd'
+import { EditOutlined, DeleteOutlined, UploadOutlined } from '@ant-design/icons'
+import { getProperties, deleteProperty, Property, getPropertyTypeLabel } from '../../../services/propertyService'
+import { getUnitsByPropertyId, Unit } from '../../../services/unitsService'
+import { importUnitsFromPdf } from '../../../services/pdfImportService'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
 import PropertyForm from '../../components/modais/PropertyForm'
- 
+import ExpandableTable from '../../components/ExpandableTable/ExpandableTable'
+import dayjs from 'dayjs'
+import 'dayjs/locale/pt-br'
+
+dayjs.locale('pt-br')
+
+const UNITS_PAGE_SIZE_OPTIONS = [15, 30, 50, 100]
+const DEFAULT_UNITS_PAGE_SIZE = UNITS_PAGE_SIZE_OPTIONS[0]
+
+type PropertyUnitsState = {
+  data: Unit[]
+  loading: boolean
+  error?: string
+  page: number
+  pageSize: number
+  total: number
+}
+
 const PropertiesManagement: React.FC = () => {
-   const { user } = useAuth()
-   const isAdmin = user?.profileType === ProfileType.ADMIN
-   const [properties, setProperties] = useState<Property[]>([])
-   const [loading, setLoading] = useState(false)
-   const [modalOpen, setModalOpen] = useState(false)
-   const [editingProp, setEditingProp] = useState<Property | null>(null)
- 
-   useEffect(() => {
-     const fetchAll = async () => {
-       setLoading(true)
-       try {
-         const props = await getProperties()
-         setProperties(props)
-       } catch (e) {
-         // Trate o erro conforme necessário
-       } finally {
-         setLoading(false)
-       }
-     }
-     fetchAll()
-   }, [])
- 
-   const handleEdit = (prop: Property) => {
-     setEditingProp(prop)
-     setModalOpen(true)
-   }
- 
-   const handleOpenModal = () => {
-     setEditingProp(null)
-     setModalOpen(true)
-   }
- 
-   // callback quando PropertyForm finalizar create/update
-   const handlePropertySaved = async (prop: Property) => {
-     // Recarrega a lista completa para garantir que os relacionamentos estejam populados
-     try {
-       const props = await getProperties()
-       setProperties(props)
-     } catch (e) {
-       console.error('Erro ao recarregar empreendimentos:', e)
-     }
+  const { user } = useAuth()
+  const isAdmin = user?.profileType === ProfileType.ADMIN
+  const [properties, setProperties] = useState<Property[]>([])
+  const [loading, setLoading] = useState(false)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editingProp, setEditingProp] = useState<Property | null>(null)
+  const [expandedRowKeys, setExpandedRowKeys] = useState<React.Key[]>([])
+  const [unitsState, setUnitsState] = useState<Record<string, PropertyUnitsState>>({})
+  const [unitsPageSize, setUnitsPageSize] = useState(DEFAULT_UNITS_PAGE_SIZE)
+  const [unitsAccordionState, setUnitsAccordionState] = useState<Record<string, boolean>>({})
+  const [unitsManualExpand, setUnitsManualExpand] = useState<Record<string, boolean>>({})
+  const [propertyForImport, setPropertyForImport] = useState<Property | null>(null)
+  const [pdfModalOpen, setPdfModalOpen] = useState(false)
+  const [pdfFile, setPdfFile] = useState<File | null>(null)
+  const [pdfUploading, setPdfUploading] = useState(false)
+  const [pdfError, setPdfError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const fetchAll = async () => {
+      setLoading(true)
+      try {
+        const props = await getProperties()
+        setProperties(props)
+      } catch (e) {
+        // Trate o erro conforme necessário
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchAll()
+  }, [])
+
+  const fetchUnitsForProperty = async (propertyId: string, page = 1, pageSize = unitsPageSize) => {
+    setUnitsState((prev) => ({
+      ...prev,
+      [propertyId]: {
+        data: prev[propertyId]?.data ?? [],
+        loading: true,
+        error: undefined,
+        page,
+        pageSize,
+        total: prev[propertyId]?.total ?? 0,
+      },
+    }))
+
+    try {
+      const pagedUnits = await getUnitsByPropertyId(propertyId, { page, pageSize })
+      setUnitsState((prev) => ({
+        ...prev,
+        [propertyId]: {
+          data: pagedUnits.rows,
+          loading: false,
+          error: undefined,
+          page,
+          pageSize,
+          total: pagedUnits.rowCount,
+        },
+      }))
+    } catch (error) {
+      console.error('Erro ao carregar unidades do empreendimento:', error)
+      setUnitsState((prev) => ({
+        ...prev,
+        [propertyId]: {
+          data: prev[propertyId]?.data ?? [],
+          loading: false,
+          error: 'Não foi possível carregar as unidades deste empreendimento.',
+          page,
+          pageSize,
+          total: prev[propertyId]?.total ?? 0,
+        },
+      }))
+      message.error('Erro ao carregar unidades do empreendimento')
+    }
+  }
+
+  const handleExpandPropertyRow = (expanded: boolean, record: Property) => {
+    if (expanded) {
+      void fetchUnitsForProperty(record.id, 1, unitsPageSize)
+    }
+  }
+
+  const handleUnitsPageChange = (propertyId: string, page: number) => {
+    const pageSizeToUse = unitsState[propertyId]?.pageSize ?? unitsPageSize
+    void fetchUnitsForProperty(propertyId, page, pageSizeToUse)
+    if (unitsManualExpand[propertyId]) {
+      setUnitsAccordionState((prev) => ({
+        ...prev,
+        [propertyId]: true,
+      }))
+    }
+  }
+
+  const handleUnitsPageSizeChange = (value: number) => {
+    setUnitsPageSize(value)
+    setUnitsState((prev) => {
+      const updatedState: typeof prev = {}
+      Object.keys(prev).forEach((key) => {
+        updatedState[key] = {
+          ...prev[key],
+          page: 1,
+          pageSize: value,
+        }
+      })
+      return updatedState
+    })
+
+    expandedRowKeys.forEach((propertyId) => {
+      void fetchUnitsForProperty(propertyId.toString(), 1, value)
+    })
+  }
+
+  const unitColumns = [
+    { title: 'Nº da Unidade', dataIndex: 'unitNumber', key: 'unitNumber' },
+    { title: 'Tipo', dataIndex: 'type', key: 'type', render: (value: string | undefined) => value || '-' },
+    {
+      title: 'Área',
+      dataIndex: 'area',
+      key: 'area',
+      render: (value: number | undefined) => (value != null ? `${value} m²` : '-'),
+    },
+    {
+      title: 'Vagas',
+      dataIndex: 'parkingSpots',
+      key: 'parkingSpots',
+      render: (value: number | undefined) => (value != null ? value : '-'),
+    },
+    {
+      title: 'Preço',
+      dataIndex: 'price',
+      key: 'price',
+      render: (value: number | undefined) =>
+        value != null ? value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '-',
+    },
+    { title: 'Status', dataIndex: 'status', key: 'status', render: (value: string | undefined) => value || '-' },
+  ]
+
+  const handleOpenPdfModal = (property: Property) => {
+    if (!isAdmin) {
+      message.error('Apenas administradores podem importar unidades via PDF.')
+      return
+    }
+
+    if (!property.enablePdfUnitImport) {
+      message.error('A importação via PDF não está habilitada para este empreendimento.')
+      return
+    }
+
+    setPropertyForImport(property)
+    setPdfModalOpen(true)
+    setPdfFile(null)
+    setPdfError(null)
+  }
+
+  const handlePdfModalClose = () => {
+    setPdfModalOpen(false)
+    setPropertyForImport(null)
+    setPdfFile(null)
+    setPdfError(null)
+  }
+
+  const handlePdfFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null
+    if (file && file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      setPdfError('Selecione um arquivo PDF válido.')
+      setPdfFile(null)
+      return
+    }
+    setPdfError(null)
+    setPdfFile(file)
+  }
+
+  const handlePdfImport = async () => {
+    if (!isAdmin) {
+      message.error('Apenas administradores podem importar unidades via PDF.')
+      return
+    }
+
+    if (!propertyForImport)
+      return
+
+    if (!propertyForImport.enablePdfUnitImport) {
+      message.error('A importação via PDF não está habilitada para este empreendimento.')
+      return
+    }
+
+    if (!pdfFile) {
+      setPdfError('Selecione um arquivo PDF para importar.')
+      return
+    }
+
+    const cnpj = propertyForImport.company?.cnpj
+    if (!cnpj) {
+      message.error('Este empreendimento não possui CNPJ associado.')
+      return
+    }
+
+    setPdfUploading(true)
+    try {
+      const result = await importUnitsFromPdf(cnpj, pdfFile)
+      message.success(`Importação concluída! ${result.extractedCount} unidades processadas.`)
+      setPdfModalOpen(false)
+      setPdfFile(null)
+      setPdfError(null)
+      await fetchUnitsForProperty(propertyForImport.id, 1, unitsPageSize)
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.error ?? 'Não foi possível importar o PDF.'
+      message.error(errorMessage)
+    } finally {
+      setPdfUploading(false)
+    }
+  }
+
+  const renderUnitsSection = (property: Property) => {
+    const propertyId = property.id
+    const unitInfo = unitsState[propertyId]
+    const shouldShowInitialLoading = !!unitInfo && unitInfo.loading && unitInfo.data.length === 0
+
+    return (
+      <div style={{ marginTop: 16 }}>
+        <Row justify="space-between" align="middle" style={{ marginBottom: 8, gap: 12, flexWrap: 'wrap' }}>
+          <Col>
+            <Typography.Title level={5} style={{ margin: 0 }}>
+              Unidades
+            </Typography.Title>
+          </Col>
+          <Col>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <Typography.Text type="secondary">Itens por página:</Typography.Text>
+              <Select
+                size="small"
+                value={unitsPageSize}
+                onChange={handleUnitsPageSizeChange}
+                options={UNITS_PAGE_SIZE_OPTIONS.map((value) => ({ label: value, value }))}
+                style={{ width: 100 }}
+              />
+              {isAdmin && property.enablePdfUnitImport && (
+                <Button
+                  icon={<UploadOutlined />}
+                  size="small"
+                  onClick={() => handleOpenPdfModal(property)}
+                  disabled={!property.company?.cnpj}
+                >
+                  Importar PDF
+                </Button>
+              )}
+            </div>
+          </Col>
+        </Row>
+        {!unitInfo ? (
+          <Typography.Text type="secondary">Clique no empreendimento para carregar as unidades.</Typography.Text>
+        ) : unitInfo.error ? (
+          <Typography.Text type="danger">{unitInfo.error}</Typography.Text>
+        ) : shouldShowInitialLoading ? (
+          <div style={{ display: 'flex', justifyContent: 'center', padding: '16px 0' }}>
+            <Spin />
+          </div>
+        ) : unitInfo.data.length ? (
+          <ExpandableTable<Unit>
+            dataSource={unitInfo.data}
+            columns={unitColumns}
+            rowKey="id"
+            collapsedRows={3}
+            overlayText="Ver mais"
+            collapseText="Mostrar menos"
+            expanded={unitsAccordionState[propertyId] ?? false}
+            onExpandedChange={(isOpen) => {
+              setUnitsAccordionState((prev) => ({
+                ...prev,
+                [propertyId]: isOpen,
+              }))
+              setUnitsManualExpand((prev) => ({
+                ...prev,
+                [propertyId]: isOpen,
+              }))
+            }}
+            pagination={
+              unitInfo.total > unitInfo.pageSize
+                ? {
+                    current: unitInfo.page,
+                    pageSize: unitInfo.pageSize,
+                    total: unitInfo.total,
+                    showSizeChanger: false,
+                  }
+                : false
+            }
+            loading={unitInfo.loading}
+            size="small"
+            onChange={(paginationConfig) => {
+              const nextPage = paginationConfig.current ?? 1
+              if (nextPage !== unitInfo.page) {
+                handleUnitsPageChange(propertyId, nextPage)
+              }
+            }}
+          />
+        ) : (
+          <Empty description="Nenhuma unidade encontrada" />
+        )}
+      </div>
+    )
+  }
+
+  const handleEdit = (prop: Property) => {
+    setEditingProp(prop)
+    setModalOpen(true)
+  }
+
+  const handleOpenModal = () => {
+    setEditingProp(null)
+    setModalOpen(true)
+  }
+
+  const handlePropertySaved = async (prop: Property) => {
+    try {
+      const props = await getProperties()
+      setProperties(props)
+    } catch (e) {
+      console.error('Erro ao recarregar empreendimentos:', e)
+    }
     setModalOpen(false)
     setEditingProp(null)
-   }
- 
-   const columns = (onEdit: (prop: Property) => void, isAdmin: boolean) => {
-     const baseColumns = [
-       { title: 'Nome', dataIndex: 'name', key: 'name' },
-       { title: 'CNPJ', dataIndex: 'cnpj', key: 'cnpj' },
-       { title: 'Construtora', dataIndex: ['company', 'name'], key: 'company',
-         render: (_: any, record: Property) => record.company?.name || '-' },
-       { title: 'Status', dataIndex: 'status', key: 'status',
-         render: function renderStatus(status: boolean) {
-           return (
-             <Tag color={status ? 'green' : 'red'}>
-               {status ? 'Ativo' : 'Inativo'}
-             </Tag>
-           )
-         }
-       },
-     ]
-     if (isAdmin) {
-       baseColumns.push({
-         title: 'Ações',
-         key: 'actions',
-         render: (_: any, record: Property) => (
-           <Tooltip title="Editar">
-             <Button
-               type="text"
-               icon={<EditOutlined />}
-               onClick={() => onEdit(record)}
-               aria-label="Editar Empreendimento"
-             />
-           </Tooltip>
-         )
-       } as any)
-     }
-     return baseColumns
-   }
- 
-   return (
-     <>
-       <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
-         <Col>
-           <Typography.Title level={4}>Empreendimentos</Typography.Title>
-         </Col>
-         <Col>
-           {isAdmin && <Button type="primary" onClick={handleOpenModal}>Cadastrar Empreendimento</Button>}
-         </Col>
-       </Row>
- 
-       <Table<Property> rowKey="id" columns={columns(handleEdit, isAdmin)} dataSource={properties} loading={loading} />
- 
-       {/* Modal extraído para componente PropertyForm */}
-       <PropertyForm
-         open={modalOpen}
-         onCancel={() => { setModalOpen(false); setEditingProp(null); }}
-         initialValues={editingProp ?? undefined}
-         onSaved={handlePropertySaved}
-       />
-     </>
-   )
- }
- 
- export default PropertiesManagement
+  }
+
+  const handleDelete = (prop: Property) => {
+    Modal.confirm({
+      title: 'Excluir empreendimento',
+      content: `Tem certeza que deseja excluir "${prop.name}"?`,
+      okText: 'Excluir',
+      okType: 'danger',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        try {
+          await deleteProperty(prop.id)
+          message.success('Empreendimento excluído com sucesso')
+          const propsList = await getProperties()
+          setProperties(propsList)
+        } catch (e) {
+          message.error('Erro ao excluir empreendimento')
+        }
+      },
+    })
+  }
+
+  const columns = (onEdit: (prop: Property) => void, onDelete: (prop: Property) => void, isAdmin: boolean) => {
+    const baseColumns = [
+      {
+        title: 'Imagem',
+        dataIndex: 'images',
+        key: 'image',
+        width: 80,
+        render: (images: any[]) => {
+          const firstImage = images?.[0]
+          return firstImage ? (
+            <Image
+              src={firstImage.url}
+              alt={firstImage.name || 'Imagem'}
+              width={60}
+              height={60}
+              style={{ objectFit: 'cover', borderRadius: 4 }}
+            />
+          ) : (
+            <div
+              style={{
+                width: 60,
+                height: 60,
+                background: '#f0f0f0',
+                borderRadius: 4,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 12,
+                color: '#999',
+              }}
+            >
+              Sem foto
+            </div>
+          )
+        },
+      },
+      { title: 'Nome', dataIndex: 'name', key: 'name' },
+      {
+        title: 'Tipologias',
+        dataIndex: 'typologies',
+        key: 'typologies',
+        render: (typologies: any[]) => {
+          if (!typologies || typologies.length === 0) return '-'
+          return (
+            typologies
+              .slice(0, 2)
+              .map((t: any) => t.name)
+              .join(', ') + (typologies.length > 2 ? ` (+${typologies.length - 2})` : '')
+          )
+        },
+      },
+      {
+        title: 'Tipo',
+        dataIndex: 'propertyType',
+        key: 'propertyType',
+        render: (type: number) => getPropertyTypeLabel(type),
+      },
+      {
+        title: 'Construtora',
+        dataIndex: ['company', 'name'],
+        key: 'company',
+        render: (_: any, record: Property) => record.company?.name || '-',
+      },
+      {
+        title: 'Status',
+        dataIndex: 'isActive',
+        key: 'isActive',
+        render(isActive: boolean) {
+          return <Tag color={isActive ? 'green' : 'red'}>{isActive ? 'Ativo' : 'Inativo'}</Tag>
+        },
+      },
+    ]
+    if (isAdmin) {
+      baseColumns.push({
+        title: 'Ações',
+        key: 'actions',
+        render: (_: any, record: Property) => (
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Tooltip title="Editar">
+              <Button
+                type="text"
+                icon={<EditOutlined />}
+                onClick={() => onEdit(record)}
+                aria-label="Editar Empreendimento"
+              />
+            </Tooltip>
+            <Tooltip title="Excluir">
+              <Button
+                type="text"
+                danger
+                icon={<DeleteOutlined />}
+                onClick={() => onDelete(record)}
+                aria-label="Excluir Empreendimento"
+              />
+            </Tooltip>
+          </div>
+        ),
+      } as any)
+    }
+    return baseColumns
+  }
+
+  return (
+    <>
+      <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
+        {/* <Col>{isAdmin && <Button type="primary" onClick={handleOpenModal}>Cadastrar Empreendimento</Button>}</Col> */}
+      </Row>
+
+      <Table<Property>
+        rowKey="id"
+        columns={columns(handleEdit, handleDelete, isAdmin)}
+        dataSource={properties}
+        loading={loading}
+        expandable={{
+          expandedRowKeys,
+          onExpandedRowsChange: (keys) => setExpandedRowKeys(keys as React.Key[]),
+          onExpand: handleExpandPropertyRow,
+          expandedRowRender: (record: Property) => (
+            <div style={{ padding: 16 }}>
+              <Descriptions title="Detalhes do Empreendimento" bordered column={2} size="small">
+                <Descriptions.Item label="Título">{record.title || '-'}</Descriptions.Item>
+                <Descriptions.Item label="Descrição">{record.description || '-'}</Descriptions.Item>
+                <Descriptions.Item label="Cidade">{record.city || '-'}</Descriptions.Item>
+                <Descriptions.Item label="Estado">{record.state || '-'}</Descriptions.Item>
+                <Descriptions.Item label="Bairro">{record.neighborhood || '-'}</Descriptions.Item>
+                <Descriptions.Item label="Endereço">{record.addressLine || '-'}</Descriptions.Item>
+                <Descriptions.Item label="CEP">{record.zipCode || '-'}</Descriptions.Item>
+                <Descriptions.Item label="Área Construída">
+                  {record.builtArea ? `${record.builtArea} m²` : '-'}
+                </Descriptions.Item>
+                <Descriptions.Item label="Área Privativa"> 
+                  {record.privateArea ? `${record.privateArea} m²` : '-'}
+                </Descriptions.Item>
+                <Descriptions.Item label="Unidades Disponíveis">{record.availableUnits || '-'}</Descriptions.Item>
+                <Descriptions.Item label="Previsão de Entrega">
+                  {record.deliveryForecast ? dayjs(record.deliveryForecast).format('DD/MM/YYYY') : '-'}
+                </Descriptions.Item>
+                <Descriptions.Item label="Estágio da Construção">{record.constructionStage || '-'}</Descriptions.Item>
+              </Descriptions>
+
+              {record.typologies && record.typologies.length > 0 && (
+                <div style={{ marginTop: 16 }}>
+                  <Typography.Title level={5}>Tipologias</Typography.Title>
+                  <Table
+                    dataSource={record.typologies}
+                    rowKey="id"
+                    pagination={false}
+                    size="small"
+                    columns={[
+                      { title: 'Nome', dataIndex: 'name', key: 'name' },
+                      { title: 'Especificações', dataIndex: 'specifications', key: 'specifications' },
+                    ]}
+                  />
+                </div>
+              )}
+
+              {record.images && record.images.length > 0 && (
+                <div style={{ marginTop: 16 }}>
+                  <Typography.Title level={5}>Imagens</Typography.Title>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {record.images.map((img: any) => (
+                      <Image
+                        key={img.id}
+                        src={img.url}
+                        alt={img.name || 'Imagem'}
+                        width={100}
+                        height={100}
+                        style={{ objectFit: 'cover', borderRadius: 4 }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {record.features && record.features.length > 0 && (
+                <div style={{ marginTop: 16 }}>
+                  <Typography.Title level={5}>Características</Typography.Title>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {record.features.map((feature: any) => (
+                      <Tag key={feature.id} color="blue">
+                        {feature.name}
+                      </Tag>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {renderUnitsSection(record)}
+            </div>
+          ),
+        }}
+      />
+
+      <PropertyForm
+        open={modalOpen}
+        onCancel={() => {
+          setModalOpen(false)
+          setEditingProp(null)
+        }}
+        initialValues={editingProp ?? undefined}
+        onSaved={handlePropertySaved}
+      />
+
+      <Modal
+        title={propertyForImport ? `Importar unidades via PDF - ${propertyForImport.name}` : 'Importar unidades via PDF'}
+        open={pdfModalOpen}
+        onCancel={handlePdfModalClose}
+        onOk={handlePdfImport}
+        okText="Importar"
+        cancelText="Cancelar"
+        confirmLoading={pdfUploading}
+      >
+        <Typography.Paragraph>
+          Faça upload de um arquivo PDF com a tabela de preços para carregar as unidades deste empreendimento.
+        </Typography.Paragraph>
+        <input type="file" accept="application/pdf" onChange={handlePdfFileChange} />
+        {pdfFile && (
+          <Typography.Paragraph style={{ marginTop: 8 }}>
+            Arquivo selecionado: <strong>{pdfFile.name}</strong>
+          </Typography.Paragraph>
+        )}
+        {pdfError && (
+          <Typography.Text type="danger" style={{ display: 'block', marginTop: 8 }}>
+            {pdfError}
+          </Typography.Text>
+        )}
+        {propertyForImport && !propertyForImport.company?.cnpj && (
+          <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
+            Este empreendimento não possui CNPJ vinculado. Associe uma construtora para habilitar a importação.
+          </Typography.Text>
+        )}
+      </Modal>
+    </>
+  )
+}
+
+export default PropertiesManagement

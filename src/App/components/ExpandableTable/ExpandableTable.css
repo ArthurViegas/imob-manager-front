@@ -1,0 +1,63 @@
+.expandable-table {
+  position: relative;
+  width: 100%;
+}
+
+.expandable-table__content {
+  position: relative;
+  overflow: hidden;
+  transition: max-height 0.4s ease;
+}
+
+.expandable-table__content.is-expanded {
+  overflow: visible;
+}
+
+.expandable-table__overlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, #ffffff 70%);
+  border: none;
+  cursor: pointer;
+  color: #1890ff;
+  font-weight: 500;
+  font-size: 14px;
+  gap: 8px;
+  z-index: 1;
+}
+
+.expandable-table__overlay-icon {
+  font-size: 16px;
+}
+
+.expandable-table__collapse {
+  margin-top: 8px;
+  background: transparent;
+  border: none;
+  color: #1890ff;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+@media (max-width: 768px) {
+  .expandable-table__overlay {
+    height: 80px;
+    padding-bottom: 12px;
+    font-size: 13px;
+  }
+
+  .expandable-table__collapse {
+    font-size: 13px;
+  }
+}

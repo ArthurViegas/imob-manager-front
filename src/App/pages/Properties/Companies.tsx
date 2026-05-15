@@ -1,24 +1,34 @@
 import React, { useEffect, useState } from 'react'
 import { Table, Tag, Button, Modal, Form, Input, Switch, message, Tooltip } from 'antd'
-import { EditOutlined, EyeOutlined } from '@ant-design/icons'
+import { EditOutlined, EyeOutlined, DeleteOutlined } from '@ant-design/icons'
 import { Row, Col, Typography } from 'antd'
 import { getPropertiesByCompany, Property } from '../../../services/propertyService'
-import { getCompanies, Company, updateCompany, createCompany } from '../../../services/companyService'
+import { getCompanies, Company, updateCompany, createCompany, deleteCompany } from '../../../services/companyService'
+import { formatCnpj } from '../../common/helpers'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
 
 const { Title } = Typography
 
-// agora columns recebe também onDetails para o botão de visualização
-const columns = (onEdit: (company: Company) => void, isAdmin: boolean, onDetails: (company: Company) => void) => {
+const columns = (
+  onEdit: (company: Company) => void,
+  isAdmin: boolean,
+  onDetails: (company: Company) => void,
+  onDelete: (company: Company) => void
+) => {
   const baseColumns = [
     { title: 'Nome', dataIndex: 'name', key: 'name' },
-    { title: 'CNPJ', dataIndex: 'cnpj', key: 'cnpj' },
-    { title: 'Status', dataIndex: 'status', key: 'status',
-      render: function renderStatus(status: boolean) {
+    {
+      title: 'CNPJ',
+      dataIndex: 'cnpj',
+      key: 'cnpj',
+      render: (value: string) => formatCnpj(value),
+    },
+    { title: 'Status', dataIndex: 'isActive', key: 'isActive',
+      render: function renderStatus(isActive: boolean) {
         return (
-          <Tag color={status ? 'green' : 'red'}>
-            {status ? 'Ativo' : 'Inativo'}
+          <Tag color={isActive ? 'green' : 'red'}>
+            {isActive ? 'Ativo' : 'Inativo'}
           </Tag>
         )
       }
@@ -44,6 +54,15 @@ const columns = (onEdit: (company: Company) => void, isAdmin: boolean, onDetails
               icon={<EditOutlined />}
               onClick={() => onEdit(record)}
               aria-label="Editar Construtora"
+            />
+          </Tooltip>
+          <Tooltip title="Excluir">
+            <Button
+              type="text"
+              danger
+              icon={<DeleteOutlined />}
+              onClick={() => onDelete(record)}
+              aria-label="Excluir Construtora"
             />
           </Tooltip>
         </div>
@@ -103,13 +122,20 @@ const CompaniesManagement: React.FC = () => {
     await handleCompanyDetails(company)
   }
 
+  const normalizeCnpj = (cnpj: string) => cnpj.replace(/\D/g, '')
+
   const handleSave = async (values: any) => {
+    const payload = {
+      ...values,
+      cnpj: normalizeCnpj(values.cnpj ?? ''),
+    }
+
     try {
       if (editingCompany) {
-        await updateCompany(editingCompany.id, values)
+        await updateCompany(editingCompany.id, payload)
         message.success('Construtora atualizada com sucesso!')
       } else {
-        await createCompany(values)
+        await createCompany(payload)
         message.success('Construtora cadastrada com sucesso!')
       }
       setModalOpen(false)
@@ -128,7 +154,7 @@ const CompaniesManagement: React.FC = () => {
     form.setFieldsValue({
       name: company.name,
       cnpj: company.cnpj,
-      status: company.status,
+      isActive: company.isActive,
     })
   }
 
@@ -136,6 +162,26 @@ const CompaniesManagement: React.FC = () => {
     setEditingCompany(null)
     setModalOpen(true)
     form.resetFields()
+  }
+
+  const handleDelete = (company: Company) => {
+    Modal.confirm({
+      title: 'Excluir construtora',
+      content: `Tem certeza que deseja excluir "${company.name}"?`,
+      okText: 'Excluir',
+      okType: 'danger',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        try {
+          await deleteCompany(company.id)
+          message.success('Construtora excluída com sucesso')
+          const data = await getCompanies()
+          setCompanies(data)
+        } catch (e) {
+          message.error('Erro ao excluir construtora')
+        }
+      },
+    })
   }
 
   return (
@@ -152,7 +198,7 @@ const CompaniesManagement: React.FC = () => {
 
       <Table<Company>
         rowKey="id"
-        columns={columns(handleEdit, isAdmin, handleCompanyDetails)}
+        columns={columns(handleEdit, isAdmin, handleCompanyDetails, handleDelete)}
         dataSource={companies}
         loading={loading}
         onRow={(record) => ({
@@ -176,7 +222,7 @@ const CompaniesManagement: React.FC = () => {
           <Form.Item name="cnpj" label="CNPJ" rules={[{ required: true, message: 'Informe o CNPJ' }]}>
             <Input />
           </Form.Item>
-          <Form.Item name="status" label="Status" valuePropName="checked">
+          <Form.Item name="isActive" label="Status" valuePropName="checked">
             <Switch checkedChildren="Ativo" unCheckedChildren="Inativo" />
           </Form.Item>
         </Form>
@@ -199,7 +245,7 @@ const CompaniesManagement: React.FC = () => {
           columns={[
             { title: 'Nome', dataIndex: 'name', key: 'name' },
             { title: 'CNPJ', dataIndex: 'cnpj', key: 'cnpj' },
-            { title: 'Status', dataIndex: 'status', key: 'status', render: (s: boolean) => <Tag color={s ? 'green' : 'red'}>{s ? 'Ativo' : 'Inativo'}</Tag> },
+            { title: 'Status', dataIndex: 'isActive', key: 'isActive', render: (s: boolean) => <Tag color={s ? 'green' : 'red'}>{s ? 'Ativo' : 'Inativo'}</Tag> },
           ]}
         />
       </Modal>

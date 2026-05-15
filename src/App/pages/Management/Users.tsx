@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Table, Tag, Button, Modal, Form, Input, Select, message } from 'antd'
 import { useAuth } from '../../../contexts/AuthContext'
-import { getUsers, createUser, updateUser } from '../../../services/userService'
+import { getUsers, createUser, updateUser, deleteUser } from '../../../services/userService'
 import { ProfileType, User } from '../../../types/auth'
 
 let currentUser: User | null = null
@@ -69,6 +69,30 @@ const UsersManagement: React.FC = () => {
     form.resetFields()
   }
 
+  const handleDelete = (record: User) => {
+    if (authUser?.id === record.id) {
+      message.warning('Você não pode excluir seu próprio usuário')
+      return
+    }
+    Modal.confirm({
+      title: 'Excluir usuário',
+      content: `Tem certeza que deseja excluir o usuário "${record.name}"?`,
+      okText: 'Excluir',
+      okType: 'danger',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        try {
+          await deleteUser(record.id)
+          message.success('Usuário excluído com sucesso')
+          const data = await getUsers()
+          setUsers(data)
+        } catch (e) {
+          message.error('Erro ao excluir usuário')
+        }
+      },
+    })
+  }
+
   const columns = [
   { title: 'Nome', dataIndex: 'name', key: 'name' },
   { title: 'E-mail', dataIndex: 'email', key: 'email' },
@@ -91,9 +115,12 @@ const UsersManagement: React.FC = () => {
     key: 'actions',
     render: (_: any, record: User) =>
       currentUser?.profileType === ProfileType.ADMIN && (
-        <Button type="link" onClick={() => handleEdit(record)}>
-          Editar
-        </Button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <Button type="link" onClick={() => handleEdit(record)}>Editar</Button>
+          <Button type="link" danger disabled={authUser?.id === record.id} onClick={() => handleDelete(record)}>
+            Excluir
+          </Button>
+        </div>
       )
   }
 ]
