@@ -1,6 +1,22 @@
-# React + TypeScript + Vite
+# Imob Manager Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + TypeScript application powered by Vite.
+
+## Environment configuration
+
+The frontend talks to the backend through the `VITE_API_URL` variable (read via `import.meta.env.VITE_API_URL`).
+
+1. Copy the example file and set your local endpoint:
+
+   ```bash
+   cp .env.example .env.local
+   # edit .env.local and point to your local backend, e.g.
+   # VITE_API_URL=https://localhost:7121/api
+   ```
+
+2. When deploying (Render, Cloud Run, etc.), set `VITE_API_URL=https://imob-manager.onrender.com/api` (or the public API URL for that environment). Vite will inline the value at build time.
+
+If `VITE_API_URL` is missing, services fall back to `https://localhost:7121/api`, which is handy for dev but not suitable for production.
 
 Currently, two official plugins are available:
 
