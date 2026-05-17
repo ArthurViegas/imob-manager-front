@@ -14,7 +14,7 @@ const images = [
 
 const Login: React.FC = () => {
   const [bgIndex, setBgIndex] = useState(0)
-  const { login, loading } = useAuth()
+  const { login, loading, detectedTenantSlug } = useAuth()
   const [modalOpen, setModalOpen] = useState(false)
   const [recoverLoading, setRecoverLoading] = useState(false)
   const navigate = useNavigate()
@@ -26,11 +26,9 @@ const Login: React.FC = () => {
     return () => clearInterval(interval)
   }, [])
 
-  const handleFinish = async (values: { email: string; password: string }) => {
+  const handleFinish = async (values: { email: string; password: string; tenantSlug?: string }) => {
     try {
-
-      console.log('entrou')
-      await login(values.email, values.password)
+      await login(values.email, values.password, values.tenantSlug?.trim() || undefined)
       notification.success({
         message: 'Login realizado com sucesso!',
         description: 'Bem-vindo ao Portal do Primeiro Imóvel.',
@@ -143,7 +141,25 @@ const Login: React.FC = () => {
               style={{ width: '100%' }}
               requiredMark={false}
               onFinish={handleFinish}
+              initialValues={{ tenantSlug: detectedTenantSlug ?? '' }}
             >
+              <Form.Item
+                label={<span style={{ color: '#444', fontWeight: 500 }}>Tenant (temporário)</span>}
+                name="tenantSlug"
+                tooltip="Informe manualmente apenas se precisar substituir o tenant detectado"
+              >
+                <Input
+                  style={{
+                    background: '#fafafa',
+                    color: '#222',
+                    borderColor: '#e0e0e0',
+                    borderRadius: 6,
+                    height: 44,
+                  }}
+                  placeholder="Slug do tenant"
+                  allowClear
+                />
+              </Form.Item>
               <Form.Item
                 label={<span style={{ color: '#444', fontWeight: 500 }}>E-mail *</span>}
                 name="email"
