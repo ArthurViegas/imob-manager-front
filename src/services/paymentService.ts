@@ -6,8 +6,8 @@ export enum PaymentMethod {
 }
 
 export interface CommissionPayment {
-  id: number
-  commissionId: number
+  id: string
+  commissionId: string
   amount: number
   bonusAmount: number
   paymentDate: string
@@ -22,7 +22,7 @@ export interface CommissionPaymentDetails {
   remainingAmount: number
 }
 
-export const getByCommission = async (commissionId: number): Promise<CommissionPaymentDetails> => {
+export const getByCommission = async (commissionId: string): Promise<CommissionPaymentDetails> => {
   const { data } = await api.get<CommissionPaymentDetails>(`/CommissionPayments`, {
     params: { commissionId },
   })
@@ -37,7 +37,7 @@ export const createPayment = async (
 }
 
 export const updatePayment = async (
-  id: number,
+  id: string,
   payment: Omit<CommissionPayment, 'id' | 'commissionId'>
 ): Promise<CommissionPayment> => {
   const { data } = await api.put<CommissionPayment>(`/CommissionPayments/${id}`, {
@@ -47,6 +47,6 @@ export const updatePayment = async (
   return data
 }
 
-export const deletePayment = async (id: number): Promise<void> => {
+export const deletePayment = async (id: string): Promise<void> => {
   await api.delete(`/CommissionPayments/${id}`)
 }

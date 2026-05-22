@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import { Modal, Form, Input, message } from 'antd'
+import { Modal, Form, Input, App } from 'antd'
 import type { Customer } from '../../../services/customerService'
 import { createCustomer, updateCustomer } from '../../../services/customerService' // <-- nova import
 
@@ -11,6 +11,7 @@ interface Props {
 }
 
 const CustomerModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues }) => {
+  const { message } = App.useApp()
   const [form] = Form.useForm()
 
   useEffect(() => {

@@ -2,8 +2,11 @@ export function formatBRL(value: number): string {
   return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 }
 
-export function formatPercent(value: number): string {
-  return `${Math.round(value)}%`
+export function formatPercent(value: number, fractionDigits = 0): string {
+  return `${value.toLocaleString('pt-BR', {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  })}%`
 }
 
 export function formatCnpj(value?: string): string {

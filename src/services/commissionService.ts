@@ -7,11 +7,11 @@ import type { CommissionSearchParameter } from '../interfaces/CommissionSearchPa
 
 export interface Commission {
   id: string
-  userId: number
+  userId: string
   user: User
-  propertyId: number
+  propertyId: string
   property: Property
-  customerId: number
+  customerId: string
   customer: Customer
   vgv: number
   brokerCommissionPercent: number
@@ -34,7 +34,7 @@ export const getCommissions = async (
   if (params.isDesc !== undefined) query.append('isDesc', params.isDesc ? 'true' : 'false')
   if (params.customerName) query.append('customerName', params.customerName)
   if (params.brokerName) query.append('brokerName', params.brokerName)
-  if (params.brokerId != null) query.append('brokerId', params.brokerId.toString())
+  if (params.brokerId) query.append('brokerId', params.brokerId)
   if (params.companyName) query.append('companyName', params.companyName)
   if (params.propertyName) query.append('propertyName', params.propertyName)
   const { data } = await api.get<PagedResult<Commission>>(`/commissions?${query.toString()}`)
@@ -51,6 +51,6 @@ export const updateCommission = async (commission: Omit<Commission, 'id' | 'user
   return data;
 }
 
-export const deleteCommission = async (id: number): Promise<void> => {
+export const deleteCommission = async (id: string): Promise<void> => {
   await api.delete(`/commissions/${id}`)
 }

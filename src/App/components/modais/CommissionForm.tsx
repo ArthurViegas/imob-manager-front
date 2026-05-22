@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useImperativeHandle, forwardRef } from 'react'
-import { Modal, Form, Input, Select, Switch, Row, Col, Button, message } from 'antd'
+import { Modal, Form, Input, Select, Switch, Row, Col, Button, App } from 'antd'
 import type { Commission } from '../../../services/commissionService'
 import { createCommission, updateCommission } from '../../../services/commissionService'
 import { getProperties, Property } from '../../../services/propertyService'
@@ -24,7 +24,7 @@ export interface CommissionFormRef {
   handleNewCustomerAdded: (customer: Customer) => void
 }
 
-const CommissionForm = forwardRef<CommissionFormRef, Props>(({
+const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionForm({
   open,
   onCancel,
   onSaved,
@@ -32,7 +32,8 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(({
   currentUser,
   onOpenCustomerModal,
   onCustomerAdded
-}, ref) => {
+}, ref) {
+  const { message } = App.useApp()
   const [form] = Form.useForm()
   const [loading, setLoading] = useState(false)
   const [properties, setProperties] = useState<Property[]>([])
@@ -145,10 +146,10 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(({
       if (initialValues) {
         const updated = await updateCommission(formattedValues)
         message.success('Comissão atualizada com sucesso!')
-        onSaved && updated && onSaved(updated as Commission)
+        onSaved && onSaved(updated as Commission)
       } else {
         const created = await createCommission({ ...formattedValues, status: true })
-        if (created?.id && Number(created.id) > 0) {
+        if (created?.id) {
           message.success('Comissão cadastrada com sucesso!')
           onSaved && onSaved(created)
         } else {

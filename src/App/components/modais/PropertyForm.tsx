@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Modal, Form, Input, Switch, Select, message } from 'antd'
+import { Modal, Form, Input, Switch, Select, App } from 'antd'
 import type { Property } from '../../../services/propertyService'
 import { createProperty, updateProperty } from '../../../services/propertyService'
 import { getCompanies, type Company } from '../../../services/companyService'
@@ -12,6 +12,7 @@ interface Props {
 }
 
 const PropertyForm: React.FC<Props> = ({ open, onCancel, onSaved, initialValues }) => {
+  const { message } = App.useApp()
   const [form] = Form.useForm()
   const [companies, setCompanies] = useState<Company[]>([])
   const [loading, setLoading] = useState(false)

@@ -5,7 +5,7 @@ export interface CommissionSearchParameter {
   isDesc?: boolean;
   customerName?: string;
   brokerName?: string;
-  brokerId?: number;
+  brokerId?: string;
   companyName?: string;
   propertyName?: string;
 }

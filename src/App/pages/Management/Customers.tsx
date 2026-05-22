@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Table, Tag, Button, Modal, Form, Input, Switch, message } from 'antd'
+import { Table, Tag, Button, Modal, Form, Input, Switch, App } from 'antd'
 import { getCustomers, createCustomer, updateCustomer, deleteCustomer, Customer } from '../../../services/customerService'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
@@ -37,6 +37,7 @@ const columns = (onEdit: (customer: Customer) => void, onDelete: (customer: Cust
 }
 
 const CustomersManagement: React.FC = () => {
+  const { message } = App.useApp()
   const { user } = useAuth()
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const [customers, setCustomers] = useState<Customer[]>([])

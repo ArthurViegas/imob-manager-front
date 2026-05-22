@@ -4,7 +4,7 @@ import {
   Tag,
   Button,
   Modal,
-  message,
+  App,
   Tooltip,
   Row,
   Col,
@@ -41,6 +41,7 @@ type PropertyUnitsState = {
 }
 
 const PropertiesManagement: React.FC = () => {
+  const { message } = App.useApp()
   const { user } = useAuth()
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const [properties, setProperties] = useState<Property[]>([])

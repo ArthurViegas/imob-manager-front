@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Table, Tag, Button, Modal, Form, Input, Switch, message, Tooltip } from 'antd'
+import { Table, Tag, Button, Modal, Form, Input, Switch, App, Tooltip } from 'antd'
 import { EditOutlined, EyeOutlined, DeleteOutlined } from '@ant-design/icons'
 import { Row, Col, Typography } from 'antd'
 import { getPropertiesByCompany, Property } from '../../../services/propertyService'
@@ -73,6 +73,7 @@ const columns = (
 }
 
 const CompaniesManagement: React.FC = () => {
+  const { message } = App.useApp()
   const { user } = useAuth()
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const [companies, setCompanies] = useState<Company[]>([])

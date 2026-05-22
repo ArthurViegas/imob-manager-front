@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Table, Tag, Button, Modal, Form, Input, Select, message } from 'antd'
+import { Table, Tag, Button, Modal, Form, Input, Select, App } from 'antd'
 import { useAuth } from '../../../contexts/AuthContext'
 import { getUsers, createUser, updateUser, deleteUser } from '../../../services/userService'
 import { ProfileType, User } from '../../../types/auth'
@@ -7,6 +7,7 @@ import { ProfileType, User } from '../../../types/auth'
 let currentUser: User | null = null
 
 const UsersManagement: React.FC = () => {
+  const { message } = App.useApp()
   const { user: authUser, token } = useAuth()
   const [users, setUsers] = useState<User[]>([])
   const [loading, setLoading] = useState(false)

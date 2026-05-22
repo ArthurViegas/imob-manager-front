@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Table, Button, message, Modal, Row, Col, Typography, Tooltip } from 'antd'
+import { Table, Button, App, Modal, Row, Col, Typography, Tooltip } from 'antd'
 import { getCommissions, deleteCommission, Commission } from '../../../services/commissionService'
 import { getCustomers, Customer } from '../../../services/customerService'
 import { useAuth } from '../../../contexts/AuthContext'
@@ -51,6 +51,7 @@ type MonthGroupRow = {
 }
 
 const CommissionsManagement: React.FC = () => {
+  const { message } = App.useApp()
   const { user } = useAuth()
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const isBroker = user?.profileType === ProfileType.BROKER
@@ -134,8 +135,8 @@ const CommissionsManagement: React.FC = () => {
 
   const handleDelete = (commission: Commission) => {
     if (!isAdmin) return
-    const id = typeof commission.id === 'string' ? parseInt(commission.id, 10) : commission.id
-    if (Number.isNaN(id)) return
+    const id = commission.id ? String(commission.id) : ''
+    if (!id) return
 
     Modal.confirm({
       title: 'Excluir comissão',

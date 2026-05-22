@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Modal, Button, Row, Col, Typography, Table, message, Form, Input, Select, Switch, DatePicker } from 'antd'
+import { Modal, Button, Row, Col, Typography, Table, App, Form, Input, Select, Switch, DatePicker } from 'antd'
 import type { Commission } from '../../../services/commissionService'
 import {
   getByCommission,
@@ -14,6 +14,7 @@ import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
 import { formatBRL } from '../../common/helpers'
 import dayjs from 'dayjs'
+import InputMoney from '../inputs/inputMoney/InputMoney'
 
 const { Title, Text } = Typography
 
@@ -28,6 +29,7 @@ const formatDate = (iso?: string) =>
   iso ? dayjs(iso).format('DD/MM/YYYY') : '-'
 
 const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit }) => {
+  const { message } = App.useApp()
   const { user } = useAuth()
   const isAdmin = user?.profileType === ProfileType.ADMIN
 
@@ -44,22 +46,17 @@ const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit
 
   useEffect(() => {
     if (open && commission?.id) {
-      const commissionId = typeof commission.id === 'string' ? parseInt(commission.id, 10) : commission.id
-      if (!Number.isNaN(commissionId)) {
-        setPaymentsLoading(true)
-        getByCommission(commissionId)
-          .then(setPayments)
-          .catch(() => message.error('Erro ao carregar pagamentos'))
-          .finally(() => setPaymentsLoading(false))
-      }
+      setPaymentsLoading(true)
+      getByCommission(commission.id)
+        .then(setPayments)
+        .catch(() => message.error('Erro ao carregar pagamentos'))
+        .finally(() => setPaymentsLoading(false))
     } else {
       setPayments({ commissionPayments: [], amount: 0, remainingAmount: 0 })
     }
   }, [open, commission?.id])
 
-  const commissionIdNum = commission?.id
-    ? (typeof commission.id === 'string' ? parseInt(commission.id, 10) : commission.id)
-    : 0
+  const commissionGuid = commission?.id ?? ''
 
   const handleOpenPaymentModal = (payment?: CommissionPayment) => {
     setEditingPayment(payment ?? null)
@@ -70,11 +67,11 @@ const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit
         paymentDate: payment.paymentDate ? dayjs(payment.paymentDate) : null,
         paymentMethod: payment.paymentMethod,
         notes: payment.notes ?? '',
-        status: payment.status,
       })
     } else {
       paymentForm.resetFields()
-      paymentForm.setFieldsValue({ status: true, paymentMethod: PaymentMethod.PIX })
+      paymentForm.setFieldsValue({ paymentMethod: PaymentMethod.PIX })
+      paymentForm.setFieldsValue({ amount: 0, bonusAmount: 0 })
     }
     setPaymentModalOpen(true)
   }
@@ -87,17 +84,17 @@ const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit
     notes?: string
     status: boolean
   }) => {
-    if (!commission?.id) return
+    if (!commissionGuid) return
     setPaymentSaving(true)
     try {
       const payload = {
-        commissionId: commissionIdNum,
+        commissionId: commissionGuid,
         amount: values.amount,
         bonusAmount: values.bonusAmount ?? 0,
         paymentDate: values.paymentDate.toISOString(),
         paymentMethod: values.paymentMethod,
         notes: values.notes ?? '',
-        status: values.status,
+        status: editingPayment?.status ?? true,
       }
       if (editingPayment) {
         await updatePayment(editingPayment.id, payload)
@@ -109,7 +106,7 @@ const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit
       setPaymentModalOpen(false)
       setEditingPayment(null)
       paymentForm.resetFields()
-      const list = await getByCommission(commissionIdNum)
+      const list = await getByCommission(commissionGuid)
       setPayments(list)
     } catch (e) {
       message.error(editingPayment ? 'Erro ao atualizar pagamento' : 'Erro ao registrar pagamento')
@@ -125,12 +122,19 @@ const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit
       okText: 'Excluir',
       okType: 'danger',
       cancelText: 'Cancelar',
+      centered: true,
+      zIndex: 2000,
+      getContainer: () => document.body,
       onOk: async () => {
         try {
           await deletePayment(payment.id)
           message.success('Pagamento excluído')
-          const list = await getByCommission(commissionIdNum)
-          setPayments(list)
+          if (commissionGuid) {
+            const list = await getByCommission(commissionGuid)
+            setPayments(list)
+          } else {
+            setPayments({ commissionPayments: [], amount: 0, remainingAmount: 0 })
+          }
         } catch (e) {
           message.error('Erro ao excluir pagamento')
         }
@@ -236,7 +240,7 @@ const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit
           rowKey="id"
           size="small"
           loading={paymentsLoading}
-          dataSource={payments.commissionPayments}
+          dataSource={payments.commissionPayments.filter(p => p.status)}
           columns={paymentColumns}
           pagination={false}
         />
@@ -259,10 +263,16 @@ const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit
           initialValues={{ status: true, paymentMethod: PaymentMethod.PIX }}
         >
           <Form.Item name="amount" label="Valor (R$)" rules={[{ required: true, message: 'Informe o valor' }]}>
-            <Input type="number" step={0.01} min={0} />
+            <InputMoney
+              value={paymentForm.getFieldValue('amount') ?? 0}
+              onChange={val => paymentForm.setFieldValue('amount', val)}
+            />
           </Form.Item>
           <Form.Item name="bonusAmount" label="Valor bônus (R$)" initialValue={0}>
-            <Input type="number" step={0.01} min={0} />
+            <InputMoney
+              value={paymentForm.getFieldValue('bonusAmount') ?? 0}
+              onChange={val => paymentForm.setFieldValue('bonusAmount', val)}
+            />
           </Form.Item>
           <Form.Item name="paymentDate" label="Data" rules={[{ required: true, message: 'Informe a data' }]}>
             <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
@@ -275,9 +285,6 @@ const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit
           </Form.Item>
           <Form.Item name="notes" label="Observações">
             <Input.TextArea rows={2} />
-          </Form.Item>
-          <Form.Item name="status" label="Ativo" valuePropName="checked">
-            <Switch />
           </Form.Item>
         </Form>
       </Modal>

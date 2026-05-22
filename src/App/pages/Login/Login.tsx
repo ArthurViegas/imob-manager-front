@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react'
-import { Form, Input, Button as AntButton, notification, Modal } from 'antd'
+import { Form, Input, Button as AntButton, Modal } from 'antd'
 import { Box, Paper, Typography, Stack } from '@mui/material'
 import logo from '../../../assets/logo.jpg'
 import { useAuth } from '../../../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
+import { Toaster, toast } from 'react-hot-toast'
 
 const images = [
   'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80',
@@ -29,18 +30,14 @@ const Login: React.FC = () => {
   const handleFinish = async (values: { email: string; password: string; tenantSlug?: string }) => {
     try {
       await login(values.email, values.password, values.tenantSlug?.trim() || undefined)
-      notification.success({
-        message: 'Login realizado com sucesso!',
-        description: 'Bem-vindo ao Portal do Primeiro Imóvel.',
-        placement: 'topRight',
+      toast.success('Login realizado com sucesso! Bem-vindo ao Portal do Primeiro Imóvel.', {
+        duration: 2600,
       })
 
       navigate('/')
     } catch (err: any) {
-      notification.error({
-        message: 'Erro ao realizar login',
-        description: err?.message || 'Usuário ou senha inválidos.',
-        placement: 'topRight',
+      toast.error(err?.message || 'Erro ao realizar login. Verifique suas credenciais.', {
+        duration: 2600,
       })
     }
   }
@@ -53,16 +50,29 @@ const Login: React.FC = () => {
     setTimeout(() => {
       setRecoverLoading(false)
       setModalOpen(false)
-      notification.info({
-        message: 'Recuperação de senha',
-        description: 'Se o e-mail informado existir, você receberá instruções para recuperar sua senha.',
-        placement: 'topRight',
+      toast('Se o e-mail existir, você receberá instruções para recuperar sua senha.', {
+        duration: 2600,
+        icon: '✉️',
       })
     }, 1500)
   }
 
   return (
-    <Box sx={{ minHeight: '100vh', width: '100vw', bgcolor: '#18191a', position: 'relative', fontFamily: 'Roboto, Inter, Arial, sans-serif', display: 'flex' }}>
+    <>
+      <Toaster
+        position="bottom-right"
+        toastOptions={{
+          style: {
+            borderRadius: 14,
+            padding: '16px 20px',
+            fontFamily: 'Inter, Roboto, Segoe UI, sans-serif',
+            boxShadow: '0 15px 45px rgba(0,0,0,0.25)',
+            backdropFilter: 'blur(12px)',
+            transition: 'transform 0.25s ease, opacity 0.25s ease'
+          },
+        }}
+      />
+      <Box sx={{ minHeight: '100vh', width: '100vw', bgcolor: '#18191a', position: 'relative', fontFamily: 'Roboto, Inter, Arial, sans-serif', display: 'flex' }}>
       {/* Background com transição de imagens */}
       <Box
         sx={{
@@ -279,7 +289,8 @@ const Login: React.FC = () => {
           </Form.Item>
         </Form>
       </Modal>
-    </Box>
+      </Box>
+    </>
   )
 }
 
