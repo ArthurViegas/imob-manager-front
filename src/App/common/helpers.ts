@@ -9,8 +9,35 @@ export function formatPercent(value: number, fractionDigits = 0): string {
   })}%`
 }
 
+export const digitsOnly = (value?: string | null): string => value?.replace(/\D/g, '') ?? ''
+
+export const formatCnpjInput = (value?: string | null): string => {
+  const digits = digitsOnly(value).slice(0, 14)
+  if (!digits) {
+    return ''
+  }
+
+  return digits
+    .replace(/^(\d{2})(\d)/, '$1.$2')
+    .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
+    .replace(/^(\d{2})\.(\d{3})\.(\d{3})(\d)/, '$1.$2.$3/$4')
+    .replace(/^(\d{2})\.(\d{3})\.(\d{3})\/(\d{4})(\d)/, '$1.$2.$3/$4-$5')
+}
+
+export const sanitizeCnpj = (value?: string | null): string | undefined => {
+  const digits = digitsOnly(value)
+  return digits.length ? digits : undefined
+}
+
 export function formatCnpj(value?: string): string {
   if (!value) return '-'
-  const digits = value.replace(/\D/g, '').padStart(14, '0').slice(-14)
+  const digits = digitsOnly(value).padStart(14, '0').slice(-14)
   return digits.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5')
+}
+
+export const normalizeCep = (value?: string | null): string => digitsOnly(value).slice(0, 8)
+
+export const formatCepInput = (value?: string | null): string => {
+  const d = normalizeCep(value)
+  return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d
 }
