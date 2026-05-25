@@ -16,13 +16,14 @@ import {
   Select,
 } from 'antd'
 import { EditOutlined, DeleteOutlined, UploadOutlined } from '@ant-design/icons'
-import { getProperties, deleteProperty, Property, getPropertyTypeLabel } from '../../../services/propertyService'
+import { getProperties, deleteProperty, Property, getPropertyTypeLabel, type PropertyImage } from '../../../services/propertyService'
 import { getUnitsByPropertyId, Unit } from '../../../services/unitsService'
 import { importUnitsFromPdf } from '../../../services/pdfImportService'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
 import PropertyForm from '../../components/modais/PropertyForm'
 import ExpandableTable from '../../components/ExpandableTable/ExpandableTable'
+import ImageCarousel from '../../components/ImageCarousel/ImageCarousel'
 import dayjs from 'dayjs'
 import 'dayjs/locale/pt-br'
 
@@ -58,6 +59,22 @@ const PropertiesManagement: React.FC = () => {
   const [pdfFile, setPdfFile] = useState<File | null>(null)
   const [pdfUploading, setPdfUploading] = useState(false)
   const [pdfError, setPdfError] = useState<string | null>(null)
+  const [carouselOpen, setCarouselOpen] = useState(false)
+  const [carouselImages, setCarouselImages] = useState<PropertyImage[]>([])
+  const [carouselInitialIndex, setCarouselInitialIndex] = useState(0)
+
+  const valueCellStyle: React.CSSProperties = {
+    minWidth: 220,
+    display: 'inline-block',
+    whiteSpace: 'nowrap',
+    overflowX: 'auto',
+  }
+
+  const descriptionContentStyle: React.CSSProperties = {
+    maxHeight: 160,
+    overflowY: 'auto',
+    whiteSpace: 'pre-wrap',
+  }
 
   useEffect(() => {
     const fetchAll = async () => {
@@ -365,6 +382,18 @@ const PropertiesManagement: React.FC = () => {
     setEditingProp(null)
   }
 
+  const handleImagesUpdated = (propertyId: string, images?: PropertyImage[]) => {
+    if (!images) return
+    setProperties((prev) => prev.map((property) => (property.id === propertyId ? { ...property, images } : property)))
+    setEditingProp((prev) => (prev && prev.id === propertyId ? { ...prev, images } : prev))
+  }
+
+  const handleOpenCarousel = (images: PropertyImage[], index: number) => {
+    setCarouselImages(images)
+    setCarouselInitialIndex(index)
+    setCarouselOpen(true)
+  }
+
   const handleDelete = (prop: Property) => {
     Modal.confirm({
       title: 'Excluir empreendimento',
@@ -393,7 +422,8 @@ const PropertiesManagement: React.FC = () => {
         key: 'image',
         width: 80,
         render: (images: any[]) => {
-          const firstImage = images?.[0]
+          const sortedImages = images ? [...images].sort((a, b) => a.sortOrder - b.sortOrder) : []
+          const firstImage = sortedImages[0]
           return firstImage ? (
             <Image
               src={firstImage.url}
@@ -490,7 +520,7 @@ const PropertiesManagement: React.FC = () => {
   return (
     <>
       <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
-        {/* <Col>{isAdmin && <Button type="primary" onClick={handleOpenModal}>Cadastrar Empreendimento</Button>}</Col> */}
+        <Col>{isAdmin && <Button type="primary" onClick={handleOpenModal}>Cadastrar Empreendimento</Button>}</Col>
       </Row>
 
       <Table<Property>
@@ -505,24 +535,42 @@ const PropertiesManagement: React.FC = () => {
           expandedRowRender: (record: Property) => (
             <div style={{ padding: 16 }}>
               <Descriptions title="Detalhes do Empreendimento" bordered column={2} size="small">
-                <Descriptions.Item label="Título">{record.title || '-'}</Descriptions.Item>
-                <Descriptions.Item label="Descrição">{record.description || '-'}</Descriptions.Item>
-                <Descriptions.Item label="Cidade">{record.city || '-'}</Descriptions.Item>
-                <Descriptions.Item label="Estado">{record.state || '-'}</Descriptions.Item>
-                <Descriptions.Item label="Bairro">{record.neighborhood || '-'}</Descriptions.Item>
-                <Descriptions.Item label="Endereço">{record.addressLine || '-'}</Descriptions.Item>
-                <Descriptions.Item label="CEP">{record.zipCode || '-'}</Descriptions.Item>
+                <Descriptions.Item label="Título">
+                  <div style={valueCellStyle}>{record.title || '-'}</div>
+                </Descriptions.Item>
+                <Descriptions.Item label="Descrição">
+                  <div style={descriptionContentStyle}>{record.description || '-'}</div>
+                </Descriptions.Item>
+                <Descriptions.Item label="Cidade">
+                  <div style={valueCellStyle}>{record.city || '-'}</div>
+                </Descriptions.Item>
+                <Descriptions.Item label="Estado">
+                  <div style={valueCellStyle}>{record.state || '-'}</div>
+                </Descriptions.Item>
+                <Descriptions.Item label="Bairro">
+                  <div style={valueCellStyle}>{record.neighborhood || '-'}</div>
+                </Descriptions.Item>
+                <Descriptions.Item label="Endereço">
+                  <div style={valueCellStyle}>{record.addressLine || '-'}</div>
+                </Descriptions.Item>
+                <Descriptions.Item label="CEP">
+                  <div style={valueCellStyle}>{record.zipCode || '-'}</div>
+                </Descriptions.Item>
                 <Descriptions.Item label="Área Construída">
-                  {record.builtArea ? `${record.builtArea} m²` : '-'}
+                  <div style={valueCellStyle}>{record.builtArea ? `${record.builtArea} m²` : '-'}</div>
                 </Descriptions.Item>
                 <Descriptions.Item label="Área Privativa"> 
-                  {record.privateArea ? `${record.privateArea} m²` : '-'}
+                  <div style={valueCellStyle}>{record.privateArea ? `${record.privateArea} m²` : '-'}</div>
                 </Descriptions.Item>
-                <Descriptions.Item label="Unidades Disponíveis">{record.availableUnits || '-'}</Descriptions.Item>
+                <Descriptions.Item label="Unidades Disponíveis">
+                  <div style={valueCellStyle}>{record.availableUnits || '-'}</div>
+                </Descriptions.Item>
                 <Descriptions.Item label="Previsão de Entrega">
-                  {record.deliveryForecast ? dayjs(record.deliveryForecast).format('DD/MM/YYYY') : '-'}
+                  <div style={valueCellStyle}>{record.deliveryForecast ? dayjs(record.deliveryForecast).format('DD/MM/YYYY') : '-'}</div>
                 </Descriptions.Item>
-                <Descriptions.Item label="Estágio da Construção">{record.constructionStage || '-'}</Descriptions.Item>
+                <Descriptions.Item label="Estágio da Construção">
+                  <div style={valueCellStyle}>{record.constructionStage || '-'}</div>
+                </Descriptions.Item>
               </Descriptions>
 
               {record.typologies && record.typologies.length > 0 && (
@@ -545,14 +593,15 @@ const PropertiesManagement: React.FC = () => {
                 <div style={{ marginTop: 16 }}>
                   <Typography.Title level={5}>Imagens</Typography.Title>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    {record.images.map((img: any) => (
-                      <Image
+                    {[...record.images].sort((a, b) => a.sortOrder - b.sortOrder).map((img: any, idx: number) => (
+                      <img
                         key={img.id}
                         src={img.url}
                         alt={img.name || 'Imagem'}
                         width={100}
                         height={100}
-                        style={{ objectFit: 'cover', borderRadius: 4 }}
+                        style={{ objectFit: 'cover', borderRadius: 4, cursor: 'pointer' }}
+                        onClick={() => handleOpenCarousel(record.images!, idx)}
                       />
                     ))}
                   </div>
@@ -586,6 +635,7 @@ const PropertiesManagement: React.FC = () => {
         }}
         initialValues={editingProp ?? undefined}
         onSaved={handlePropertySaved}
+        onImagesUpdated={handleImagesUpdated}
       />
 
       <Modal
@@ -617,6 +667,15 @@ const PropertiesManagement: React.FC = () => {
           </Typography.Text>
         )}
       </Modal>
+
+      {carouselOpen && (
+        <ImageCarousel
+          images={carouselImages}
+          initialIndex={carouselInitialIndex}
+          open={carouselOpen}
+          onClose={() => setCarouselOpen(false)}
+        />
+      )}
     </>
   )
 }
