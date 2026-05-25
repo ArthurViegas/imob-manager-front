@@ -1,4 +1,5 @@
 import api from './api'
+import type { ProviderAccount } from '../types/providerAccount'
 
 export interface Company {
   id: string
@@ -7,6 +8,7 @@ export interface Company {
   isActive: boolean
   createdAt?: string
   updatedAt?: string | null
+  providerAccounts?: ProviderAccount[]
 }
 
 export const getCompanies = async (): Promise<Company[]> => {

@@ -1,5 +1,6 @@
 import api from './api'
 import type { Company } from './companyService'
+import { ProviderType, type ProviderAccount } from '../types/providerAccount'
 
 // Enums
 export enum PropertyType {
@@ -25,30 +26,6 @@ export const getPropertyTypeLabel = (type: PropertyType): string => {
 export enum FeatureScope {
   Property = 1,
   Typology = 2
-}
-
-export enum ProviderType {
-  Rest = 1,
-  Soap = 2,
-  Csv = 3,
-  Excel = 4,
-  XmlFeed = 5,
-  Ftp = 6,
-  Sftp = 7,
-  MockJson = 8,
-  ConstrutoDeVendas = 9
-}
-
-// Nested interfaces
-export interface ProviderAccount {
-  id: string
-  companyId: string
-  providerType: ProviderType
-  displayName: string
-  configJson: string
-  isActive: boolean
-  createdAt: string
-  updatedAt?: string | null
 }
 
 export interface PropertyTypology {
@@ -88,12 +65,12 @@ export interface PropertyFeature {
 export interface Property {
   id: string
   companyId: string
-  providerAccountId: string
+  providerAccountId?: string | null
   externalPropertyId?: string
   name: string
   title?: string
   description?: string
-  cnpj: string
+  cnpj?: string
   city?: string
   state?: string
   neighborhood?: string
@@ -115,11 +92,23 @@ export interface Property {
   createdAt: string
   updatedAt?: string | null
   company?: Company
-  providerAccount?: ProviderAccount
+  providerAccount?: ProviderAccount | null
   typologies?: PropertyTypology[]
   images?: PropertyImage[]
   features?: PropertyFeature[]
 }
+
+export type PropertyTypologyInput = Omit<PropertyTypology, 'id' | 'propertyId' | 'createdAt' | 'updatedAt'>
+export type PropertyImageInput = Omit<PropertyImage, 'id' | 'propertyId' | 'createdAt'>
+export type PropertyBasePayload = Omit<
+  Property,
+  'id' | 'company' | 'providerAccount' | 'typologies' | 'images' | 'features' | 'cnpj' | 'createdAt'
+>
+export type CreatePropertyPayload = PropertyBasePayload & {
+  typologies?: PropertyTypologyInput[]
+  images?: PropertyImageInput[]
+}
+export type UpdatePropertyPayload = PropertyBasePayload
 
 export const getProperties = async (): Promise<Property[]> => {
   const { data } = await api.get<Property[]>('/properties')
@@ -131,13 +120,13 @@ export const getPropertiesByCompany = async (companyId: string): Promise<Propert
   return data
 }
 
-export const createProperty = async (property: Omit<Property, 'id' | 'company'>) => {
-  const { data } = await api.post('/properties', property)
+export const createProperty = async (property: CreatePropertyPayload) => {
+  const { data } = await api.post<Property>('/properties', property)
   return data
 }
 
-export const updateProperty = async (id: string, property: Omit<Property, 'id' | 'company'>) => {
-  const { data } = await api.put(`/properties/${id}`, property)
+export const updateProperty = async (id: string, property: UpdatePropertyPayload) => {
+  const { data } = await api.put<Property>(`/properties/${id}`, property)
   return data
 }
 
