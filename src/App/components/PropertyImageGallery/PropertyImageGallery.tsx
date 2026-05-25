@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react'
+import React, { useState, useCallback, useEffect, useRef } from 'react'
 import { Upload, Image, Button, App, Spin, Empty, Popconfirm } from 'antd'
 import {
   PlusOutlined,
@@ -140,6 +140,7 @@ const PropertyImageGallery: React.FC<Props> = ({
   const [images, setImages] = useState<PropertyImage[]>(initialImages ?? [])
   const [uploading, setUploading] = useState(false)
   const [deleting, setDeleting] = useState<string | null>(null)
+  const uploadInProgressRef = useRef(false)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
@@ -163,6 +164,13 @@ const PropertyImageGallery: React.FC<Props> = ({
 
   const handleUpload = useCallback(
     async (file: File, fileList?: File[]) => {
+      // Guard: skip if already processing a batch upload
+      if (uploadInProgressRef.current) return
+
+      // Guard: only process the first file of a batch to avoid duplicate uploads
+      const isFirstFile = !fileList || fileList.length === 1 || file === fileList[0]
+      if (!isFirstFile) return
+
       const error = validateFile(file)
       if (error) {
         message.error(error)
@@ -179,17 +187,22 @@ const PropertyImageGallery: React.FC<Props> = ({
           return
         }
 
+        uploadInProgressRef.current = true
         setUploading(true)
         try {
           const uploaded = await bulkUploadPropertyImages(propertyId, filesToUpload)
           const updated = [...images, ...uploaded]
           setImages(updated)
           onImagesChange?.(updated)
-          message.success(`${uploaded.length} imagem(ns) enviada(s) com sucesso!`)
+          // Only show success message for the first file (batch upload)
+          if (isFirstFile) {
+            message.success(`${uploaded.length} imagem(ns) enviada(s) com sucesso!`)
+          }
         } catch (err: any) {
           const msg = err?.response?.data?.message || 'Erro ao enviar imagem(ns).'
           message.error(msg)
         } finally {
+          uploadInProgressRef.current = false
           setUploading(false)
         }
       } else {
