@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Modal,
   Form,
@@ -21,7 +21,7 @@ import {
 import { LoadingOutlined, AppstoreOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import 'dayjs/locale/pt-br'
-import type { Property } from '../../../services/propertyService'
+import type { Property, PropertyImage } from '../../../services/propertyService'
 import { createProperty, updateProperty } from '../../../services/propertyService'
 import { addTypology, updateTypology, deleteTypology } from '../../../services/typologyService'
 import { getCompanies, type Company } from '../../../services/companyService'
@@ -86,6 +86,8 @@ const PropertyFormWizard: React.FC<Props> = ({ open, onCancel, onSaved, initialV
   const [stagedFiles, setStagedFiles] = useState<StagedFile[]>([])
   const [typologies, setTypologies] = useState<TypologyFormItem[]>([{ name: '', specifications: '' }])
   const originalTypologiesRef = useRef<TypologyFormItem[]>([])
+  const initialImagesRef = useRef<PropertyImage[]>([])
+  const [hasImageUpdates, setHasImageUpdates] = useState(false)
 
   const isEditing = Boolean(initialValues?.id)
   const { states, statesLoading } = useStates()
@@ -106,6 +108,9 @@ const PropertyFormWizard: React.FC<Props> = ({ open, onCancel, onSaved, initialV
       : [{ name: '', specifications: '' }]
     setTypologies(initial)
     originalTypologiesRef.current = existingTypologies
+    const startingImages = initialValues?.images ?? []
+    initialImagesRef.current = startingImages.map((img) => ({ ...img }))
+    setHasImageUpdates(false)
     const fetchCompanies = async () => {
       try {
         const comps = await getCompanies()
@@ -116,6 +121,11 @@ const PropertyFormWizard: React.FC<Props> = ({ open, onCancel, onSaved, initialV
     }
     void fetchCompanies()
   }, [open, initialValues])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleImagesChange = useCallback((updated: PropertyImage[]) => {
+    if (!isEditing || !initialValues?.id) return
+    setHasImageUpdates(haveImagesChanged(initialImagesRef.current, updated))
+  }, [initialValues?.id, isEditing])
 
   const handleCepBlur = async () => {
     const cepRaw: string = form.getFieldValue('cep') ?? ''
@@ -236,10 +246,10 @@ const PropertyFormWizard: React.FC<Props> = ({ open, onCancel, onSaved, initialV
           <Button
             type="primary"
             loading={loading}
-            onClick={handleFinish}
+            onClick={hasImageUpdates && isEditing ? onCancel : handleFinish}
             style={{ background: '#f97316', borderColor: '#f97316', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase' }}
           >
-            {isEditing ? 'Salvar' : 'Cadastrar'}
+            {hasImageUpdates && isEditing ? 'Fechar' : (isEditing ? 'Salvar' : 'Cadastrar')}
           </Button>
         )}
       </Space>
@@ -479,6 +489,7 @@ const PropertyFormWizard: React.FC<Props> = ({ open, onCancel, onSaved, initialV
             initialImages={initialValues?.images}
             stagedFiles={stagedFiles}
             onStagedFilesChange={setStagedFiles}
+            onImagesChange={handleImagesChange}
             disabled={loading}
           />
         </div>
@@ -486,6 +497,16 @@ const PropertyFormWizard: React.FC<Props> = ({ open, onCancel, onSaved, initialV
       </Form>
     </Modal>
   )
+}
+
+const haveImagesChanged = (initial: PropertyImage[], current: PropertyImage[]) => {
+  if (initial.length !== current.length) return true
+  const serialize = (images: PropertyImage[]) =>
+    [...images]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((img) => `${img.id}-${img.sortOrder}`)
+      .join('|')
+  return serialize(initial) !== serialize(current)
 }
 
 export default PropertyFormWizard
