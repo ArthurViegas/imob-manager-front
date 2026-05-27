@@ -1,9 +1,9 @@
 import { Collapse, List, ListItemButton, ListItemIcon, ListItemText, Typography } from "@mui/material";
 import { useContext, useEffect, useState } from "react";
-import colorConfigs from "../../configs/colorConfigs";
+import { CaretDown, CaretUp } from "@phosphor-icons/react";
+import { darkColorConfigs, lightColorConfigs } from "../../configs/colorConfigs";
+import { useThemeMode } from "../../contexts/ThemeContext";
 import { type RouteType } from "../../Routes/config";
-import ExpandLessOutlinedIcon from '@mui/icons-material/ExpandLessOutlined';
-import ExpandMoreOutlinedIcon from '@mui/icons-material/ExpandMoreOutlined';
 import SidebarItem from "./SidebarItem";
 import { useSelector } from "react-redux";
 import { type RootState } from "../../redux/Store";
@@ -19,6 +19,9 @@ const SidebarItemCollapse = ({ item, toggleDrawer, isMobile = false }: Props) =>
   const [open, setOpen] = useState(false);
   const { appState } = useSelector((state: RootState) => state.appState);
   const { openMenu, setOpenMenu } = useContext(SidebarContext);
+  const { mode } = useThemeMode();
+  const colors = mode === "dark" ? darkColorConfigs : lightColorConfigs;
+  const isActive = appState.includes(item.state);
 
   useEffect(() => {
     if (appState.includes(item.state)) {
@@ -26,7 +29,6 @@ const SidebarItemCollapse = ({ item, toggleDrawer, isMobile = false }: Props) =>
     }
   }, [appState, item]);
 
-  // Fechar menu se outro menu for aberto
   useEffect(() => {
     if (openMenu !== item.state && open) {
       setOpen(false);
@@ -36,8 +38,6 @@ const SidebarItemCollapse = ({ item, toggleDrawer, isMobile = false }: Props) =>
   const handleMenuClick = () => {
     const newOpenState = !open;
     setOpen(newOpenState);
-
-    // Se estiver abrindo este menu, fechar os outros
     if (newOpenState) {
       setOpenMenu(item.state);
     }
@@ -49,32 +49,56 @@ const SidebarItemCollapse = ({ item, toggleDrawer, isMobile = false }: Props) =>
         <ListItemButton
           onClick={handleMenuClick}
           sx={{
-            "&: hover": {
-              backgroundColor: colorConfigs.sidebar.hoverBg
+            "&:hover": {
+              backgroundColor: colors.sidebar.hoverBg,
+              "& .collapse-icon": { color: colors.sidebar.activeColor },
+              "& .collapse-text": { color: colors.sidebar.activeColor },
             },
-            paddingY: "12px",
-            paddingX: "24px"
+            backgroundColor: isActive ? colors.sidebar.activeBg : "unset",
+            borderLeft: isActive ? `3px solid ${colors.sidebar.activeColor}` : "3px solid transparent",
+            paddingY: "10px",
+            paddingX: "21px",
+            borderRadius: "0 8px 8px 0",
+            transition: "background-color 0.15s ease, border-color 0.15s ease",
           }}
         >
-          <ListItemIcon sx={{
-            color: colorConfigs.sidebar.color
-          }}>
+          <ListItemIcon
+            className="collapse-icon"
+            sx={{
+              color: isActive ? colors.sidebar.activeColor : colors.sidebar.color,
+              minWidth: "36px",
+              transition: "color 0.15s ease",
+            }}
+          >
             {item.sidebarProps.icon && item.sidebarProps.icon}
           </ListItemIcon>
           <ListItemText
             disableTypography
             primary={
-              <Typography>
+              <Typography
+                className="collapse-text"
+                variant="body2"
+                sx={{
+                  color: isActive ? colors.sidebar.activeColor : colors.sidebar.color,
+                  fontWeight: isActive ? 600 : 400,
+                  fontSize: "0.875rem",
+                  transition: "color 0.15s ease",
+                }}
+              >
                 {item.sidebarProps.displayText}
               </Typography>
             }
           />
-          {open ? <ExpandLessOutlinedIcon /> : <ExpandMoreOutlinedIcon />}
+          {open ? (
+            <CaretUp size={14} color={colors.sidebar.groupLabel} weight="bold" />
+          ) : (
+            <CaretDown size={14} color={colors.sidebar.groupLabel} weight="bold" />
+          )}
         </ListItemButton>
         <Collapse in={open} timeout="auto">
           <List
             sx={{
-              backgroundColor: colorConfigs.sidebar.collapsedBg,
+              backgroundColor: colors.sidebar.collapsedBg,
               fontSize: "0.82rem",
             }}
           >
