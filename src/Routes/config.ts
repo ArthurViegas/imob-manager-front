@@ -6,6 +6,8 @@ export type RouteType = {
   index?: boolean,
   path?: string,
   child?: RouteType[],
+  group?: string,
+  adminOnly?: boolean,
   sidebarProps?: {
     displayText: string,
     icon?: ReactNode;
