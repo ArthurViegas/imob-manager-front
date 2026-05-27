@@ -1,12 +1,13 @@
-import { AppBar, Toolbar, Typography, IconButton, Menu, MenuItem, Box, useTheme, Divider } from "@mui/material";
+import { AppBar, Toolbar, Typography, IconButton, Menu, MenuItem, Box, Divider } from "@mui/material";
 import { useState } from 'react';
-import colorConfigs from "../../configs/colorConfigs";
+import { darkColorConfigs, lightColorConfigs } from "../../configs/colorConfigs";
 import sizeConfigs from "../../configs/sizeConfigs";
 import MenuIcon from '@mui/icons-material/Menu';
 import AccountCircle from '@mui/icons-material/AccountCircle';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from "../../contexts/AuthContext";
 import { ProfileType } from "../../types/auth";
+import { useThemeMode } from "../../contexts/ThemeContext";
 
 interface AppBarProps {
   open: boolean;
@@ -19,7 +20,8 @@ const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile
   const { logout, user, tenant } = useAuth();
   const [auth, setAuth] = useState(true);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-  const theme = useTheme();
+  const { mode } = useThemeMode();
+  const colors = mode === "dark" ? darkColorConfigs : lightColorConfigs;
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -58,8 +60,8 @@ const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile
             : "calc(100% - 80px)",
         ml: isMobile ? 0 : open ? sizeConfigs.sidebar.width : "80px",
         boxShadow: "unset",
-        backgroundColor: colorConfigs.topbar.bg,
-        color: colorConfigs.topbar.color,
+        backgroundColor: colors.topbar.bg,
+        color: colors.topbar.color,
         transition: "width 0.3s ease, margin-left 0.3s ease",
         zIndex: isMobile && open ? 1200 : 1300,
       }}

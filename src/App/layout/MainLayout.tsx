@@ -1,11 +1,12 @@
 import { Outlet } from "react-router-dom";
 import { Box, useMediaQuery, useTheme } from "@mui/material";
-import colorConfigs from "../../configs/colorConfigs.ts";
+import { darkColorConfigs, lightColorConfigs } from "../../configs/colorConfigs.ts";
 import sizeConfigs from "../../configs/sizeConfigs.ts";
 import Sidebar from "../common/Sidebar.tsx";
 import Topbar from "../common/TopBar.tsx";
 import { useState, type ReactNode, useEffect } from "react";
 import usePageTitle from "../../Routes/PageTitle.tsx";
+import { useThemeMode } from "../../contexts/ThemeContext.tsx";
 
 interface MainLayoutProps {
   children?: ReactNode;
@@ -15,6 +16,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const isTablet = useMediaQuery(theme.breakpoints.between('sm', 'md'));
+  const { mode } = useThemeMode();
+  const colors = mode === "dark" ? darkColorConfigs : lightColorConfigs;
 
   const [open, setOpen] = useState(!isMobile);
   const pageTitle = usePageTitle();
@@ -99,7 +102,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
             sm: `calc(100% - ${open ? sizeConfigs.sidebar.width : "80px"})`,
           },
           transition: "width 0.3s ease, margin 0.3s ease",
-          backgroundColor: colorConfigs.mainBg,
+          backgroundColor: colors.mainBg,
           overflowX: "auto",
           minHeight: "100vh",
           position: 'relative',
