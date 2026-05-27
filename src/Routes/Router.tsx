@@ -1,5 +1,4 @@
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
-import { useContext } from "react";
 import LoginPage from "../App/pages/Login/Login";
 import { routes } from ".";
 import MainLayout from "../App/layout/MainLayout";
@@ -7,6 +6,7 @@ import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css"
 import { Box, CircularProgress } from "@mui/material";
 import { AuthProvider, useAuth } from "../contexts/AuthContext";
+import { ThemeModeProvider } from "../contexts/ThemeContext";
 
 const Spinner = () => (
   <Box
@@ -37,20 +37,22 @@ function Router() {
 
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <ToastContainer />
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
+      <ThemeModeProvider>
+        <AuthProvider>
+          <ToastContainer />
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
 
-          <Route path="/" element={
-            <Private>
-              <MainLayout />
-            </Private>
-          }>
-            {routes}
-          </Route>
-        </Routes>
-      </AuthProvider>
+            <Route path="/" element={
+              <Private>
+                <MainLayout />
+              </Private>
+            }>
+              {routes}
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </ThemeModeProvider>
     </BrowserRouter>
   );
 }
