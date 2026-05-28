@@ -15,6 +15,7 @@ import { ProfileType } from '../../../types/auth'
 import { formatBRL } from '../../common/helpers'
 import dayjs from 'dayjs'
 import InputMoney from '../inputs/inputMoney/InputMoney'
+import { CommissionPaymentStatusBadge } from '../commission-payment-status'
 
 const { Title, Text } = Typography
 
@@ -223,12 +224,17 @@ const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit
         </Row>
 
         <Title level={5} style={{ marginTop: 24, marginBottom: 8 }}>Pagamentos</Title>
-        <Row gutter={[12, 12]} style={{ marginBottom: 8 }}>
+        <Row gutter={[12, 12]} style={{ marginBottom: 8, alignItems: 'center' }}>
           <Col>
-            <Text strong>Recebido:</Text> <Text>{formatBRL(payments.amount)}</Text>
-          </Col>
-          <Col>
-            <Text strong>Restante:</Text> <Text>{formatBRL(payments.remainingAmount)}</Text>
+            <CommissionPaymentStatusBadge
+              paymentStatus={commission.paymentStatus || 0}
+              totalAmount={commission.brokerCommission || 0}
+              paidAmount={payments.amount}
+              remainingAmount={payments.remainingAmount}
+              variant="detailed"
+              showProgress={true}
+              showAmounts={true}
+            />
           </Col>
         </Row>
         {isAdmin && (

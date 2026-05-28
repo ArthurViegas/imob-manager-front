@@ -12,6 +12,7 @@ import CustomerModal from '../../components/modais/CustomerForm'
 import CommissionForm, { CommissionFormRef } from '../../components/modais/CommissionForm'
 import CommissionDetails from '../../components/modais/CommissionDetails'
 import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
+import { CommissionPaymentStatusBadge } from '../../components/commission-payment-status'
 import { EyeOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons'
 
 const { Title } = Typography
@@ -266,6 +267,20 @@ const CommissionsManagement: React.FC = () => {
         title: 'Comissão Imobiliária',
         key: 'realStateCommission',
         render: (_: any, record: Commission) => formatBRL(record.realStateCommission ?? 0),
+      },
+      {
+        title: 'Status Pagamento',
+        key: 'paymentStatus',
+        render: (_: any, record: Commission) => (
+          <CommissionPaymentStatusBadge
+            paymentStatus={record.paymentStatus || 0}
+            totalAmount={record.brokerCommission || 0}
+            paidAmount={record.paidAmount || 0}
+            remainingAmount={record.remainingAmount || 0}
+            variant="compact"
+            size="small"
+          />
+        ),
       },
       {
         title: 'Ações',

@@ -5,6 +5,12 @@ import type { Customer } from './customerService'
 import type { PagedResult } from '../interfaces/PagedResult'
 import type { CommissionSearchParameter } from '../interfaces/CommissionSearchParameter'
 
+export enum PaymentStatus {
+  Pending = 0,
+  PartiallyPaid = 1,
+  FullyPaid = 2,
+}
+
 export interface Commission {
   id: string
   userId: string
@@ -22,6 +28,9 @@ export interface Commission {
   bonus?: number
   status: boolean
   createdAt: string
+  paymentStatus: PaymentStatus
+  paidAmount: number
+  remainingAmount: number
 }
 
 export const getCommissions = async (
