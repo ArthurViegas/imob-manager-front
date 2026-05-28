@@ -12,15 +12,14 @@ html, body, #root {
   height: 100%;
   width: 100%;
   font-family: 'Inter', 'Roboto', 'Segoe UI', Arial, sans-serif;
-  background: #f0f2f5;
-  color: #222;
+  background: #080C1A;
+  color: #E6ECFF;
   min-height: 100vh;
 }
 
 /* Remove scroll horizontal */
 body {
   overflow-x: hidden;
-  background: #f0f2f5;
 }
 
 /* Suaviza fontes */
@@ -32,7 +31,7 @@ body, input, button, textarea {
 /* Remove outline padrão em botões e inputs, mas mantém acessibilidade */
 button:focus,
 input:focus {
-  outline: 2px solid #1890ff;
+  outline: 2px solid #FF7A18;
   outline-offset: 2px;
 }
 
@@ -43,12 +42,15 @@ input:focus {
 
 /* Scrollbar minimalista */
 ::-webkit-scrollbar {
-  width: 8px;
-  background: #e0e0e0;
+  width: 6px;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #bdbdbd;
+  background: rgba(255,255,255,0.12);
   border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255,255,255,0.20);
 }
 
 /* Responsividade para telas pequenas */
