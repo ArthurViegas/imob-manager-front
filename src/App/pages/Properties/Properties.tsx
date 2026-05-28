@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react'
+import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
+import { formatBRL } from '../../common/helpers'
 import {
   Table,
   Tag,
@@ -21,6 +23,7 @@ import { getUnitsByPropertyId, Unit } from '../../../services/unitsService'
 import { importUnitsFromPdf } from '../../../services/pdfImportService'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
+import { useThemeMode } from '../../../contexts/ThemeContext'
 import PropertyForm from '../../components/modais/PropertyForm'
 import ExpandableTable from '../../components/ExpandableTable/ExpandableTable'
 import ImageCarousel from '../../components/ImageCarousel/ImageCarousel'
@@ -44,6 +47,8 @@ type PropertyUnitsState = {
 const PropertiesManagement: React.FC = () => {
   const { message } = App.useApp()
   const { user } = useAuth()
+  const { mode } = useThemeMode()
+  const isDark = mode === 'dark'
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const [properties, setProperties] = useState<Property[]>([])
   const [loading, setLoading] = useState(false)
@@ -190,8 +195,7 @@ const PropertiesManagement: React.FC = () => {
       title: 'Preço',
       dataIndex: 'price',
       key: 'price',
-      render: (value: number | undefined) =>
-        value != null ? value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '-',
+      render: (value: number | undefined) => (value != null ? formatBRL(value) : '-'),
     },
     { title: 'Status', dataIndex: 'status', key: 'status', render: (value: string | undefined) => value || '-' },
   ]
@@ -437,13 +441,14 @@ const PropertiesManagement: React.FC = () => {
               style={{
                 width: 60,
                 height: 60,
-                background: '#f0f0f0',
+                background: isDark ? 'rgba(255,255,255,0.05)' : '#f0f0f0',
                 borderRadius: 4,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontSize: 12,
-                color: '#999',
+                fontSize: 11,
+                color: isDark ? '#6B7599' : '#999',
+                border: isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid #e0e0e0',
               }}
             >
               Sem foto
@@ -519,15 +524,24 @@ const PropertiesManagement: React.FC = () => {
 
   return (
     <>
-      <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
-        <Col>{isAdmin && <Button type="primary" onClick={handleOpenModal}>Cadastrar Empreendimento</Button>}</Col>
-      </Row>
-
       <Table<Property>
         rowKey="id"
         columns={columns(handleEdit, handleDelete, isAdmin)}
         dataSource={properties}
         loading={loading}
+        onRow={(record) => ({
+          onDoubleClick: () => {
+            const key = record.id as React.Key
+            const isExpanded = expandedRowKeys.includes(key)
+            if (isExpanded) {
+              setExpandedRowKeys((prev) => prev.filter((k) => k !== key))
+            } else {
+              setExpandedRowKeys((prev) => [...prev, key])
+              void fetchUnitsForProperty(record.id, 1, unitsPageSize)
+            }
+          },
+          style: { cursor: 'pointer' },
+        })}
         expandable={{
           expandedRowKeys,
           onExpandedRowsChange: (keys) => setExpandedRowKeys(keys as React.Key[]),
@@ -674,6 +688,16 @@ const PropertiesManagement: React.FC = () => {
           initialIndex={carouselInitialIndex}
           open={carouselOpen}
           onClose={() => setCarouselOpen(false)}
+        />
+      )}
+
+      {isAdmin && (
+        <FloatingActionButton
+          label="Cadastrar Empreendimento"
+          onClick={handleOpenModal}
+          position="absolute"
+          bottom={24}
+          right={24}
         />
       )}
     </>

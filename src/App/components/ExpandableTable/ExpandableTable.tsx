@@ -3,6 +3,7 @@ import { Table } from 'antd'
 import type { TableProps } from 'antd'
 import { DownOutlined, UpOutlined } from '@ant-design/icons'
 import clsx from 'clsx'
+import { useThemeMode } from '../../../contexts/ThemeContext'
 import './ExpandableTable.css'
 
 export interface ExpandableTableProps<T> extends TableProps<T> {
@@ -29,6 +30,8 @@ function ExpandableTable<T extends object>(props: ExpandableTableProps<T>) {
     onExpandedChange,
     ...tableProps
   } = props
+  const { mode } = useThemeMode()
+  const overlayBg = mode === 'dark' ? '#0A0F20' : '#ffffff'
 
   const isControlled = controlledExpanded !== undefined
   const [uncontrolledExpanded, setUncontrolledExpanded] = useState(defaultExpanded)
@@ -69,6 +72,7 @@ function ExpandableTable<T extends object>(props: ExpandableTableProps<T>) {
           <button
             type="button"
             className="expandable-table__overlay"
+            style={{ background: `linear-gradient(180deg, transparent 0%, ${overlayBg} 70%)`, color: mode === 'dark' ? '#FF7A18' : '#1890ff' }}
             onClick={() => updateExpanded(true)}
             aria-expanded={expanded}
             aria-controls={containerId}
@@ -85,6 +89,7 @@ function ExpandableTable<T extends object>(props: ExpandableTableProps<T>) {
         <button
           type="button"
           className="expandable-table__collapse"
+          style={{ color: mode === 'dark' ? '#FF7A18' : '#1890ff' }}
           onClick={() => updateExpanded(false)}
           aria-expanded={expanded}
           aria-controls={containerId}
