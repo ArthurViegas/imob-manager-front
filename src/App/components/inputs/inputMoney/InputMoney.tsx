@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Input } from "antd";
+import { roundCurrency } from "../../../common/helpers";
 
 interface InputMoneyProps {
   value?: number;
@@ -8,7 +9,8 @@ interface InputMoneyProps {
 }
 
 const formatToBRL = (value: number): string => {
-  return value.toLocaleString("pt-BR", { 
+  const safe = roundCurrency(value)
+  return safe.toLocaleString("pt-BR", { 
     style: "currency", 
     currency: "BRL", 
     minimumFractionDigits: 2,
@@ -32,7 +34,7 @@ const InputMoney: React.FC<InputMoneyProps> = ({ value = 0, onChange, addonBefor
     const newValue = parseValue(event.target.value);
     
     // Arredondar corretamente para duas casas decimais
-    const roundedValue = Math.round(newValue * 100) / 100;
+    const roundedValue = roundCurrency(newValue);
 
     setDisplayValue(formatToBRL(roundedValue));
     onChange(roundedValue);
