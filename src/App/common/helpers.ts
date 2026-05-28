@@ -1,5 +1,18 @@
-export function formatBRL(value: number): string {
-  return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+export function roundCurrency(value: number, fractionDigits = 2): number {
+  if (!Number.isFinite(value)) return 0
+  const factor = 10 ** fractionDigits
+  const roundedAbs = Math.round((Math.abs(value) + Number.EPSILON) * factor) / factor
+  return value < 0 ? -roundedAbs : roundedAbs
+}
+
+export function formatBRL(value: number, fractionDigits = 2): string {
+  const safeValue = roundCurrency(value, fractionDigits)
+  return safeValue.toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  })
 }
 
 export function formatPercent(value: number, fractionDigits = 0): string {
