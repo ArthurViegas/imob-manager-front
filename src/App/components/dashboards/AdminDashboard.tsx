@@ -60,14 +60,6 @@ const AdminDashboard: React.FC = () => {
   return (
     <Box sx={{ p: 3 }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2, mb: 3 }}>
-        <Box>
-          <Typography variant="h4" gutterBottom>
-            Painel Administrativo
-          </Typography>
-          <Typography variant="subtitle1" color="text.secondary">
-            Visão consolidada da operação — todos os valores em reais (BRL)
-          </Typography>
-        </Box>
         <ToggleButtonGroup exclusive value={rangeValue} onChange={handleRangeChange} size="small" color="primary">
           {RANGE_OPTIONS.map((option) => (
             <ToggleButton key={option.value} value={option.value} sx={{ textTransform: 'none' }}>
