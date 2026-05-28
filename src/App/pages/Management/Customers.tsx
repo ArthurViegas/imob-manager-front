@@ -4,6 +4,7 @@ import { getCustomers, createCustomer, updateCustomer, deleteCustomer, Customer 
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
 import { toast } from 'react-toastify'
+import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
 
 const columns = (onEdit: (customer: Customer) => void, onDelete: (customer: Customer) => void, isAdmin: boolean) => {
   const baseColumns = [
@@ -129,11 +130,6 @@ const CustomersManagement: React.FC = () => {
 
   return (
     <>
-      {isAdmin && (
-        <Button type="primary" onClick={handleOpenModal} style={{ marginBottom: 16 }}>
-          Cadastrar Cliente
-        </Button>
-      )}
       <Table<Customer> rowKey="id" columns={columns(handleEdit, handleDelete, isAdmin)} dataSource={customers} loading={loading} />
       <Modal
         title={editingCustomer ? 'Editar Cliente' : 'Cadastrar Cliente'}
@@ -161,6 +157,16 @@ const CustomersManagement: React.FC = () => {
           </Form.Item>
         </Form>
       </Modal>
+
+      {isAdmin && (
+        <FloatingActionButton
+          label="Cadastrar Cliente"
+          onClick={handleOpenModal}
+          position="absolute"
+          bottom={24}
+          right={24}
+        />
+      )}
     </>
   )
 }

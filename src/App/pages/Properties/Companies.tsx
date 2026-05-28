@@ -7,6 +7,7 @@ import { getCompanies, Company, updateCompany, createCompany, deleteCompany } fr
 import { formatCnpj } from '../../common/helpers'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
+import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
 
 const { Title } = Typography
 
@@ -192,9 +193,6 @@ const CompaniesManagement: React.FC = () => {
         <Col>
           <Title level={4}>Construtoras</Title>
         </Col>
-        <Col>
-          {isAdmin && <Button onClick={handleOpenModal}>Cadastrar Construtora</Button>}
-        </Col>
       </Row>
 
       <Table<Company>
@@ -250,6 +248,16 @@ const CompaniesManagement: React.FC = () => {
           ]}
         />
       </Modal>
+
+      {isAdmin && (
+        <FloatingActionButton
+          label="Cadastrar Construtora"
+          onClick={handleOpenModal}
+          position="absolute"
+          bottom={24}
+          right={24}
+        />
+      )}
     </>
   )
 }

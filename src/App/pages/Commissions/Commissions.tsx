@@ -11,6 +11,7 @@ import './CommissionsTableOverrides.css'
 import CustomerModal from '../../components/modais/CustomerForm'
 import CommissionForm, { CommissionFormRef } from '../../components/modais/CommissionForm'
 import CommissionDetails from '../../components/modais/CommissionDetails'
+import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
 import { EyeOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons'
 
 const { Title } = Typography
@@ -372,12 +373,8 @@ const CommissionsManagement: React.FC = () => {
     <>
       <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
         <Col>
-          <Title level={4}>Comissões</Title>
-        </Col>
-        <Col>
           <div style={{ display: 'flex', gap: 8 }}>
             <Button onClick={handleFetchAllCommissions}>Buscar Todas</Button>
-            {(isAdmin || isBroker) && <Button onClick={handleOpenModal}>Cadastrar Comissão</Button>}
           </div>
         </Col>
       </Row>
@@ -440,6 +437,16 @@ const CommissionsManagement: React.FC = () => {
         onCancel={() => setCustomerModalOpen(false)}
         onSaved={handleCustomerSaved}
       />
+
+      {(isAdmin || isBroker) && (
+        <FloatingActionButton
+          label="Cadastrar Comissão"
+          onClick={handleOpenModal}
+          position="absolute"
+          bottom={24}
+          right={24}
+        />
+      )}
     </>
   )
 }

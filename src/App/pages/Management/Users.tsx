@@ -3,6 +3,7 @@ import { Table, Tag, Button, Modal, Form, Input, Select, App } from 'antd'
 import { useAuth } from '../../../contexts/AuthContext'
 import { getUsers, createUser, updateUser, deleteUser } from '../../../services/userService'
 import { ProfileType, User } from '../../../types/auth'
+import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
 
 let currentUser: User | null = null
 
@@ -128,11 +129,6 @@ const UsersManagement: React.FC = () => {
 
   return (
     <>
-      {authUser?.profileType === ProfileType.ADMIN && (
-        <Button type="primary" onClick={handleOpenModal} style={{ marginBottom: 16 }}>
-          Cadastrar Usuário
-        </Button>
-      )}
       <Table<User> rowKey="id" columns={columns} dataSource={users} loading={loading} />
       <Modal
         title={editingUser ? 'Editar Usuário' : 'Cadastrar Usuário'}
@@ -160,6 +156,16 @@ const UsersManagement: React.FC = () => {
           </Form.Item>
         </Form>
       </Modal>
+
+      {authUser?.profileType === ProfileType.ADMIN && (
+        <FloatingActionButton
+          label="Cadastrar Usuário"
+          onClick={handleOpenModal}
+          position="absolute"
+          bottom={24}
+          right={24}
+        />
+      )}
     </>
   )
 }
