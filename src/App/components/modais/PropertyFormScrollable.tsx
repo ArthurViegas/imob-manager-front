@@ -117,13 +117,7 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, init
     const currentSanitized = sanitizeTypologyList(typologies)
     if (initialSanitized.length !== currentSanitized.length) return true
     for (let i = 0; i < initialSanitized.length; i += 1) {
-      const initial = initialSanitized[i]
-      const current = currentSanitized[i]
-      if (
-        initial.id !== current.id ||
-        initial.name !== current.name ||
-        initial.specifications !== current.specifications
-      ) {
+      if (JSON.stringify(initialSanitized[i]) !== JSON.stringify(currentSanitized[i])) {
         return true
       }
     }
@@ -190,7 +184,7 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, init
       if (!t.id) return false
       const orig = original.find((o) => o.id === t.id)
       if (!orig) return false
-      return orig.name !== t.name || orig.specifications !== t.specifications
+      return hasTypologyChanged(orig, t)
     })
 
     for (const t of toDelete) {
@@ -618,12 +612,39 @@ const sanitizeTypologyList = (items: TypologyFormItem[] = []) =>
       id: t.id ?? '',
       name: (t.name ?? '').trim(),
       specifications: (t.specifications ?? '').trim(),
+      bedrooms: t.bedrooms ?? null,
+      bathrooms: t.bathrooms ?? null,
+      suites: t.suites ?? null,
+      lavabo: t.lavabo ?? null,
+      parkingSpots: t.parkingSpots ?? null,
+      coveredParkingSpots: t.coveredParkingSpots ?? null,
+      privateArea: t.privateArea ?? null,
+      totalArea: t.totalArea ?? null,
+      builtArea: t.builtArea ?? null,
+      balconyArea: t.balconyArea ?? null,
+      hasBalcony: t.hasBalcony ?? null,
+      hasGourmetBalcony: t.hasGourmetBalcony ?? null,
+      hasBarbecueArea: t.hasBarbecueArea ?? null,
+      hasGarden: t.hasGarden ?? null,
+      hasStorage: t.hasStorage ?? null,
+      finishingStandard: (t.finishingStandard ?? '').trim(),
+      startingPrice: t.startingPrice ?? null,
     }))
     .sort((a, b) => {
       const refA = a.id || a.name
       const refB = b.id || b.name
       return refA.localeCompare(refB)
     })
+
+const hasTypologyChanged = (orig: TypologyFormItem, current: TypologyFormItem): boolean => {
+  const fields: (keyof TypologyFormItem)[] = [
+    'name', 'specifications', 'bedrooms', 'bathrooms', 'suites', 'lavabo',
+    'parkingSpots', 'coveredParkingSpots', 'privateArea', 'totalArea', 'builtArea',
+    'balconyArea', 'hasBalcony', 'hasGourmetBalcony', 'hasBarbecueArea', 'hasGarden',
+    'hasStorage', 'finishingStandard', 'startingPrice',
+  ]
+  return fields.some((k) => (orig[k] ?? null) !== (current[k] ?? null))
+}
 
 const haveImagesChanged = (initial: PropertyImage[], current: PropertyImage[]) => {
   if (initial.length !== current.length) return true

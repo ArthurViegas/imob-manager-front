@@ -41,6 +41,23 @@ export interface TypologyFormItem {
   name?: string
   specifications?: string
   sourceFingerprint?: string
+  bedrooms?: number
+  bathrooms?: number
+  suites?: number
+  lavabo?: number
+  parkingSpots?: number
+  coveredParkingSpots?: number
+  privateArea?: number
+  totalArea?: number
+  builtArea?: number
+  balconyArea?: number
+  hasBalcony?: boolean
+  hasGourmetBalcony?: boolean
+  hasBarbecueArea?: boolean
+  hasGarden?: boolean
+  hasStorage?: boolean
+  finishingStandard?: string
+  startingPrice?: number
 }
 
 export const propertyTypeOptions = (
@@ -98,6 +115,23 @@ export const mapInitialFormValues = (initialValues?: Partial<Property>): Propert
     name: t.name,
     specifications: t.specifications,
     sourceFingerprint: t.sourceFingerprint,
+    bedrooms: t.bedrooms,
+    bathrooms: t.bathrooms,
+    suites: t.suites,
+    lavabo: t.lavabo,
+    parkingSpots: t.parkingSpots,
+    coveredParkingSpots: t.coveredParkingSpots,
+    privateArea: t.privateArea,
+    totalArea: t.totalArea,
+    builtArea: t.builtArea,
+    balconyArea: t.balconyArea,
+    hasBalcony: t.hasBalcony,
+    hasGourmetBalcony: t.hasGourmetBalcony,
+    hasBarbecueArea: t.hasBarbecueArea,
+    hasGarden: t.hasGarden,
+    hasStorage: t.hasStorage,
+    finishingStandard: t.finishingStandard,
+    startingPrice: t.startingPrice,
   })),
 })
 
@@ -152,6 +186,25 @@ export const mapTypologyItemsToInput = (items?: TypologyFormItem[]): PropertyTyp
       name,
       specifications: item.specifications?.trim() || undefined,
       sourceFingerprint: item.sourceFingerprint || generateFingerprint(),
+      floorPlanImageUrl: undefined,
+      externalTypologyId: undefined,
+      bedrooms: item.bedrooms ?? undefined,
+      bathrooms: item.bathrooms ?? undefined,
+      suites: item.suites ?? undefined,
+      lavabo: item.lavabo ?? undefined,
+      parkingSpots: item.parkingSpots ?? undefined,
+      coveredParkingSpots: item.coveredParkingSpots ?? undefined,
+      privateArea: item.privateArea ?? undefined,
+      totalArea: item.totalArea ?? undefined,
+      builtArea: item.builtArea ?? undefined,
+      balconyArea: item.balconyArea ?? undefined,
+      hasBalcony: item.hasBalcony ?? undefined,
+      hasGourmetBalcony: item.hasGourmetBalcony ?? undefined,
+      hasBarbecueArea: item.hasBarbecueArea ?? undefined,
+      hasGarden: item.hasGarden ?? undefined,
+      hasStorage: item.hasStorage ?? undefined,
+      finishingStandard: item.finishingStandard?.trim() || undefined,
+      startingPrice: item.startingPrice ?? undefined,
     })
   }
   return result

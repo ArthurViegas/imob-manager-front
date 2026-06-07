@@ -169,7 +169,13 @@ const PropertyFormWizard: React.FC<Props> = ({ open, onCancel, onSaved, initialV
       if (!t.id) return false
       const orig = original.find((o) => o.id === t.id)
       if (!orig) return false
-      return orig.name !== t.name || orig.specifications !== t.specifications
+      const fields: (keyof TypologyFormItem)[] = [
+        'name', 'specifications', 'bedrooms', 'bathrooms', 'suites', 'lavabo',
+        'parkingSpots', 'coveredParkingSpots', 'privateArea', 'totalArea', 'builtArea',
+        'balconyArea', 'hasBalcony', 'hasGourmetBalcony', 'hasBarbecueArea', 'hasGarden',
+        'hasStorage', 'finishingStandard', 'startingPrice',
+      ]
+      return fields.some((k) => (orig[k] ?? null) !== (t[k] ?? null))
     })
 
     for (const t of toDelete) {
