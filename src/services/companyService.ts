@@ -6,6 +6,8 @@ export interface Company {
   name: string
   cnpj: string
   isActive: boolean
+  enableScraping: boolean
+  websiteUrl?: string | null
   createdAt?: string
   updatedAt?: string | null
   providerAccounts?: ProviderAccount[]
@@ -16,12 +18,20 @@ export const getCompanies = async (): Promise<Company[]> => {
   return data
 }
 
-export const createCompany = async (company: { name: string; cnpj: string; isActive: boolean }) => {
+export interface CompanyPayload {
+  name: string
+  cnpj: string
+  isActive: boolean
+  enableScraping: boolean
+  websiteUrl?: string | null
+}
+
+export const createCompany = async (company: CompanyPayload) => {
   const { data } = await api.post('/companies', company)
   return data
 }
 
-export const updateCompany = async (id: string, company: { name: string; cnpj: string; isActive: boolean }) => {
+export const updateCompany = async (id: string, company: CompanyPayload) => {
   const { data } = await api.put(`/companies/${id}`, company)
   return data
 }

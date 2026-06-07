@@ -3,7 +3,7 @@ import { Table, Tag, Button, Modal, Form, Input, Switch, App, Tooltip } from 'an
 import { EditOutlined, EyeOutlined, DeleteOutlined } from '@ant-design/icons'
 import { Row, Col, Typography } from 'antd'
 import { getPropertiesByCompany, Property } from '../../../services/propertyService'
-import { getCompanies, Company, updateCompany, createCompany, deleteCompany } from '../../../services/companyService'
+import { getCompanies, Company, updateCompany, createCompany, deleteCompany, CompanyPayload } from '../../../services/companyService'
 import { formatCnpj } from '../../common/helpers'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
@@ -30,6 +30,15 @@ const columns = (
         return (
           <Tag color={isActive ? 'green' : 'red'}>
             {isActive ? 'Ativo' : 'Inativo'}
+          </Tag>
+        )
+      }
+    },
+    { title: 'Scraping', dataIndex: 'enableScraping', key: 'enableScraping',
+      render: function renderScraping(enableScraping: boolean) {
+        return (
+          <Tag color={enableScraping ? 'blue' : 'default'}>
+            {enableScraping ? 'Habilitado' : 'Desabilitado'}
           </Tag>
         )
       }
@@ -127,9 +136,12 @@ const CompaniesManagement: React.FC = () => {
   const normalizeCnpj = (cnpj: string) => cnpj.replace(/\D/g, '')
 
   const handleSave = async (values: any) => {
-    const payload = {
-      ...values,
+    const payload: CompanyPayload = {
+      name: values.name,
       cnpj: normalizeCnpj(values.cnpj ?? ''),
+      isActive: values.isActive ?? true,
+      enableScraping: values.enableScraping ?? false,
+      websiteUrl: values.websiteUrl || null,
     }
 
     try {
@@ -157,6 +169,8 @@ const CompaniesManagement: React.FC = () => {
       name: company.name,
       cnpj: company.cnpj,
       isActive: company.isActive,
+      enableScraping: company.enableScraping,
+      websiteUrl: company.websiteUrl,
     })
   }
 
@@ -223,6 +237,12 @@ const CompaniesManagement: React.FC = () => {
           </Form.Item>
           <Form.Item name="isActive" label="Status" valuePropName="checked">
             <Switch checkedChildren="Ativo" unCheckedChildren="Inativo" />
+          </Form.Item>
+          <Form.Item name="websiteUrl" label="URL do Site (para Scraping)">
+            <Input placeholder="https://www.construtora.com.br/empreendimentos" />
+          </Form.Item>
+          <Form.Item name="enableScraping" label="Habilitar Scraping" valuePropName="checked">
+            <Switch checkedChildren="Habilitado" unCheckedChildren="Desabilitado" />
           </Form.Item>
         </Form>
       </Modal>
