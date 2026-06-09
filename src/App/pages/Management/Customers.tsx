@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react'
-import { Table, Tag, Button, Modal, Form, Input, Switch, App } from 'antd'
+import { Table, Tag, Button, Modal, Form, Input, Switch } from 'antd'
 import { getCustomers, createCustomer, updateCustomer, deleteCustomer, Customer } from '../../../services/customerService'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
-import { toast } from 'react-toastify'
 import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
+import { useUiFeedback } from '../../../hooks/useUiFeedback'
 
 const columns = (onEdit: (customer: Customer) => void, onDelete: (customer: Customer) => void, isAdmin: boolean) => {
   const baseColumns = [
@@ -38,7 +38,7 @@ const columns = (onEdit: (customer: Customer) => void, onDelete: (customer: Cust
 }
 
 const CustomersManagement: React.FC = () => {
-  const { message } = App.useApp()
+  const ui = useUiFeedback()
   const { user } = useAuth()
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const [customers, setCustomers] = useState<Customer[]>([])
@@ -66,7 +66,7 @@ const CustomersManagement: React.FC = () => {
     try {
       if (editingCustomer) {
         await updateCustomer(editingCustomer.id, values)
-        message.success('Cliente atualizado com sucesso!')
+        ui.success('Cliente atualizado com sucesso!')
         setModalOpen(false)
         setEditingCustomer(null)
         form.resetFields()
@@ -76,17 +76,17 @@ const CustomersManagement: React.FC = () => {
         const customerToCreate = { ...values, status: true }
         const created = await createCustomer(customerToCreate)
         if (created.id && Number(created.id) > 0) {
-          toast.success('Cliente cadastrado com sucesso!')
+          ui.success('Cliente cadastrado com sucesso!')
           setModalOpen(false)
           setEditingCustomer(null)
           form.resetFields()
           setCustomers(prev => [created, ...prev])
         } else {
-          message.error('Erro ao cadastrar cliente')
+          ui.error('Erro ao cadastrar cliente')
         }
       }
     } catch (e) {
-      message.error('Erro ao salvar cliente')
+      ui.error('Erro ao salvar cliente')
     }
   }
 
@@ -109,7 +109,7 @@ const CustomersManagement: React.FC = () => {
   }
 
   const handleDelete = (customer: Customer) => {
-    Modal.confirm({
+    ui.confirm({
       title: 'Excluir cliente',
       content: `Tem certeza que deseja excluir "${customer.name}"?`,
       okText: 'Excluir',
@@ -118,11 +118,11 @@ const CustomersManagement: React.FC = () => {
       onOk: async () => {
         try {
           await deleteCustomer(customer.id)
-          message.success('Cliente excluído com sucesso')
+          ui.success('Cliente excluído com sucesso')
           const data = await getCustomers()
           setCustomers(data)
         } catch (e) {
-          message.error('Erro ao excluir cliente')
+          ui.error('Erro ao excluir cliente')
         }
       },
     })

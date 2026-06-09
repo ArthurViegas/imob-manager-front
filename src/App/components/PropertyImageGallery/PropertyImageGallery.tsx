@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react'
-import { Upload, Image, Button, App, Spin, Empty, Popconfirm } from 'antd'
+import { Upload, Image, Button, Spin, Empty, Popconfirm } from 'antd'
 import {
   PlusOutlined,
   DeleteOutlined,
@@ -27,6 +27,7 @@ import {
   deletePropertyImage,
   reorderPropertyImages,
 } from '../../../services/imageService'
+import { useUiFeedback } from '../../../hooks/useUiFeedback'
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10MB
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
@@ -136,7 +137,7 @@ const PropertyImageGallery: React.FC<Props> = ({
   onImagesChange,
   disabled = false,
 }) => {
-  const { message } = App.useApp()
+  const ui = useUiFeedback()
   const [images, setImages] = useState<PropertyImage[]>(initialImages ?? [])
   const [uploading, setUploading] = useState(false)
   const [deleting, setDeleting] = useState<string | null>(null)
@@ -173,7 +174,7 @@ const PropertyImageGallery: React.FC<Props> = ({
 
       const error = validateFile(file)
       if (error) {
-        message.error(error)
+        ui.error(error)
         return
       }
 
@@ -183,7 +184,7 @@ const PropertyImageGallery: React.FC<Props> = ({
 
         // Validate total count
         if (images.length + filesToUpload.length > MAX_IMAGES_PER_PROPERTY) {
-          message.error(`Máximo de ${MAX_IMAGES_PER_PROPERTY} imagens por propriedade. Atual: ${images.length}, Tentando adicionar: ${filesToUpload.length}`)
+          ui.error(`Máximo de ${MAX_IMAGES_PER_PROPERTY} imagens por propriedade. Atual: ${images.length}, Tentando adicionar: ${filesToUpload.length}`)
           return
         }
 
@@ -196,11 +197,11 @@ const PropertyImageGallery: React.FC<Props> = ({
           onImagesChange?.(updated)
           // Only show success message for the first file (batch upload)
           if (isFirstFile) {
-            message.success(`${uploaded.length} imagem(ns) enviada(s) com sucesso!`)
+            ui.success(`${uploaded.length} imagem(ns) enviada(s) com sucesso!`)
           }
         } catch (err: any) {
           const msg = err?.response?.data?.message || 'Erro ao enviar imagem(ns).'
-          message.error(msg)
+          ui.error(msg)
         } finally {
           uploadInProgressRef.current = false
           setUploading(false)
@@ -212,7 +213,7 @@ const PropertyImageGallery: React.FC<Props> = ({
         onStagedFilesChange?.(updated)
       }
     },
-    [isEditMode, propertyId, images, stagedFiles, onStagedFilesChange, onImagesChange, message]
+    [isEditMode, propertyId, images, stagedFiles, onStagedFilesChange, onImagesChange, ui]
   )
 
   const handleDelete = useCallback(
@@ -224,14 +225,14 @@ const PropertyImageGallery: React.FC<Props> = ({
         const updated = images.filter((img) => img.id !== imageId)
         setImages(updated)
         onImagesChange?.(updated)
-        message.success('Imagem excluída.')
+        ui.success('Imagem excluída.')
       } catch {
-        message.error('Erro ao excluir imagem.')
+        ui.error('Erro ao excluir imagem.')
       } finally {
         setDeleting(null)
       }
     },
-    [propertyId, images, onImagesChange, message]
+    [propertyId, images, onImagesChange, ui]
   )
 
   const handleDeleteStaged = useCallback(
@@ -267,12 +268,12 @@ const PropertyImageGallery: React.FC<Props> = ({
             withNewOrder.map((img) => ({ id: img.id, sortOrder: img.sortOrder }))
           )
         } catch {
-          message.error('Erro ao reordenar imagens.')
+          ui.error('Erro ao reordenar imagens.')
           setImages(images)
         }
       }
     },
-    [images, propertyId, onImagesChange, message]
+    [images, propertyId, onImagesChange, ui]
   )
 
   const sortedImages = [...images].sort((a, b) => a.sortOrder - b.sortOrder)

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Table, Tag, Button, Modal, Form, Input, Switch, App, Tooltip } from 'antd'
+import { Table, Tag, Button, Modal, Form, Input, Switch, Tooltip } from 'antd'
 import { EditOutlined, EyeOutlined, DeleteOutlined } from '@ant-design/icons'
 import { Row, Col, Typography } from 'antd'
 import { getPropertiesByCompany, Property } from '../../../services/propertyService'
@@ -8,6 +8,7 @@ import { formatCnpj } from '../../common/helpers'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
 import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
+import { useUiFeedback } from '../../../hooks/useUiFeedback'
 
 const { Title } = Typography
 
@@ -83,7 +84,7 @@ const columns = (
 }
 
 const CompaniesManagement: React.FC = () => {
-  const { message } = App.useApp()
+  const ui = useUiFeedback()
   const { user } = useAuth()
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const [companies, setCompanies] = useState<Company[]>([])
@@ -121,7 +122,7 @@ const CompaniesManagement: React.FC = () => {
       setCompanyProperties(props)
       setPropsModalOpen(true)
     } catch (e) {
-      message.error('Erro ao carregar imóveis da construtora')
+      ui.error('Erro ao carregar imóveis da construtora')
       console.error(e)
     } finally {
       setPropsLoading(false)
@@ -147,10 +148,10 @@ const CompaniesManagement: React.FC = () => {
     try {
       if (editingCompany) {
         await updateCompany(editingCompany.id, payload)
-        message.success('Construtora atualizada com sucesso!')
+        ui.success('Construtora atualizada com sucesso!')
       } else {
         await createCompany(payload)
-        message.success('Construtora cadastrada com sucesso!')
+        ui.success('Construtora cadastrada com sucesso!')
       }
       setModalOpen(false)
       setEditingCompany(null)
@@ -158,7 +159,7 @@ const CompaniesManagement: React.FC = () => {
       const data = await getCompanies()
       setCompanies(data)
     } catch (e) {
-      message.error('Erro ao salvar construtora')
+      ui.error('Erro ao salvar construtora')
     }
   }
 
@@ -181,7 +182,7 @@ const CompaniesManagement: React.FC = () => {
   }
 
   const handleDelete = (company: Company) => {
-    Modal.confirm({
+    ui.confirm({
       title: 'Excluir construtora',
       content: `Tem certeza que deseja excluir "${company.name}"?`,
       okText: 'Excluir',
@@ -190,11 +191,11 @@ const CompaniesManagement: React.FC = () => {
       onOk: async () => {
         try {
           await deleteCompany(company.id)
-          message.success('Construtora excluída com sucesso')
+          ui.success('Construtora excluída com sucesso')
           const data = await getCompanies()
           setCompanies(data)
         } catch (e) {
-          message.error('Erro ao excluir construtora')
+          ui.error('Erro ao excluir construtora')
         }
       },
     })

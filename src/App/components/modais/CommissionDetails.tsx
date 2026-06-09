@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Modal, Button, Row, Col, Typography, Table, App, Form, Input, Select, Switch, DatePicker } from 'antd'
+import { Modal, Button, Row, Col, Typography, Table, Form, Input, Select, Switch, DatePicker } from 'antd'
 import type { Commission } from '../../../services/commissionService'
 import {
   getByCommission,
@@ -16,6 +16,7 @@ import { formatBRL } from '../../common/helpers'
 import dayjs from 'dayjs'
 import InputMoney from '../inputs/inputMoney/InputMoney'
 import { CommissionPaymentStatusBadge } from '../commission-payment-status'
+import { useUiFeedback } from '../../../hooks/useUiFeedback'
 
 const { Title, Text } = Typography
 
@@ -30,7 +31,7 @@ const formatDate = (iso?: string) =>
   iso ? dayjs(iso).format('DD/MM/YYYY') : '-'
 
 const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit }) => {
-  const { message } = App.useApp()
+  const ui = useUiFeedback()
   const { user } = useAuth()
   const isAdmin = user?.profileType === ProfileType.ADMIN
 
@@ -50,7 +51,7 @@ const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit
       setPaymentsLoading(true)
       getByCommission(commission.id)
         .then(setPayments)
-        .catch(() => message.error('Erro ao carregar pagamentos'))
+        .catch(() => ui.error('Erro ao carregar pagamentos'))
         .finally(() => setPaymentsLoading(false))
     } else {
       setPayments({ commissionPayments: [], amount: 0, remainingAmount: 0 })
@@ -99,10 +100,10 @@ const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit
       }
       if (editingPayment) {
         await updatePayment(editingPayment.id, payload)
-        message.success('Pagamento atualizado')
+        ui.success('Pagamento atualizado')
       } else {
         await createPayment(payload)
-        message.success('Pagamento registrado')
+        ui.success('Pagamento registrado')
       }
       setPaymentModalOpen(false)
       setEditingPayment(null)
@@ -110,14 +111,14 @@ const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit
       const list = await getByCommission(commissionGuid)
       setPayments(list)
     } catch (e) {
-      message.error(editingPayment ? 'Erro ao atualizar pagamento' : 'Erro ao registrar pagamento')
+      ui.error(editingPayment ? 'Erro ao atualizar pagamento' : 'Erro ao registrar pagamento')
     } finally {
       setPaymentSaving(false)
     }
   }
 
   const handleDeletePayment = (payment: CommissionPayment) => {
-    Modal.confirm({
+    ui.confirm({
       title: 'Excluir pagamento',
       content: 'Tem certeza que deseja excluir este pagamento?',
       okText: 'Excluir',
@@ -129,7 +130,7 @@ const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit
       onOk: async () => {
         try {
           await deletePayment(payment.id)
-          message.success('Pagamento excluído')
+          ui.success('Pagamento excluído')
           if (commissionGuid) {
             const list = await getByCommission(commissionGuid)
             setPayments(list)
@@ -137,7 +138,7 @@ const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit
             setPayments({ commissionPayments: [], amount: 0, remainingAmount: 0 })
           }
         } catch (e) {
-          message.error('Erro ao excluir pagamento')
+          ui.error('Erro ao excluir pagamento')
         }
       },
     })

@@ -6,6 +6,8 @@ const FAB_SIZE = 48
 const ACCENT = '#FF7A18'
 const ACCENT_HOVER = '#E86B0A'
 
+type FloatingActionVariant = 'floating' | 'inline'
+
 export interface FloatingActionButtonProps {
   label: string
   icon?: React.ReactNode
@@ -18,6 +20,7 @@ export interface FloatingActionButtonProps {
   zIndex?: number
   className?: string
   style?: React.CSSProperties
+  variant?: FloatingActionVariant
 }
 
 const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
@@ -32,10 +35,12 @@ const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
   zIndex = 1050,
   className,
   style: styleProp,
+  variant = 'floating',
 }) => {
   const [hovered, setHovered] = useState(false)
   const isInteractive = !disabled && !loading
   const isExpanded = hovered && isInteractive
+  const isInline = variant === 'inline'
 
   const buttonStyle: React.CSSProperties = {
     display: 'inline-flex',
@@ -54,9 +59,11 @@ const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
     letterSpacing: '0.01em',
     whiteSpace: 'nowrap',
     opacity: disabled ? 0.5 : 1,
-    boxShadow: isExpanded
-      ? '0 8px 28px rgba(255,122,24,0.42)'
-      : '0 4px 16px rgba(255,122,24,0.30)',
+    boxShadow: isInline
+      ? 'none'
+      : isExpanded
+        ? '0 8px 28px rgba(255,122,24,0.42)'
+        : '0 4px 16px rgba(255,122,24,0.30)',
     transition: [
       'max-width 0.30s cubic-bezier(0.4,0,0.2,1)',
       'background 0.18s ease',
@@ -85,13 +92,15 @@ const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
       : 'opacity 0.08s ease 0s',
   }
 
-  const wrapperStyle: React.CSSProperties = {
-    position,
-    bottom,
-    right,
-    zIndex,
-    ...styleProp,
-  }
+  const wrapperStyle: React.CSSProperties = isInline
+    ? { display: 'inline-flex', ...styleProp }
+    : {
+        position,
+        bottom,
+        right,
+        zIndex,
+        ...styleProp,
+      }
 
   return (
     <div style={wrapperStyle} className={className}>

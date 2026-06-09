@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useImperativeHandle, forwardRef } from 'react'
-import { Modal, Form, Input, Select, Switch, Row, Col, Button, App } from 'antd'
+import { Modal, Form, Input, Select, Switch, Row, Col, Button } from 'antd'
 import type { Commission } from '../../../services/commissionService'
 import { createCommission, updateCommission } from '../../../services/commissionService'
 import { getProperties, Property } from '../../../services/propertyService'
@@ -9,6 +9,7 @@ import { getCompanies, Company } from '../../../services/companyService'
 import { User, ProfileType } from '../../../types/auth'
 import InputMoney from '../inputs/inputMoney/InputMoney'
 import PersonAddIcon from '@mui/icons-material/PersonAdd'
+import { useUiFeedback } from '../../../hooks/useUiFeedback'
 
 interface Props {
   open: boolean
@@ -33,7 +34,7 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
   onOpenCustomerModal,
   onCustomerAdded
 }, ref) {
-  const { message } = App.useApp()
+  const ui = useUiFeedback()
   const [form] = Form.useForm()
   const [loading, setLoading] = useState(false)
   const [properties, setProperties] = useState<Property[]>([])
@@ -145,15 +146,15 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
 
       if (initialValues) {
         const updated = await updateCommission(formattedValues)
-        message.success('Comissão atualizada com sucesso!')
+        ui.success('Comissão atualizada com sucesso!')
         onSaved && onSaved(updated as Commission)
       } else {
         const created = await createCommission({ ...formattedValues, status: true })
         if (created?.id) {
-          message.success('Comissão cadastrada com sucesso!')
+          ui.success('Comissão cadastrada com sucesso!')
           onSaved && onSaved(created)
         } else {
-          message.error('Erro ao cadastrar comissão')
+          ui.error('Erro ao cadastrar comissão')
           return
         }
       }
@@ -161,7 +162,7 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
       form.resetFields()
     } catch (e) {
       console.error('Erro ao salvar comissão:', e)
-      message.error('Erro ao salvar comissão')
+      ui.error('Erro ao salvar comissão')
     } finally {
       setLoading(false)
     }

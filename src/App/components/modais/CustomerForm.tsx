@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react'
-import { Modal, Form, Input, App } from 'antd'
+import { Modal, Form, Input } from 'antd'
 import type { Customer } from '../../../services/customerService'
 import { createCustomer, updateCustomer } from '../../../services/customerService' // <-- nova import
+import { useUiFeedback } from '../../../hooks/useUiFeedback'
 
 interface Props {
   open: boolean
@@ -11,7 +12,7 @@ interface Props {
 }
 
 const CustomerModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues }) => {
-  const { message } = App.useApp()
+  const ui = useUiFeedback()
   const [form] = Form.useForm()
 
   useEffect(() => {
@@ -25,22 +26,22 @@ const CustomerModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
     try {
       if (initialValues?.id) {
         const updated = await updateCustomer(initialValues.id, { ...values, status: values.status ?? true })
-        message.success('Cliente atualizado com sucesso!')
+        ui.success('Cliente atualizado com sucesso!')
         onSaved && updated && onSaved(updated)
         onCancel()
       } else {
         const created = await createCustomer({ ...values, status: true })
         if (created?.id) {
-          message.success('Cliente cadastrado com sucesso!')
+          ui.success('Cliente cadastrado com sucesso!')
           onSaved && onSaved(created)
           onCancel()
         } else {
-          message.error('Erro ao cadastrar cliente')
+          ui.error('Erro ao cadastrar cliente')
         }
       }
     } catch (e) {
       console.error(e)
-      message.error('Erro ao salvar cliente')
+      ui.error('Erro ao salvar cliente')
     }
   }
 

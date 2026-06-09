@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from 'react'
-import { Table, Tag, Button, Modal, Form, Input, Select, App } from 'antd'
+import { Table, Tag, Button, Modal, Form, Input, Select } from 'antd'
 import { useAuth } from '../../../contexts/AuthContext'
 import { getUsers, createUser, updateUser, deleteUser } from '../../../services/userService'
 import { ProfileType, User } from '../../../types/auth'
 import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
+import { useUiFeedback } from '../../../hooks/useUiFeedback'
 
 let currentUser: User | null = null
 
 const UsersManagement: React.FC = () => {
-  const { message } = App.useApp()
+  const ui = useUiFeedback()
   const { user: authUser, token } = useAuth()
   const [users, setUsers] = useState<User[]>([])
   const [loading, setLoading] = useState(false)
@@ -50,10 +51,10 @@ const UsersManagement: React.FC = () => {
     try {
       if (editingUser) {
         await updateUser(editingUser.id, values)
-        message.success('Usuário atualizado com sucesso!')
+        ui.success('Usuário atualizado com sucesso!')
       } else {
         await createUser(values)
-        message.success('Usuário cadastrado com sucesso!')
+        ui.success('Usuário cadastrado com sucesso!')
       }
       setModalOpen(false)
       setEditingUser(null)
@@ -61,7 +62,7 @@ const UsersManagement: React.FC = () => {
       const data = await getUsers()
       setUsers(data)
     } catch (e) {
-      message.error('Erro ao salvar usuário')
+      ui.error('Erro ao salvar usuário')
     }
   }
 
@@ -73,10 +74,10 @@ const UsersManagement: React.FC = () => {
 
   const handleDelete = (record: User) => {
     if (authUser?.id === record.id) {
-      message.warning('Você não pode excluir seu próprio usuário')
+      ui.warning('Você não pode excluir seu próprio usuário')
       return
     }
-    Modal.confirm({
+    ui.confirm({
       title: 'Excluir usuário',
       content: `Tem certeza que deseja excluir o usuário "${record.name}"?`,
       okText: 'Excluir',
@@ -85,11 +86,11 @@ const UsersManagement: React.FC = () => {
       onOk: async () => {
         try {
           await deleteUser(record.id)
-          message.success('Usuário excluído com sucesso')
+          ui.success('Usuário excluído com sucesso')
           const data = await getUsers()
           setUsers(data)
         } catch (e) {
-          message.error('Erro ao excluir usuário')
+          ui.error('Erro ao excluir usuário')
         }
       },
     })

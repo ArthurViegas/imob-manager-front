@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Table, Button, App, Modal, Row, Col, Typography, Tooltip } from 'antd'
+import { Table, Button, Modal, Row, Col, Typography, Tooltip } from 'antd'
 import { getCommissions, deleteCommission, Commission } from '../../../services/commissionService'
 import { getCustomers, Customer } from '../../../services/customerService'
 import { useAuth } from '../../../contexts/AuthContext'
@@ -14,6 +14,7 @@ import CommissionDetails from '../../components/modais/CommissionDetails'
 import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
 import { CommissionPaymentStatusBadge } from '../../components/commission-payment-status'
 import { EyeOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons'
+import { useUiFeedback } from '../../../hooks/useUiFeedback'
 
 const { Title } = Typography
 
@@ -53,7 +54,7 @@ type MonthGroupRow = {
 }
 
 const CommissionsManagement: React.FC = () => {
-  const { message } = App.useApp()
+  const ui = useUiFeedback()
   const { user } = useAuth()
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const isBroker = user?.profileType === ProfileType.BROKER
@@ -109,7 +110,7 @@ const CommissionsManagement: React.FC = () => {
 
   const handleEdit = async (commission: Commission) => {
     if (isBroker && commission.userId !== user?.id) {
-      message.warning('Você só pode editar suas próprias comissões')
+      ui.warning('Você só pode editar suas próprias comissões')
       return
     }
     setEditingCommission(commission)
@@ -140,7 +141,7 @@ const CommissionsManagement: React.FC = () => {
     const id = commission.id ? String(commission.id) : ''
     if (!id) return
 
-    Modal.confirm({
+    ui.confirm({
       title: 'Excluir comissão',
       content: 'Tem certeza que deseja excluir esta comissão?',
       okText: 'Excluir',
@@ -149,7 +150,7 @@ const CommissionsManagement: React.FC = () => {
       onOk: async () => {
         try {
           await deleteCommission(id)
-          message.success('Comissão excluída com sucesso')
+          ui.success('Comissão excluída com sucesso')
           setDetailModalOpen(false)
           setSelectedCommission(null)
 
@@ -158,7 +159,7 @@ const CommissionsManagement: React.FC = () => {
           setCommissions(paged.rows)
           setPagination(prev => ({ ...prev, total: paged.rowCount }))
         } catch (e) {
-          message.error('Erro ao excluir comissão')
+          ui.error('Erro ao excluir comissão')
         }
       },
     })
@@ -375,10 +376,10 @@ const CommissionsManagement: React.FC = () => {
       }))
       setFilter(allFilter)
 
-      message.success(`Foram carregadas ${paged.rowCount} comissões`)
+      ui.success(`Foram carregadas ${paged.rowCount} comissões`)
     } catch (e) {
       console.error(e)
-      message.error('Erro ao buscar comissões')
+      ui.error('Erro ao buscar comissões')
     } finally {
       setLoading(false)
     }
