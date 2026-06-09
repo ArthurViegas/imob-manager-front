@@ -4,8 +4,8 @@ import {
   Form,
   Input,
   Button,
-  Switch,
   Select,
+  Segmented,
   DatePicker,
   InputNumber,
   Row,
@@ -15,10 +15,9 @@ import {
   Typography,
   Alert,
   Space,
-  Checkbox,
 } from 'antd'
 import { LoadingOutlined, PictureOutlined, AppstoreOutlined } from '@ant-design/icons'
-import dayjs, { type Dayjs } from 'dayjs'
+import dayjs from 'dayjs'
 import 'dayjs/locale/pt-br'
 import type { Property, PropertyImage } from '../../../services/propertyService'
 import { createProperty, updateProperty, deleteProperty } from '../../../services/propertyService'
@@ -189,7 +188,6 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, onDe
 
   const syncTypologiesOnEdit = async (propertyId: string) => {
     const original = originalTypologiesRef.current
-    const originalIds = new Set(original.map((t) => t.id).filter(Boolean) as string[])
     const currentWithName = typologies.filter((t) => t.name?.trim())
     const currentIds = new Set(currentWithName.map((t) => t.id).filter(Boolean) as string[])
 
@@ -291,8 +289,15 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, onDe
           ui.success('Empreendimento excluído com sucesso')
           onDeleted?.()
           onCancel()
-        } catch (error: any) {
-          const errorMessage = error?.response?.data?.message || error?.message || 'Erro ao excluir empreendimento'
+        } catch (error: unknown) {
+          const errorMessage =
+            (typeof error === 'object' && error !== null && 'response' in error
+              ? (error as { response?: { data?: { message?: string } } }).response?.data?.message
+              : undefined)
+            || (typeof error === 'object' && error !== null && 'message' in error
+              ? (error as { message?: string }).message
+              : undefined)
+            || 'Erro ao excluir empreendimento'
           if (errorMessage.includes('registros financeiros') || errorMessage.includes('comissões')) {
             ui.error('Este empreendimento não pode ser excluído porque existem registros financeiros vinculados. Desative o empreendimento em vez de excluí-lo.')
           } else {
@@ -306,14 +311,14 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, onDe
   const modalPrimaryAction = (() => {
     if (isEditing) {
       if (hasPropertyChanges) {
-        return { label: 'Salvar', disabled: loading, handler: () => form.submit() }
+        return { disabled: loading, handler: () => form.submit() }
       }
       if (hasImageUpdates) {
-        return { label: 'Fechar', disabled: false, handler: onCancel }
+        return { disabled: false, handler: onCancel }
       }
-      return { label: 'Salvar', disabled: true, handler: undefined }
+      return { disabled: true, handler: undefined }
     }
-    return { label: 'Cadastrar', disabled: loading, handler: () => form.submit() }
+    return { disabled: loading, handler: () => form.submit() }
   })()
 
   const modalTitle = (
@@ -328,19 +333,23 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, onDe
   )
 
   const footer = (
-    <Space style={{ width: '100%', justifyContent: 'space-between' }}>
-      <Button onClick={onCancel} disabled={loading} size="large">
-        Cancelar
-      </Button>
-      <FloatingActionButton
-        label={modalPrimaryAction.label}
-        onClick={modalPrimaryAction.handler ?? (() => {})}
-        disabled={modalPrimaryAction.disabled}
-        loading={loading}
-        variant="inline"
-        style={{ position: 'relative' }}
-      />
-    </Space>
+    <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <Space style={{ width: '100%', justifyContent: 'space-between' }}>
+        <Button onClick={onCancel} disabled={loading} size="large">
+          Cancelar
+        </Button>
+        <FloatingActionButton
+          label="Salvar"
+          icon={null}
+          alwaysShowLabel
+          onClick={modalPrimaryAction.handler ?? (() => {})}
+          disabled={modalPrimaryAction.disabled}
+          loading={loading}
+          variant="inline"
+          style={{ position: 'relative' }}
+        />
+      </Space>
+    </div>
   )
 
   return (
@@ -375,6 +384,11 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, onDe
 
         <Row gutter={16}>
           <Col xs={24} md={12} lg={8}>
+            <Form.Item name="name" label="Nome" rules={[{ required: true, message: 'Informe o nome' }]}>
+              <Input placeholder="Ex: Residencial Aurora" />
+            </Form.Item>
+          </Col>
+          <Col xs={24} md={12} lg={8}>
             <Form.Item name="companyId" label="Construtora" rules={[{ required: true, message: 'Selecione a construtora' }]}>
               <Select
                 placeholder="Selecione"
@@ -389,24 +403,9 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, onDe
               <Select placeholder="Selecione" options={propertyTypeOptions} />
             </Form.Item>
           </Col>
-          <Col xs={24} md={12} lg={8}>
-            <Form.Item
-              name="enablePdfUnitImport"
-              label="Importar via PDF"
-              valuePropName="checked"
-              tooltip="Permite importar unidades a partir de uma tabela de preços em PDF"
-            >
-              <Checkbox>Ativado</Checkbox>
-            </Form.Item>
-          </Col>
         </Row>
 
         <Row gutter={16}>
-          <Col xs={24} md={12} lg={8}>
-            <Form.Item name="name" label="Nome" rules={[{ required: true, message: 'Informe o nome' }]}>
-              <Input placeholder="Ex: Residencial Aurora" />
-            </Form.Item>
-          </Col>
           <Col xs={24} md={12} lg={8}>
             <Form.Item name="title" label="Título">
               <Input placeholder="Ex: Aurora Residence" />
@@ -415,9 +414,8 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, onDe
           <Col xs={24} md={12} lg={8}>
             <Form.Item
               name="externalPropertyId"
-              label="CNPJ (ID Externo)"
+              label="CNPJ"
               normalize={formatCnpjInput}
-              tooltip="CNPJ do empreendimento"
             >
               <Input placeholder="00.000.000/0000-00" inputMode="numeric" maxLength={18} />
             </Form.Item>
@@ -434,7 +432,30 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, onDe
         </Form.Item>
 
         <Divider orientation="left" orientationMargin={0}>
-          {renderSectionLabel('Endereço', sectionColor)}
+          {renderSectionLabel('Status do Empreendimento', sectionColor)}
+        </Divider>
+
+        <Row gutter={16}>
+          <Col xs={24} md={12} lg={8}>
+            <Form.Item
+              name="isActive"
+              label="Status"
+              normalize={(value) => value === 'active'}
+              getValueProps={(value) => ({ value: value === false ? 'inactive' : 'active' })}
+            >
+              <Segmented
+                block
+                options={[
+                  { label: 'Ativo', value: 'active' },
+                  { label: 'Inativo', value: 'inactive' },
+                ]}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
+
+        <Divider orientation="left" orientationMargin={0}>
+          {renderSectionLabel('Localização', sectionColor)}
         </Divider>
 
         <Row gutter={16}>
@@ -547,34 +568,6 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, onDe
         </Row>
 
         <Divider orientation="left" orientationMargin={0}>
-          {renderSectionLabel('Dados Administrativos', sectionColor)}
-        </Divider>
-
-        <Form.Item name="mcmvMetadata" label="Dados MCMV">
-          <Input.TextArea rows={2} placeholder="Informações do programa MCMV..." />
-        </Form.Item>
-
-        {isEditing && (
-          <Row gutter={16}>
-            <Col xs={24} md={12} lg={8}>
-              <Form.Item name="isActive" label="Disponível" valuePropName="checked">
-                <Checkbox>Ativado</Checkbox>
-              </Form.Item>
-            </Col>
-          </Row>
-        )}
-
-        <Divider orientation="left" orientationMargin={0}>
-          {renderSectionLabel(<><AppstoreOutlined /> Tipologias</>, sectionColor)}
-        </Divider>
-
-        <TypologiesSection
-          items={typologies}
-          onChange={setTypologies}
-          disabled={loading}
-        />
-
-        <Divider orientation="left" orientationMargin={0}>
           {renderSectionLabel(<><PictureOutlined /> Imagens</>, sectionColor)}
         </Divider>
 
@@ -587,18 +580,61 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, onDe
           disabled={loading}
         />
 
-        {cepError && (
-          <Alert message={cepError} type="warning" showIcon style={{ marginBottom: 12 }} />
-        )}
+        <Divider orientation="left" orientationMargin={0}>
+          {renderSectionLabel(<><AppstoreOutlined /> Tipologias</>, sectionColor)}
+        </Divider>
+
+        <TypologiesSection
+          items={typologies}
+          onChange={setTypologies}
+          disabled={loading}
+        />
+
+        <Divider orientation="left" orientationMargin={0}>
+          {renderSectionLabel('Configurações de Importação', sectionColor)}
+        </Divider>
+
+        <Row gutter={16}>
+          <Col xs={24} md={12} lg={8}>
+            <Form.Item
+              name="enablePdfUnitImport"
+              label="Origem dos Dados"
+              tooltip="Define como as unidades deste empreendimento serão importadas"
+              normalize={(value) => value === 'pdf'}
+              getValueProps={(value) => ({ value: value ? 'pdf' : 'manual' })}
+            >
+              <Segmented
+                block
+                options={[
+                  { label: 'Manual', value: 'manual' },
+                  { label: 'PDF', value: 'pdf' },
+                ]}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
 
         {isEditing && (
-          <Button
-            danger
-            onClick={handleDelete}
-            style={{ marginTop: 16, marginBottom: 10 }}
-          >
-            Excluir Empreendimento
-          </Button>
+          <>
+            <Divider orientation="left" orientationMargin={0}>
+              {renderSectionLabel('Ações Avançadas', sectionColor)}
+            </Divider>
+
+            <Button
+              danger
+              type="text"
+              size="small"
+              onClick={handleDelete}
+              disabled={loading}
+              style={{ paddingInline: 0, marginBottom: 12 }}
+            >
+              Excluir Empreendimento
+            </Button>
+          </>
+        )}
+
+        {cepError && (
+          <Alert message={cepError} type="warning" showIcon style={{ marginBottom: 12 }} />
         )}
       </Form>
     </Modal>
@@ -625,7 +661,6 @@ const trackedPropertyFields: (keyof PropertyFormValues)[] = [
   'longitude',
   'builtArea',
   'privateArea',
-  'mcmvMetadata',
   'isActive',
 ]
 
@@ -642,7 +677,6 @@ const stringFields = new Set<keyof PropertyFormValues>([
   'neighborhood',
   'addressLine',
   'zipCode',
-  'mcmvMetadata',
 ])
 
 const numberFields = new Set<keyof PropertyFormValues>([

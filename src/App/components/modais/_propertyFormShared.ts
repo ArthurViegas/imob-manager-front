@@ -130,7 +130,7 @@ export const mapFormValuesToPayload = (
     builtArea: typeof values.builtArea === 'number' ? values.builtArea : undefined,
     privateArea: typeof values.privateArea === 'number' ? values.privateArea : undefined,
     availableUnits: typeof values.availableUnits === 'number' ? values.availableUnits : undefined,
-    mcmvMetadata: sanitizeString(values.mcmvMetadata),
+    mcmvMetadata: '',
     propertyType: values.propertyType ?? PropertyType.Condominium,
     isActive: values.isActive ?? true,
     enablePdfUnitImport: values.enablePdfUnitImport ?? false,
