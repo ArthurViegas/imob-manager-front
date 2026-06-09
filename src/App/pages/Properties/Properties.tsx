@@ -6,7 +6,6 @@ import {
   Tag,
   Button,
   Modal,
-  App,
   Tooltip,
   Row,
   Col,
@@ -17,7 +16,7 @@ import {
   Empty,
   Select,
 } from 'antd'
-import { EditOutlined, DeleteOutlined, UploadOutlined } from '@ant-design/icons'
+import { DeleteOutlined, UploadOutlined, MoreOutlined } from '@ant-design/icons'
 import { getProperties, deleteProperty, Property, getPropertyTypeLabel, type PropertyImage } from '../../../services/propertyService'
 import { getUnitsByPropertyId, Unit } from '../../../services/unitsService'
 import { importUnitsFromPdf } from '../../../services/pdfImportService'
@@ -27,6 +26,7 @@ import { useThemeMode } from '../../../contexts/ThemeContext'
 import PropertyForm from '../../components/modais/PropertyForm'
 import ExpandableTable from '../../components/ExpandableTable/ExpandableTable'
 import ImageCarousel from '../../components/ImageCarousel/ImageCarousel'
+import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import dayjs from 'dayjs'
 import 'dayjs/locale/pt-br'
 
@@ -45,7 +45,7 @@ type PropertyUnitsState = {
 }
 
 const PropertiesManagement: React.FC = () => {
-  const { message } = App.useApp()
+  const ui = useUiFeedback()
   const { user } = useAuth()
   const { mode } = useThemeMode()
   const isDark = mode === 'dark'
@@ -136,7 +136,7 @@ const PropertiesManagement: React.FC = () => {
           total: prev[propertyId]?.total ?? 0,
         },
       }))
-      message.error('Erro ao carregar unidades do empreendimento')
+      ui.error('Erro ao carregar unidades do empreendimento')
     }
   }
 
@@ -202,12 +202,12 @@ const PropertiesManagement: React.FC = () => {
 
   const handleOpenPdfModal = (property: Property) => {
     if (!isAdmin) {
-      message.error('Apenas administradores podem importar unidades via PDF.')
+      ui.error('Apenas administradores podem importar unidades via PDF.')
       return
     }
 
     if (!property.enablePdfUnitImport) {
-      message.error('A importação via PDF não está habilitada para este empreendimento.')
+      ui.error('A importação via PDF não está habilitada para este empreendimento.')
       return
     }
 
@@ -237,7 +237,7 @@ const PropertiesManagement: React.FC = () => {
 
   const handlePdfImport = async () => {
     if (!isAdmin) {
-      message.error('Apenas administradores podem importar unidades via PDF.')
+      ui.error('Apenas administradores podem importar unidades via PDF.')
       return
     }
 
@@ -245,7 +245,7 @@ const PropertiesManagement: React.FC = () => {
       return
 
     if (!propertyForImport.enablePdfUnitImport) {
-      message.error('A importação via PDF não está habilitada para este empreendimento.')
+      ui.error('A importação via PDF não está habilitada para este empreendimento.')
       return
     }
 
@@ -256,21 +256,21 @@ const PropertiesManagement: React.FC = () => {
 
     const cnpj = propertyForImport.company?.cnpj
     if (!cnpj) {
-      message.error('Este empreendimento não possui CNPJ associado.')
+      ui.error('Este empreendimento não possui CNPJ associado.')
       return
     }
 
     setPdfUploading(true)
     try {
       const result = await importUnitsFromPdf(cnpj, pdfFile)
-      message.success(`Importação concluída! ${result.extractedCount} unidades processadas.`)
+      ui.success(`Importação concluída! ${result.extractedCount} unidades processadas.`)
       setPdfModalOpen(false)
       setPdfFile(null)
       setPdfError(null)
       await fetchUnitsForProperty(propertyForImport.id, 1, unitsPageSize)
     } catch (error: any) {
       const errorMessage = error?.response?.data?.error ?? 'Não foi possível importar o PDF.'
-      message.error(errorMessage)
+      ui.error(errorMessage)
     } finally {
       setPdfUploading(false)
     }
@@ -399,7 +399,7 @@ const PropertiesManagement: React.FC = () => {
   }
 
   const handleDelete = (prop: Property) => {
-    Modal.confirm({
+    ui.confirm({
       title: 'Excluir empreendimento',
       content: `Tem certeza que deseja excluir "${prop.name}"?`,
       okText: 'Excluir',
@@ -408,11 +408,11 @@ const PropertiesManagement: React.FC = () => {
       onOk: async () => {
         try {
           await deleteProperty(prop.id)
-          message.success('Empreendimento excluído com sucesso')
+          ui.success('Empreendimento excluído com sucesso')
           const propsList = await getProperties()
           setProperties(propsList)
         } catch (e) {
-          message.error('Erro ao excluir empreendimento')
+          ui.error('Erro ao excluir empreendimento')
         }
       },
     })
@@ -497,25 +497,12 @@ const PropertiesManagement: React.FC = () => {
         title: 'Ações',
         key: 'actions',
         render: (_: any, record: Property) => (
-          <div style={{ display: 'flex', gap: 8 }}>
-            <Tooltip title="Editar">
-              <Button
-                type="text"
-                icon={<EditOutlined />}
-                onClick={() => onEdit(record)}
-                aria-label="Editar Empreendimento"
-              />
-            </Tooltip>
-            <Tooltip title="Excluir">
-              <Button
-                type="text"
-                danger
-                icon={<DeleteOutlined />}
-                onClick={() => onDelete(record)}
-                aria-label="Excluir Empreendimento"
-              />
-            </Tooltip>
-          </div>
+          <Button
+            type="text"
+            icon={<MoreOutlined />}
+            onClick={() => onEdit(record)}
+            aria-label="Gerenciar Empreendimento"
+          />
         ),
       } as any)
     }
@@ -650,6 +637,10 @@ const PropertiesManagement: React.FC = () => {
         initialValues={editingProp ?? undefined}
         onSaved={handlePropertySaved}
         onImagesUpdated={handleImagesUpdated}
+        onDeleted={async () => {
+          const props = await getProperties()
+          setProperties(props)
+        }}
       />
 
       <Modal
