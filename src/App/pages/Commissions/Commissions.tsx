@@ -71,13 +71,14 @@ const CommissionsManagement: React.FC = () => {
   const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 })
   const [filter, setFilter] = useState<CommissionSearchParameter>({
     page: 1,
-    pageSize: 10,
+    pageSize: 1000,
     orderBy: 'CREATEDAT',
     isDesc: true,
   })
 
   const [selectedCommission, setSelectedCommission] = useState<Commission | null>(null)
   const [detailModalOpen, setDetailModalOpen] = useState(false)
+  const [expandedRowKeys, setExpandedRowKeys] = useState<React.Key[]>([])
 
   useEffect(() => {
     const fetchAll = async () => {
@@ -216,6 +217,13 @@ const CommissionsManagement: React.FC = () => {
       }
     })
   }, [commissions])
+
+  // Expand first row on load
+  useEffect(() => {
+    if (groupedRows.length > 0) {
+      setExpandedRowKeys([groupedRows[0].id])
+    }
+  }, [groupedRows])
 
   // ===== Inner (expanded) columns: your normal commission table =====
   const commissionColumns = useMemo(() => {
@@ -404,6 +412,10 @@ const CommissionsManagement: React.FC = () => {
         pagination={false}
         showHeader={false}
         expandable={{
+          expandedRowKeys,
+          onExpand: (expanded, record) => {
+            setExpandedRowKeys(expanded ? [record.id] : [])
+          },
           expandRowByClick: true,
           rowExpandable: () => true,
           expandedRowRender: (group) => (
