@@ -36,23 +36,6 @@ export interface PropertyTypology {
   specifications?: string
   floorPlanImageUrl?: string
   sourceFingerprint: string
-  bedrooms?: number
-  bathrooms?: number
-  suites?: number
-  lavabo?: number
-  parkingSpots?: number
-  coveredParkingSpots?: number
-  privateArea?: number
-  totalArea?: number
-  builtArea?: number
-  balconyArea?: number
-  hasBalcony?: boolean
-  hasGourmetBalcony?: boolean
-  hasBarbecueArea?: boolean
-  hasGarden?: boolean
-  hasStorage?: boolean
-  finishingStandard?: string
-  startingPrice?: number
   createdAt: string
   updatedAt?: string | null
 }
