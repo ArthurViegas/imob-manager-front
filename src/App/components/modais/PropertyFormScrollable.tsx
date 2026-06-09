@@ -3,9 +3,9 @@ import {
   Modal,
   Form,
   Input,
+  Button,
   Switch,
   Select,
-  App,
   DatePicker,
   InputNumber,
   Row,
@@ -14,12 +14,14 @@ import {
   Spin,
   Typography,
   Alert,
+  Space,
+  Checkbox,
 } from 'antd'
 import { LoadingOutlined, PictureOutlined, AppstoreOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import 'dayjs/locale/pt-br'
 import type { Property, PropertyImage } from '../../../services/propertyService'
-import { createProperty, updateProperty } from '../../../services/propertyService'
+import { createProperty, updateProperty, deleteProperty } from '../../../services/propertyService'
 import { addTypology, updateTypology, deleteTypology } from '../../../services/typologyService'
 import { getCompanies, type Company } from '../../../services/companyService'
 import { useStates } from '../../../hooks/useStates'
@@ -38,6 +40,9 @@ import {
 import TypologiesSection from '../TypologiesSection/TypologiesSection'
 import PropertyImageGallery, { type StagedFile } from '../PropertyImageGallery/PropertyImageGallery'
 import { bulkUploadPropertyImages } from '../../../services/imageService'
+import FloatingActionButton from '../FloatingActionButton/FloatingActionButton'
+import { useThemeMode } from '../../../contexts/ThemeContext'
+import { useUiFeedback } from '../../../hooks/useUiFeedback'
 
 dayjs.locale('pt-br')
 
@@ -47,25 +52,35 @@ interface Props {
   open: boolean
   onCancel: () => void
   onSaved?: (property: Property) => void
+  onDeleted?: () => void
   initialValues?: Partial<Property>
   onImagesUpdated?: (propertyId: string, images?: PropertyImage[]) => void
 }
 
-const sectionStyle: React.CSSProperties = {
-  fontSize: 11,
-  fontWeight: 700,
-  letterSpacing: '0.08em',
-  textTransform: 'uppercase',
-  color: '#8c8c8c',
-}
+const renderSectionLabel = (label: React.ReactNode, color: string) => (
+  <Text
+    style={{
+      fontSize: 11,
+      fontWeight: 700,
+      letterSpacing: '0.08em',
+      textTransform: 'uppercase',
+      color,
+    }}
+  >
+    {label}
+  </Text>
+)
 
 const scrollableTextAreaStyle: React.CSSProperties = {
   maxHeight: 200,
   overflowY: 'auto',
 }
 
-const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, initialValues, onImagesUpdated }) => {
-  const { message } = App.useApp()
+const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, onDeleted, initialValues, onImagesUpdated }) => {
+  const ui = useUiFeedback()
+  const { mode } = useThemeMode()
+  const isDark = mode === 'dark'
+  const sectionColor = isDark ? '#6B7599' : '#8693b1'
   const [form] = Form.useForm<PropertyFormValues>()
   const [companies, setCompanies] = useState<Company[]>([])
   const [loading, setLoading] = useState(false)
@@ -209,9 +224,9 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, init
         try {
           await syncTypologiesOnEdit(initialValues.id)
         } catch {
-          message.warning('Empreendimento salvo, mas houve erro ao sincronizar tipologias.')
+          ui.warning('Empreendimento salvo, mas houve erro ao sincronizar tipologias.')
         }
-        message.success('Empreendimento atualizado com sucesso!')
+        ui.success('Empreendimento atualizado com sucesso!')
         onSaved?.(updated as Property)
         onCancel()
       } else {
@@ -222,20 +237,20 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, init
             try {
               const files = stagedFiles.map(f => f.file)
               await bulkUploadPropertyImages(created.id, files)
-              message.success('Imagens enviadas com sucesso!')
+              ui.success('Imagens enviadas com sucesso!')
             } catch {
-              message.warning('Algumas imagens não puderam ser enviadas.')
+              ui.warning('Algumas imagens não puderam ser enviadas.')
             }
           }
-          message.success('Empreendimento cadastrado com sucesso!')
+          ui.success('Empreendimento cadastrado com sucesso!')
           onSaved?.(created)
           onCancel()
         } else {
-          message.error('Erro ao cadastrar empreendimento')
+          ui.error('Erro ao cadastrar empreendimento')
         }
       }
     } catch {
-      message.error('Erro ao salvar empreendimento')
+      ui.error('Erro ao salvar empreendimento')
     } finally {
       setLoading(false)
     }
@@ -246,6 +261,47 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, init
     setHasImageUpdates(haveImagesChanged(initialImagesRef.current, updated))
     onImagesUpdated?.(initialValues.id, updated)
   }, [initialValues?.id, isEditing, onImagesUpdated])
+
+  const handleDelete = useCallback(async () => {
+    if (!initialValues?.id) return
+
+    ui.confirm({
+      title: 'Excluir Empreendimento',
+      content: (
+        <div>
+          <p>Este empreendimento e todos os dados vinculados serão permanentemente removidos do sistema.</p>
+          <p style={{ marginTop: 8, fontWeight: 500 }}>Isso inclui:</p>
+          <ul style={{ marginTop: 4, paddingLeft: 20 }}>
+            <li>Todas as unidades do empreendimento</li>
+            <li>Imagens e arquivos de armazenamento</li>
+            <li>Tipologias configuradas</li>
+          </ul>
+          <p style={{ marginTop: 12, color: '#ff4d4f', fontWeight: 500 }}>
+            Esta ação não pode ser desfeita.
+          </p>
+        </div>
+      ),
+      okText: 'Excluir Permanentemente',
+      okType: 'danger',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        try {
+          if (!initialValues?.id) return
+          await deleteProperty(initialValues.id)
+          ui.success('Empreendimento excluído com sucesso')
+          onDeleted?.()
+          onCancel()
+        } catch (error: any) {
+          const errorMessage = error?.response?.data?.message || error?.message || 'Erro ao excluir empreendimento'
+          if (errorMessage.includes('registros financeiros') || errorMessage.includes('comissões')) {
+            ui.error('Este empreendimento não pode ser excluído porque existem registros financeiros vinculados. Desative o empreendimento em vez de excluí-lo.')
+          } else {
+            ui.error(errorMessage)
+          }
+        }
+      },
+    })
+  }, [initialValues?.id, ui, onCancel, onDeleted])
 
   const modalPrimaryAction = (() => {
     if (isEditing) {
@@ -260,30 +316,50 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, init
     return { label: 'Cadastrar', disabled: loading, handler: () => form.submit() }
   })()
 
+  const modalTitle = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <span style={{ fontSize: 16, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+        {isEditing ? 'Editar Empreendimento' : 'Cadastrar Empreendimento'}
+      </span>
+      <Text style={{ fontSize: 11, fontWeight: 500, letterSpacing: '0.06em', textTransform: 'uppercase', color: isDark ? '#9da8c8' : '#6b7280' }}>
+        {isEditing ? 'Atualize os dados' : 'Preencha os dados do novo empreendimento'}
+      </Text>
+    </div>
+  )
+
+  const footer = (
+    <Space style={{ width: '100%', justifyContent: 'space-between' }}>
+      <Button onClick={onCancel} disabled={loading} size="large">
+        Cancelar
+      </Button>
+      <FloatingActionButton
+        label={modalPrimaryAction.label}
+        onClick={modalPrimaryAction.handler ?? (() => {})}
+        disabled={modalPrimaryAction.disabled}
+        loading={loading}
+        variant="inline"
+        style={{ position: 'relative' }}
+      />
+    </Space>
+  )
+
   return (
     <Modal
-      title={
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={{ fontSize: 16, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-            {isEditing ? 'Editar Empreendimento' : 'Cadastrar Empreendimento'}
-          </span>
-          <Text type="secondary" style={{ fontSize: 11, fontWeight: 400, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-            {isEditing ? 'Atualize os dados do empreendimento' : 'Preencha os dados do novo empreendimento'}
-          </Text>
-        </div>
-      }
+      title={modalTitle}
       open={open}
       onCancel={onCancel}
-      onOk={modalPrimaryAction.handler ?? (() => {})}
-      okText={modalPrimaryAction.label}
-      cancelText="Cancelar"
+      footer={footer}
       confirmLoading={loading}
       destroyOnClose
-      width={720}
-      styles={{ body: { maxHeight: '70vh', overflowY: 'auto', paddingRight: 8 } }}
-      okButtonProps={{
-        style: { background: '#f97316', borderColor: '#f97316', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase' },
-        disabled: modalPrimaryAction.disabled,
+      width={780}
+      styles={{
+        content: {
+          background: isDark ? '#0D1126' : '#f9fafc',
+          border: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(15,23,42,0.08)',
+          boxShadow: isDark ? '0 20px 60px rgba(0,0,0,0.65)' : '0 25px 80px rgba(15,23,42,0.25)',
+          borderRadius: 20,
+        },
+        body: { maxHeight: '70vh', overflowY: 'auto', paddingRight: 8 },
       }}
     >
       <Form
@@ -293,10 +369,8 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, init
         onValuesChange={handleValuesChange}
         style={{ marginTop: 8 }}
       >
-
-        {/* ─── INFORMAÇÕES BÁSICAS ─── */}
         <Divider orientation="left" orientationMargin={0}>
-          <Text style={sectionStyle}>Informações Básicas</Text>
+          {renderSectionLabel('Informações Básicas', sectionColor)}
         </Divider>
 
         <Row gutter={16}>
@@ -322,7 +396,7 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, init
               valuePropName="checked"
               tooltip="Permite importar unidades a partir de uma tabela de preços em PDF"
             >
-              <Switch checkedChildren="Ativado" unCheckedChildren="Desativado" />
+              <Checkbox>Ativado</Checkbox>
             </Form.Item>
           </Col>
         </Row>
@@ -359,9 +433,8 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, init
           />
         </Form.Item>
 
-        {/* ─── ENDEREÇO ─── */}
         <Divider orientation="left" orientationMargin={0}>
-          <Text style={sectionStyle}>Endereço</Text>
+          {renderSectionLabel('Endereço', sectionColor)}
         </Divider>
 
         <Row gutter={16}>
@@ -438,9 +511,8 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, init
           </Col>
         </Row>
 
-        {/* ─── DETALHES DO EMPREENDIMENTO ─── */}
         <Divider orientation="left" orientationMargin={0}>
-          <Text style={sectionStyle}>Detalhes do Empreendimento</Text>
+          {renderSectionLabel('Detalhes do Empreendimento', sectionColor)}
         </Divider>
 
         <Row gutter={16}>
@@ -474,9 +546,8 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, init
           </Col>
         </Row>
 
-        {/* ─── DADOS ADMINISTRATIVOS ─── */}
         <Divider orientation="left" orientationMargin={0}>
-          <Text style={sectionStyle}>Dados Administrativos</Text>
+          {renderSectionLabel('Dados Administrativos', sectionColor)}
         </Divider>
 
         <Form.Item name="mcmvMetadata" label="Dados MCMV">
@@ -486,16 +557,15 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, init
         {isEditing && (
           <Row gutter={16}>
             <Col xs={24} md={12} lg={8}>
-              <Form.Item name="isActive" label="Status" valuePropName="checked">
-                <Switch checkedChildren="Ativo" unCheckedChildren="Inativo" />
+              <Form.Item name="isActive" label="Disponível" valuePropName="checked">
+                <Checkbox>Ativado</Checkbox>
               </Form.Item>
             </Col>
           </Row>
         )}
 
-        {/* ─── TIPOLOGIAS ─── */}
         <Divider orientation="left" orientationMargin={0}>
-          <Text style={sectionStyle}><AppstoreOutlined /> Tipologias</Text>
+          {renderSectionLabel(<><AppstoreOutlined /> Tipologias</>, sectionColor)}
         </Divider>
 
         <TypologiesSection
@@ -504,9 +574,8 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, init
           disabled={loading}
         />
 
-        {/* ─── IMAGENS ─── */}
         <Divider orientation="left" orientationMargin={0}>
-          <Text style={sectionStyle}><PictureOutlined /> Imagens</Text>
+          {renderSectionLabel(<><PictureOutlined /> Imagens</>, sectionColor)}
         </Divider>
 
         <PropertyImageGallery
@@ -520,6 +589,16 @@ const PropertyFormScrollable: React.FC<Props> = ({ open, onCancel, onSaved, init
 
         {cepError && (
           <Alert message={cepError} type="warning" showIcon style={{ marginBottom: 12 }} />
+        )}
+
+        {isEditing && (
+          <Button
+            danger
+            onClick={handleDelete}
+            style={{ marginTop: 16, marginBottom: 10 }}
+          >
+            Excluir Empreendimento
+          </Button>
         )}
       </Form>
     </Modal>
@@ -612,23 +691,6 @@ const sanitizeTypologyList = (items: TypologyFormItem[] = []) =>
       id: t.id ?? '',
       name: (t.name ?? '').trim(),
       specifications: (t.specifications ?? '').trim(),
-      bedrooms: t.bedrooms ?? null,
-      bathrooms: t.bathrooms ?? null,
-      suites: t.suites ?? null,
-      lavabo: t.lavabo ?? null,
-      parkingSpots: t.parkingSpots ?? null,
-      coveredParkingSpots: t.coveredParkingSpots ?? null,
-      privateArea: t.privateArea ?? null,
-      totalArea: t.totalArea ?? null,
-      builtArea: t.builtArea ?? null,
-      balconyArea: t.balconyArea ?? null,
-      hasBalcony: t.hasBalcony ?? null,
-      hasGourmetBalcony: t.hasGourmetBalcony ?? null,
-      hasBarbecueArea: t.hasBarbecueArea ?? null,
-      hasGarden: t.hasGarden ?? null,
-      hasStorage: t.hasStorage ?? null,
-      finishingStandard: (t.finishingStandard ?? '').trim(),
-      startingPrice: t.startingPrice ?? null,
     }))
     .sort((a, b) => {
       const refA = a.id || a.name
@@ -637,12 +699,7 @@ const sanitizeTypologyList = (items: TypologyFormItem[] = []) =>
     })
 
 const hasTypologyChanged = (orig: TypologyFormItem, current: TypologyFormItem): boolean => {
-  const fields: (keyof TypologyFormItem)[] = [
-    'name', 'specifications', 'bedrooms', 'bathrooms', 'suites', 'lavabo',
-    'parkingSpots', 'coveredParkingSpots', 'privateArea', 'totalArea', 'builtArea',
-    'balconyArea', 'hasBalcony', 'hasGourmetBalcony', 'hasBarbecueArea', 'hasGarden',
-    'hasStorage', 'finishingStandard', 'startingPrice',
-  ]
+  const fields: (keyof TypologyFormItem)[] = ['name', 'specifications']
   return fields.some((k) => (orig[k] ?? null) !== (current[k] ?? null))
 }
 
