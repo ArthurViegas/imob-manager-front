@@ -1,0 +1,570 @@
+# Frontend UI Patterns Skill
+
+## Scope and intent
+
+This document is the single source of truth for UI implementation patterns in `imob-manager-front`.
+
+Reference implementation priority:
+1. `src/App/components/modais/PropertyFormScrollable.tsx`
+2. `src/App/components/FloatingActionButton/FloatingActionButton.tsx`
+3. `src/contexts/ThemeContext.tsx`
+4. Existing reusable table/status/upload components
+
+Use this skill for all new or refactored:
+- forms
+- modals
+- drawers
+- CRUD screens
+- dashboards
+- tables
+- uploads
+- management screens
+
+---
+
+## Design principles
+
+- Theme-first: every visual decision must work in dark and light mode.
+- Token-first: consume theme tokens and CSS variables before hardcoding values.
+- Pattern reuse over invention: reuse existing components and interaction models.
+- Clear hierarchy: sectioning, typography, spacing, and CTA priority must be obvious.
+- Progressive disclosure: dense data is expandable/collapsible rather than overloaded.
+- Accessibility baseline: keyboard, contrast, and focus are not optional.
+
+---
+
+## Visual identity
+
+### Core brand and tokens
+
+- Primary accent: `#FF7A18`
+- Accent hover: `#E86B0A`
+- Dark base: `#080C1A`
+- Dark surface: `#0D1126`
+- Dark text primary: `#E6ECFF`
+- Light base: `#F7F7F7`
+- Light surface: `#FFFFFF`
+- Light text primary: `#1A1A2E`
+
+Defined in:
+- `src/contexts/ThemeContext.tsx`
+- `src/Routes/Router.tsx` (Ant Design bridge tokens)
+
+### Dark mode philosophy
+
+#### Surface hierarchy
+- Level 0 (page): `palette.background.default` / `--app-base-bg`
+- Level 1 (cards/modals/tables): `palette.background.paper` / `--app-surface`
+- Level 2 (elevated overlays): use elevated dark surfaces (`#141830` equivalent)
+
+#### Elevation hierarchy
+- Default cards/tables: subtle border + minimal shadow
+- Main modals: strong elevation (`PropertyFormScrollable` uses deep shadow)
+- Floating CTA: orange-tinted shadow for primary focus
+
+#### Border hierarchy
+- Primary structural border: `rgba(255,255,255,0.08)`
+- Secondary separators: `rgba(255,255,255,0.05)`
+- Tertiary splits/dividers: `rgba(255,255,255,0.04)`
+
+#### Text hierarchy
+- Primary: high contrast (`#E6ECFF`)
+- Secondary/meta labels: muted blues/grays (`#6B7599`, `#9da8c8`)
+- Section labels: uppercase micro-headings for scanability
+
+#### Interaction patterns
+- Hover should clarify affordance, not change layout drastically.
+- Focus and keyboard states must mirror hover discoverability.
+- Accent color is for intent (CTA/status), not for large passive surfaces.
+
+### Light mode philosophy
+
+Lessons learned from transparency/background regressions:
+
+- Never hardcode page backgrounds in component-level styles.
+- Always use theme tokens (`theme.palette.*`) or CSS variables from `ThemeContext`.
+- Always use CSS variables driven by `ThemeContext` (`--app-base-bg`, `--app-base-text`, `--app-surface`).
+- Never create dark-mode-specific hacks that break light mode.
+- Components must render correctly in both themes without conditional hacks outside token usage.
+
+Light-mode implementation rule:
+- If dark mode uses alpha overlays, light mode must use equivalent readable contrast (not transparent-over-white ambiguity).
+
+---
+
+## Theme usage standards
+
+- Source of truth: `ThemeModeProvider` in `src/contexts/ThemeContext.tsx`.
+- Theme mode persistence: `localStorage` key `themeMode`.
+- Ant Design theme tokens must stay synchronized through `AntdConfigBridge` in `src/Routes/Router.tsx`.
+- New component colors should map to existing token families:
+  - background: `colorBgBase`, `colorBgContainer`, `colorBgElevated`
+  - border: `colorBorder`, `colorBorderSecondary`
+  - text: `colorText`, `colorTextSecondary`
+
+Do:
+- Read mode from `useThemeMode()` when component-level dynamic behavior is needed.
+- Prefer semantic token assignment over raw hex.
+
+Avoid:
+- Isolated per-component theme constants disconnected from provider tokens.
+- Mixed MUI + Ant token conflicts for the same UI surface.
+
+---
+
+## Typography hierarchy
+
+Current baseline:
+- Family: `"Inter", "Roboto", "Helvetica", "Arial", sans-serif`
+
+Recommended hierarchy (from PropertyForm patterns):
+- Modal title: 16px, 700, uppercase, slight letter spacing
+- Modal subtitle/meta: 11px, 500, uppercase, muted tone
+- Section labels: 11px, 700, uppercase, letter spacing ~`0.06-0.08em`
+- Form labels: default Ant label + optional micro-labels in card sections
+- Body text: 13-14px
+- Helper/hints: 11-12px secondary color
+
+---
+
+## Spacing system
+
+Use an 8pt-based spacing rhythm:
+- 4: micro spacing (icon/label micro-adjustments)
+- 8: compact gaps (inline actions, compact rows)
+- 12: internal grouped controls
+- 16: default section/row gap
+- 20-24: major separation in modal blocks
+
+PropertyForm reference:
+- Grid gutter: `16`
+- Section-to-section: divider + content spacing
+- Card internals (Typologies): `12-16`
+- Footer action separation: full-width row with opposite-aligned actions
+
+---
+
+## Modal standards (PropertyForm reference)
+
+### Header pattern
+
+- Two-line header:
+  - title (action + entity): e.g. `Cadastrar Empreendimento` / `Editar Empreendimento`
+  - subtitle (context): e.g. `Preencha os dados...` / `Atualize os dados`
+- Include close action via modal shell (X + cancel path).
+- Header copy should be task-oriented and explicit.
+
+### Body pattern
+
+- Organized by named sections with visual separators (`Divider` + section label).
+- Sections should be grouped into business meaning, not by backend DTO order.
+- Use cards for repeatable sub-entities (`TypologiesSection`).
+- Keep long content scrollable (`maxHeight` body with internal scroll).
+
+### Footer pattern
+
+- Left: secondary action (`Cancelar`).
+- Right: primary CTA via `FloatingActionButton` inline variant.
+- CTA label changes by context (`Cadastrar`, `Salvar`, `Fechar`).
+- Disable primary action when no actionable delta exists (edit mode no-change case).
+
+---
+
+## Form standards
+
+### Field layout
+
+- Use responsive grid (`Row` + `Col`) with breakpoints:
+  - `xs=24`
+  - `md` and `lg` for horizontal grouping
+- Group related fields on same row only when cognitive relationship is strong.
+- Keep labels clear, helper text short, and validation local to each field.
+- Numeric fields should use `InputNumber` and proper `min/step`.
+- Format-sensitive fields should normalize input (CNPJ/CEP patterns).
+
+### Responsive behavior
+
+- Desktop: 2-3 columns max per row.
+- Tablet/mobile: collapse to single column naturally through breakpoints.
+- Avoid fixed widths inside forms except for very specific controls.
+
+### Preferred section organization
+
+Use this order when relevant:
+1. Basic Information
+   - identity + classification (`name`, `type`, ownership)
+2. Administrative Information
+   - status, operational toggles, internal metadata
+3. Business Information
+   - pricing/commercial/availability details
+4. Address Information
+   - CEP/UF/city/logradouro + location fields
+5. Media
+   - gallery upload/reorder/delete
+6. Related Data
+   - nested entities (typologies, linked records)
+
+When to use each:
+- Basic: always
+- Administrative: when entity has lifecycle flags/configs
+- Business: when value/commerce fields exist
+- Address: when location is persisted
+- Media: when visual assets exist
+- Related Data: when one-to-many child editing is needed
+
+---
+
+## CTA standards (`FloatingActionButton`)
+
+Reference: `src/App/components/FloatingActionButton/FloatingActionButton.tsx`
+
+### Purpose
+
+Primary call-to-action emphasis for create and save actions.
+
+### Behavior
+
+- Collapsed: icon-only circular button
+- Expanded (hover/focus, interactive only): icon + label reveal
+- Loading: icon replaced by spinner
+- Disabled: reduced opacity + non-interactive cursor
+
+### Variants
+
+- `floating`: fixed/absolute placement in screen corner
+- `inline`: embedded in modal/footer flows without floating shadow behavior
+
+### Usage examples
+
+- `Cadastrar Empreendimento`
+- `Nova Unidade`
+- `Novo Cliente`
+- `Nova Comissão`
+- `Novo Usuário`
+
+### Placement rules
+
+- Floating page CTA: bottom-right with safe margin (usually `24-32px`).
+- Only one primary floating CTA per screen.
+- Inline CTA inside modal footer when action finalizes form.
+
+### Mobile rules
+
+- Keep visible area safe from bottom OS/browser bars.
+- Ensure touch target remains at least 44x44 (already satisfied by 48).
+- Avoid overlap with sticky navigation or drawers.
+
+### Accessibility rules
+
+- Always provide meaningful `aria-label`.
+- Focus should trigger expanded state (already supported).
+- Ensure sufficient contrast between orange CTA and background.
+
+### When to use
+
+- Main “create new” action on CRUD list screens.
+- Primary save action in rich modals requiring emphasis.
+
+### When NOT to use
+
+- Secondary actions (filters, exports, minor operations).
+- Screens with multiple competing primary actions.
+- Dense toolbars where standard buttons are clearer.
+
+---
+
+## Upload standards
+
+Reference: `src/App/components/PropertyImageGallery/PropertyImageGallery.tsx`
+
+- Use drag-and-drop via `Upload.Dragger` as default interaction.
+- Support click-to-upload fallback in same zone.
+- Always validate:
+  - allowed types (`jpeg/png/webp`)
+  - max file size (10MB current standard)
+  - max item count (15 current standard for property images)
+- Show clear empty state (`Empty`) when no media exists.
+- Show immediate image previews for staged files (create mode).
+- Edit mode should support:
+  - reorder (drag handle)
+  - delete with confirmation
+  - persistence of sort order
+- Provide explicit upload hint text with constraints.
+
+Upload cards pattern:
+- 104x104 card blocks
+- preview image cover
+- top-left drag handle
+- top-right destructive action
+- subtle bordered surface
+
+---
+
+## Table standards
+
+References:
+- `ExpandableTable`
+- Property and commissions listing screens
+- Ant token overrides in `Router.tsx`
+
+### Dark mode table behavior
+
+- Header uses darker elevated surface (`#111529` via token override).
+- Row hover uses low-alpha accent tint (`rgba(255,122,24,0.06)`).
+- Borders and separators follow dark border hierarchy.
+
+### Expandable rows
+
+- Use expandable rows for details instead of navigation whenever quick context is needed.
+- Double-click expansion pattern is acceptable in management tables.
+- For long child tables, use `ExpandableTable` with gradient “Ver mais / Mostrar menos”.
+
+### Hover states
+
+- Row hover should indicate interactivity with subtle contrast shift.
+- Action icon buttons should rely on tooltip + icon clarity.
+
+### Row density
+
+- Default for primary tables.
+- `size="small"` for nested/expanded tables.
+
+### Action placement
+
+- Keep actions in final column (`Ações`).
+- Use icon-only text buttons with tooltips for compactness.
+- Destructive action must be explicit (danger + confirmation).
+
+### Status visualization
+
+- Keep status in dedicated column.
+- Use semantically colored tags/badges.
+- For progressive/payment states, prefer dedicated component (`CommissionPaymentStatusBadge`).
+
+---
+
+## Status standards
+
+### Active/inactive badges
+
+Current baseline:
+- Active: green
+- Inactive: red
+
+Recommendation:
+- Migrate plain `Tag` usages to semantic badge wrapper component for consistent theming.
+
+### Payment state indicators
+
+Reference: `commission-payment-status` components.
+
+- Pending: orange family
+- Partial: blue family
+- Fully paid: green family
+- Adapt colors by theme (`DARK_MODE_COLORS` / `LIGHT_MODE_COLORS`).
+
+### Commission indicators
+
+- Use `CommissionPaymentStatusBadge` (`compact`, `detailed`, `minimal` variants).
+- `PaymentProgressIndicator` for quantitative progress.
+
+### Semantic colors
+
+- Use semantic intent mapping:
+  - success: green
+  - warning/attention: orange
+  - info/in-progress: blue
+  - danger/error: red
+- Avoid using semantic colors as decorative noise.
+
+---
+
+## Accessibility standards
+
+- Focus states must be visible for all interactive controls.
+- Keyboard navigation must fully support:
+  - modal actions
+  - table actions
+  - expandable controls
+  - upload interactions (click fallback)
+- Contrast requirements:
+  - text and controls must remain readable in both themes.
+  - avoid low-alpha text on light backgrounds.
+- Hover fallback:
+  - interactions revealed on hover must also be accessible via focus.
+  - icon-only actions must include `aria-label` and tooltip.
+
+---
+
+## UI Feedback standards
+
+Reference:
+- `src/hooks/useUiFeedback.ts`
+
+### Approved
+
+- `App.useApp()` only inside the shared hook layer.
+- `useUiFeedback()` in screens/components for feedback interactions.
+- `ui.confirm({...})` for destructive confirmation flows.
+- `ui.success(...)`, `ui.error(...)`, `ui.warning(...)`, `ui.info(...)` for user feedback.
+
+### Forbidden
+
+- Direct static modal APIs in feature code:
+  - `Modal.confirm`
+  - `Modal.info`
+  - `Modal.warning`
+  - `Modal.error`
+  - `Modal.success`
+- Direct `message.*` usage in feature code.
+- Direct `notification.*` usage in feature code.
+
+### Why this standard exists
+
+- React 19 + Ant Design v5 static modal methods may fail to mount in this project architecture.
+- Centralizing feedback in a single hook avoids repeated migration effort.
+- It keeps confirmation and toast UX consistent across CRUD screens.
+
+### Examples
+
+Confirmation:
+
+```ts
+const ui = useUiFeedback()
+
+ui.confirm({
+  title: 'Excluir registro',
+  content: 'Tem certeza que deseja excluir este item?',
+  okText: 'Excluir',
+  okType: 'danger',
+  cancelText: 'Cancelar',
+  onOk: async () => {
+    await removeItem(id)
+    ui.success('Item excluído com sucesso')
+  },
+})
+```
+
+Success and error:
+
+```ts
+const ui = useUiFeedback()
+
+try {
+  await saveItem(payload)
+  ui.success('Dados salvos com sucesso')
+} catch {
+  ui.error('Erro ao salvar dados')
+}
+```
+
+Warning and info:
+
+```ts
+const ui = useUiFeedback()
+
+ui.warning('Preencha os campos obrigatórios')
+ui.info('Processamento iniciado')
+```
+
+### When to use
+
+- Any create/update/delete flow that needs user confirmation or feedback.
+- Any async operation that returns success/error state to the user.
+- Any management/table action that currently uses message/modal feedback.
+
+### When NOT to use
+
+- Do not call Ant Design static feedback APIs directly in pages/components.
+- Do not instantiate `App.useApp()` in each screen just to show messages.
+- Do not duplicate wrapper hooks with different semantics.
+
+### Migration and reuse guidance
+
+- Replace `Modal.confirm(...)` with `ui.confirm(...)`.
+- Replace `message.success/error/warning/info(...)` with `ui.success/error/warning/info(...)`.
+- Replace `notification.*(...)` with `ui.*(...)` unless a specialized notification API is intentionally added to the shared hook.
+
+---
+
+## Reusable components discovered
+
+Core reusable components:
+- `FloatingActionButton`
+- `ExpandableTable`
+- `PropertyImageGallery`
+- `TypologiesSection`
+- `CommissionPaymentStatusBadge`
+- `PaymentProgressIndicator`
+- `ImageCarousel`
+- `InputMoney`
+
+Cross-cutting infrastructure:
+- `ThemeModeProvider` / `useThemeMode`
+- Ant Design token bridge (`AntdConfigBridge`)
+
+---
+
+## Screens to migrate to this design system
+
+Priority 1 (modals/forms):
+- `src/App/components/modais/CommissionForm.tsx`
+- `src/App/components/modais/CustomerForm.tsx`
+- `src/App/pages/Management/Customers.tsx` (embedded modal)
+- `src/App/pages/Management/Users.tsx` (embedded modal)
+- `src/App/pages/Properties/Companies.tsx` (embedded modal)
+
+Priority 2 (table consistency + actions):
+- `src/App/pages/Properties/Properties.tsx` (status tags and inline modal refinement)
+- `src/App/pages/Commissions/Commissions.tsx` (header hierarchy and action standardization)
+- `src/App/pages/Management/Customers.tsx`
+- `src/App/pages/Management/Users.tsx`
+
+Priority 3 (global consistency):
+- dashboard widgets in `src/App/components/dashboards/*`
+
+---
+
+## Opportunities for new reusable components
+
+1. `FormSection` component
+- Encapsulate section title, subtitle, divider, spacing.
+- Use in all create/edit modals.
+
+2. `EntityModalShell` component
+- Standard header/body/footer modal shell.
+- Includes inline FAB primary action + cancel action.
+
+3. `StatusBadge` generic component
+- Wrap active/inactive and simple semantic states.
+- Theme-aware color logic (replace ad-hoc `Tag` colors).
+
+4. `ActionIconGroup` component
+- Standard actions column with tooltip+icon buttons.
+- Enforce spacing and a11y attributes.
+
+5. `UploadCardGrid` component
+- Reusable staged/uploaded preview cards with reorder/delete affordances.
+
+6. `DataTableSection` component
+- Standard title + controls + table wrapper for consistent spacing and density.
+
+---
+
+## Mandatory workflow for future UI implementation
+
+Before implementing any new UI:
+1. Read this file (`/skills/frontend-ui-patterns.md`).
+2. Compare target implementation against these standards.
+3. Reuse existing components whenever possible.
+4. Reuse `FloatingActionButton` where primary CTA emphasis is needed.
+5. Reuse PropertyForm modal patterns for create/edit flows.
+6. Reuse spacing hierarchy and sectioning model.
+7. Reuse theme-aware styling via tokens and `ThemeContext`.
+8. Avoid creating new visual patterns without explicit justification.
+
+If a new UI pattern is introduced:
+- Update this skill file in the same change.
+- Document when it should be used.
+- Document when it should not be used.
+- Keep this document as an evolving design system artifact.
