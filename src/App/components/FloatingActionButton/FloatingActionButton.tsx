@@ -11,6 +11,7 @@ type FloatingActionVariant = 'floating' | 'inline'
 export interface FloatingActionButtonProps {
   label: string
   icon?: React.ReactNode
+  alwaysShowLabel?: boolean
   onClick: () => void
   loading?: boolean
   disabled?: boolean
@@ -26,6 +27,7 @@ export interface FloatingActionButtonProps {
 const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
   label,
   icon = <Plus size={20} weight="bold" />,
+  alwaysShowLabel = false,
   onClick,
   loading = false,
   disabled = false,
@@ -40,18 +42,21 @@ const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
   const [hovered, setHovered] = useState(false)
   const isInteractive = !disabled && !loading
   const isExpanded = hovered && isInteractive
+  const shouldShowLabel = alwaysShowLabel || isExpanded
   const isInline = variant === 'inline'
+  const showIcon = icon !== null
 
   const buttonStyle: React.CSSProperties = {
     display: 'inline-flex',
     alignItems: 'center',
     height: FAB_SIZE,
-    maxWidth: isExpanded ? 320 : FAB_SIZE,
+    maxWidth: shouldShowLabel ? 320 : FAB_SIZE,
     borderRadius: FAB_SIZE / 2,
     overflow: 'hidden',
     border: 'none',
     cursor: isInteractive ? 'pointer' : disabled ? 'not-allowed' : 'default',
     padding: 0,
+    paddingInline: showIcon ? 0 : 20,
     background: isExpanded ? ACCENT_HOVER : ACCENT,
     color: '#fff',
     fontWeight: 600,
@@ -85,9 +90,9 @@ const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
   }
 
   const labelStyle: React.CSSProperties = {
-    paddingRight: 20,
-    opacity: isExpanded ? 1 : 0,
-    transition: isExpanded
+    paddingRight: showIcon ? 20 : 0,
+    opacity: shouldShowLabel ? 1 : 0,
+    transition: shouldShowLabel
       ? 'opacity 0.14s ease 0.14s'
       : 'opacity 0.08s ease 0s',
   }
@@ -115,11 +120,13 @@ const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
         onBlur={() => setHovered(false)}
         style={buttonStyle}
       >
-        <span style={iconZoneStyle}>
-          {loading
-            ? <LoadingOutlined style={{ color: '#fff', fontSize: 18 }} spin />
-            : icon}
-        </span>
+        {showIcon && (
+          <span style={iconZoneStyle}>
+            {loading
+              ? <LoadingOutlined style={{ color: '#fff', fontSize: 18 }} spin />
+              : icon}
+          </span>
+        )}
         <span style={labelStyle}>{label}</span>
       </button>
     </div>
