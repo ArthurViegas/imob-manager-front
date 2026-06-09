@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useMemo, type ReactNode } from 'react'
+import { createContext, useContext, useState, useMemo, useEffect, type ReactNode } from 'react'
 import { createTheme, ThemeProvider, CssBaseline } from '@mui/material'
 
 type ThemeMode = 'dark' | 'light'
@@ -68,6 +68,14 @@ export const ThemeModeProvider = ({ children }: { children: ReactNode }) => {
   }
 
   const theme = useMemo(() => buildTheme(mode), [mode])
+
+  useEffect(() => {
+    const root = document.documentElement
+    root.dataset.themeMode = mode
+    root.style.setProperty('--app-base-bg', mode === 'dark' ? DARK_BG : LIGHT_BG)
+    root.style.setProperty('--app-base-text', mode === 'dark' ? DARK_TEXT : LIGHT_TEXT)
+    root.style.setProperty('--app-surface', mode === 'dark' ? DARK_PAPER : LIGHT_PAPER)
+  }, [mode])
 
   return (
     <ThemeModeContext.Provider value={{ mode, toggleTheme }}>

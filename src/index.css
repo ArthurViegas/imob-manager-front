@@ -12,9 +12,10 @@ html, body, #root {
   height: 100%;
   width: 100%;
   font-family: 'Inter', 'Roboto', 'Segoe UI', Arial, sans-serif;
-  background: #080C1A;
-  color: #E6ECFF;
+  background: var(--app-base-bg, #080C1A);
+  color: var(--app-base-text, #E6ECFF);
   min-height: 100vh;
+  transition: background 0.25s ease, color 0.25s ease;
 }
 
 /* Remove scroll horizontal */
