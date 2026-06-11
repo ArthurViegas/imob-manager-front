@@ -549,6 +549,21 @@ Priority 3 (global consistency):
 6. `DataTableSection` component
 - Standard title + controls + table wrapper for consistent spacing and density.
 
+7. `KanbanBoard` pattern
+- Horizontal scrollable columns for status-based workflow management.
+- Use for entities with clear status transitions (e.g., Leads, Deals, Tasks).
+- When to use: When users need to visualize and manage pipeline stages, drag-and-drop status changes are frequent, and visual workflow progression is important.
+- When not to use: For simple CRUD lists without status transitions, when data volume is very high, or when status changes are rare/complex.
+- Implementation reference: `src/App/pages/Leads/LeadsKanban.tsx`
+- Key requirements:
+  - Use `@dnd-kit` for drag-and-drop with 8px activation constraint to distinguish clicks from drags
+  - Entire card should be draggable with click-to-view-details interaction
+  - Interactive elements (menu buttons, actions) must stop propagation to prevent drag initiation
+  - Status changes should use PATCH endpoint with `{ status }` payload, not full entity PUT
+  - Use inline styles, not `css` prop
+  - Dark-mode-first with theme tokens
+  - Horizontal scrollbar should be visible and container should use `minHeight: 0` for proper flex scrolling
+
 ---
 
 ## Mandatory workflow for future UI implementation
