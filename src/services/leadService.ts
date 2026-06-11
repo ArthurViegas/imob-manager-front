@@ -1,0 +1,36 @@
+import api from './api'
+import { Lead, LeadStatus } from '../types/lead'
+
+export const getLeads = async (): Promise<Lead[]> => {
+  const { data } = await api.get<Lead[]>('/leads')
+  return data
+}
+
+export const getLeadById = async (id: string): Promise<Lead> => {
+  const { data } = await api.get<Lead>(`/leads/${id}`)
+  return data
+}
+
+export const createLead = async (lead: Omit<Lead, 'id' | 'createdAt' | 'updatedAt'>): Promise<Lead> => {
+  const { data } = await api.post<Lead>('/leads', lead)
+  return data
+}
+
+export const updateLead = async (id: string, lead: Omit<Lead, 'id' | 'createdAt' | 'updatedAt'>): Promise<Lead> => {
+  const { data } = await api.put<Lead>(`/leads/${id}`, lead)
+  return data
+}
+
+export const deleteLead = async (id: string): Promise<void> => {
+  await api.delete(`/leads/${id}`)
+}
+
+export const convertLeadToCustomer = async (id: string): Promise<any> => {
+  const { data } = await api.post(`/leads/${id}/convert`)
+  return data
+}
+
+export const updateLeadStatus = async (id: string, status: LeadStatus): Promise<Lead> => {
+  const { data } = await api.patch<Lead>(`/leads/${id}/status`, { status })
+  return data
+}
