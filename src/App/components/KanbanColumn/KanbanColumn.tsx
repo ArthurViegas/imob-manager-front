@@ -1,0 +1,133 @@
+import React, { memo } from 'react'
+import { useDroppable } from '@dnd-kit/core'
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { Lead, LeadStatus, LEAD_STATUS_LABELS, LEAD_STATUS_COLORS } from '../../../types/lead'
+import LeadCard from '../LeadCard/LeadCard'
+
+interface KanbanColumnProps {
+  status: LeadStatus
+  leads: Lead[]
+  onEdit: (lead: Lead) => void
+  onConvert: (lead: Lead) => void
+  onViewDetails: (lead: Lead) => void
+  canConvert: (lead: Lead) => boolean
+  onClick?: (lead: Lead) => void
+}
+
+const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ status, leads, onEdit, onConvert, onViewDetails, canConvert, onClick }) => {
+  const { setNodeRef, isOver } = useDroppable({
+    id: status,
+  })
+
+  const statusLabel = LEAD_STATUS_LABELS[status]
+  const statusColor = LEAD_STATUS_COLORS[status]
+  const leadCount = leads.length
+
+  const columnStyle: React.CSSProperties = {
+    display: 'flex',
+    flexDirection: 'column',
+    minWidth: '300px',
+    maxWidth: '350px',
+    height: '100%',
+    background: 'rgba(255, 255, 255, 0.02)',
+    borderRadius: '12px',
+    border: isOver ? '1px solid rgba(255, 122, 24, 0.4)' : '1px solid rgba(255, 255, 255, 0.06)',
+    padding: '16px',
+    transition: 'all 0.2s ease',
+  }
+
+  if (isOver) {
+    columnStyle.background = 'rgba(255, 122, 24, 0.05)'
+  }
+
+  const headerStyle: React.CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: '16px',
+    paddingBottom: '12px',
+    borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+  }
+
+  const headerLeftStyle: React.CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+  }
+
+  const statusDotStyle: React.CSSProperties = {
+    width: '8px',
+    height: '8px',
+    borderRadius: '50%',
+    background: statusColor,
+    boxShadow: `0 0 12px ${statusColor}40`,
+  }
+
+  const titleStyle: React.CSSProperties = {
+    margin: 0,
+    fontSize: '13px',
+    fontWeight: 600,
+    color: 'var(--app-base-text)',
+    letterSpacing: '0.02em',
+    textTransform: 'uppercase',
+  }
+
+  const countBadgeStyle: React.CSSProperties = {
+    background: 'rgba(255, 255, 255, 0.08)',
+    color: 'rgba(255, 255, 255, 0.7)',
+    padding: '4px 10px',
+    borderRadius: '16px',
+    fontSize: '12px',
+    fontWeight: 500,
+    minWidth: '28px',
+    textAlign: 'center',
+  }
+
+  const contentStyle: React.CSSProperties = {
+    flex: 1,
+    overflowY: 'auto',
+    minHeight: '100px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '4px',
+  }
+
+  return (
+    <div style={columnStyle}>
+      <div style={headerStyle}>
+        <div style={headerLeftStyle}>
+          <div style={statusDotStyle} />
+          <h3 style={titleStyle}>
+            {statusLabel}
+          </h3>
+        </div>
+        <div style={countBadgeStyle}>
+          {leadCount}
+        </div>
+      </div>
+
+      <div
+        ref={setNodeRef}
+        style={contentStyle}
+      >
+        <SortableContext items={leads.map((l) => l.id)} strategy={verticalListSortingStrategy}>
+          {leads.map((lead) => (
+            <LeadCard
+              key={lead.id}
+              lead={lead}
+              onEdit={onEdit}
+              onConvert={onConvert}
+              onViewDetails={onViewDetails}
+              canConvert={canConvert(lead)}
+              onClick={onClick}
+            />
+          ))}
+        </SortableContext>
+      </div>
+    </div>
+  )
+})
+
+KanbanColumn.displayName = 'KanbanColumn'
+
+export default KanbanColumn
