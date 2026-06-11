@@ -1,5 +1,5 @@
 import { Outlet } from "react-router-dom";
-import { Buildings, Factory, Users, User, CurrencyDollar, ChartLine } from "@phosphor-icons/react";
+import { Buildings, Factory, Users, User, CurrencyDollar, ChartLine, Kanban } from "@phosphor-icons/react";
 import type { RouteType } from "./config";
 import UsersManagement from "../App/pages/Management/Users";
 import MainHome from "../App/pages/Home/MainHome";
@@ -7,6 +7,7 @@ import Companies from "../App/pages/Properties/Companies";
 import Properties from "../App/pages/Properties/Properties";
 import Customers from "../App/pages/Management/Customers";
 import Commissions from "../App/pages/Commissions/Commissions";
+import LeadsKanban from "../App/pages/Leads/LeadsKanban";
 
 
 const AppRoutes: RouteType[] = [
@@ -66,6 +67,25 @@ const AppRoutes: RouteType[] = [
                 sidebarProps: {
                     displayText: "Comissões",
                     icon: <CurrencyDollar size={20} weight="regular" />,
+                },
+            },
+        ],
+    },
+
+    // ── Leads (routing parent, no sidebar entry) ──────────────────────────
+    {
+        path: "/leads",
+        state: "leads",
+        element: <Outlet />,
+        child: [
+            {
+                path: "/leads/kanban",
+                state: "leads.kanban",
+                element: <LeadsKanban />,
+                group: "IMÓVEIS & VENDAS",
+                sidebarProps: {
+                    displayText: "Pipeline de Leads",
+                    icon: <Kanban size={20} weight="regular" />,
                 },
             },
         ],
