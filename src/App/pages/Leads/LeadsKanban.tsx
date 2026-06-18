@@ -1,13 +1,17 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
-import { Input, Select, Button, Modal, Descriptions, Tag, Empty, Spin } from 'antd'
+import { Input, Select, Button, Modal, Descriptions, Tag, Empty, Spin, Form, InputNumber, message } from 'antd'
 import { MagnifyingGlass, Funnel, Plus } from '@phosphor-icons/react'
 import { Lead, LeadStatus, LeadSource, LEAD_STATUS_LABELS, LEAD_SOURCE_LABELS } from '../../../types/lead'
-import { getLeads, updateLeadStatus, convertLeadToCustomer } from '../../../services/leadService'
+import { getLeads, updateLeadStatus, convertLeadToCustomer, generateSaleFromLead, updateLead, acceptLead, type GenerateSaleDTO } from '../../../services/leadService'
+import { getUsers } from '../../../services/userService'
+import { ProfileType, type User } from '../../../types/auth'
 import KanbanColumn from '../../components/KanbanColumn/KanbanColumn'
 import LeadCard from '../../components/LeadCard/LeadCard'
+import LeadFormModal from '../../components/modais/LeadFormModal'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
+import { useAuth } from '../../../contexts/AuthContext'
 import dayjs from 'dayjs'
 import 'dayjs/locale/pt-br'
 
@@ -15,26 +19,38 @@ dayjs.locale('pt-br')
 
 const STATUS_ORDER: LeadStatus[] = [
   LeadStatus.New,
+  LeadStatus.AwaitingAcceptance,
+  LeadStatus.Accepted,
   LeadStatus.Contacted,
   LeadStatus.VisitScheduled,
   LeadStatus.ProposalSent,
-  LeadStatus.DocumentsRequested,
+  LeadStatus.UnderAnalysis,
+  LeadStatus.FinancingApproved,
   LeadStatus.Converted,
   LeadStatus.Lost,
 ]
 
 const LeadsKanban: React.FC = () => {
   const ui = useUiFeedback()
+  const { user } = useAuth()
   const [leads, setLeads] = useState<Lead[]>([])
   const [loading, setLoading] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [sourceFilter, setSourceFilter] = useState<LeadSource | null>(null)
   const [statusFilter, setStatusFilter] = useState<LeadStatus | null>(null)
+  const [brokerFilter, setBrokerFilter] = useState<string | null>(null)
+  const [brokers, setBrokers] = useState<User[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
   const [editModalOpen, setEditModalOpen] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [convertingLeadId, setConvertingLeadId] = useState<string | null>(null)
+  const [generateSaleModalOpen, setGenerateSaleModalOpen] = useState(false)
+  const [generatingSale, setGeneratingSale] = useState(false)
+  const [acceptingLeadId, setAcceptingLeadId] = useState<string | null>(null)
+  const [generateSaleForm] = Form.useForm<{ saleValue: number; propertyId: string; brokerId?: string; notes?: string }>()
 
   // Configure sensors to prevent micro-drags from clicks
   const sensors = useSensors(
@@ -48,7 +64,7 @@ const LeadsKanban: React.FC = () => {
   const filteredLeads = useMemo(() => {
     return leads.filter((lead) => {
       if (!lead.active) return false
-      
+
       if (searchTerm) {
         const term = searchTerm.toLowerCase()
         const matchesSearch =
@@ -62,17 +78,59 @@ const LeadsKanban: React.FC = () => {
 
       if (statusFilter !== null && lead.status !== statusFilter) return false
 
+      if (brokerFilter !== null && lead.assignedBrokerId !== brokerFilter) return false
+
       return true
     })
-  }, [leads, searchTerm, sourceFilter, statusFilter])
+  }, [leads, searchTerm, sourceFilter, statusFilter, brokerFilter])
+
+  const handleAcceptLead = (lead: Lead) => {
+    ui.confirm({
+      title: 'Confirmar aceite deste lead?',
+      content: (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '8px' }}>
+          <p style={{ margin: 0 }}>Após aceitar, você se tornará responsável pelo atendimento deste cliente.</p>
+          <p style={{ margin: 0, color: 'rgba(255, 255, 255, 0.7)' }}>Certifique-se de que está pronto para iniciar o contato imediatamente.</p>
+        </div>
+      ),
+      okText: 'Aceitar Lead',
+      cancelText: 'Cancelar',
+      okButtonProps: {
+        style: {
+          background: 'linear-gradient(120deg, #1f8f52, #52c41a)',
+          border: 'none',
+        },
+      },
+      cancelButtonProps: {
+        style: {
+          borderRadius: '999px',
+        },
+      },
+      onOk: async () => {
+        setAcceptingLeadId(lead.id)
+        try {
+          await acceptLead(lead.id)
+          ui.success('Lead aceito com sucesso.')
+          await loadLeads()
+        } catch (error) {
+          ui.error('Você não pode aceitar este lead.')
+        } finally {
+          setAcceptingLeadId(null)
+        }
+      },
+    })
+  }
 
   const leadsByStatus = useMemo(() => {
     const grouped: Record<LeadStatus, Lead[]> = {
       [LeadStatus.New]: [],
+      [LeadStatus.AwaitingAcceptance]: [],
+      [LeadStatus.Accepted]: [],
       [LeadStatus.Contacted]: [],
       [LeadStatus.VisitScheduled]: [],
       [LeadStatus.ProposalSent]: [],
-      [LeadStatus.DocumentsRequested]: [],
+      [LeadStatus.UnderAnalysis]: [],
+      [LeadStatus.FinancingApproved]: [],
       [LeadStatus.Converted]: [],
       [LeadStatus.Lost]: [],
     }
@@ -83,8 +141,22 @@ const LeadsKanban: React.FC = () => {
       }
     })
 
+    // Apply broker prioritization for AwaitingAcceptance column
+    if (user?.profileType === ProfileType.BROKER) {
+      const awaitingLeads = grouped[LeadStatus.AwaitingAcceptance]
+      const ownLeads = awaitingLeads.filter(lead => lead.assignedBrokerId === user.id)
+      const otherLeads = awaitingLeads.filter(lead => lead.assignedBrokerId !== user.id)
+
+      // Sort each group by createdAt DESC
+      ownLeads.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      otherLeads.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+
+      // Combine: own leads first, then others
+      grouped[LeadStatus.AwaitingAcceptance] = [...ownLeads, ...otherLeads]
+    }
+
     return grouped
-  }, [filteredLeads])
+  }, [filteredLeads, user])
 
   const loadLeads = async () => {
     setLoading(true)
@@ -98,8 +170,20 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
+  const loadBrokers = async () => {
+    try {
+      const users = await getUsers()
+      const brokerUsers = users.filter(u => u.profileType === ProfileType.BROKER || u.profileType === ProfileType.ADMIN)
+      brokerUsers.sort((a, b) => a.name.localeCompare(b.name))
+      setBrokers(brokerUsers)
+    } catch (error) {
+      console.error('Error loading brokers:', error)
+    }
+  }
+
   useEffect(() => {
     loadLeads()
+    loadBrokers()
   }, [])
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -120,11 +204,26 @@ const LeadsKanban: React.FC = () => {
     const activeLead = leads.find((l) => l.id === activeId)
     if (!activeLead) return
 
+    // Prevent dragging converted leads
+    if (activeLead.status === LeadStatus.Converted || activeLead.convertedSaleId !== null) {
+      return
+    }
+
     const overLead = leads.find((l) => l.id === overId)
 
     const targetStatus = overLead
       ? overLead.status
       : (Number(overId) as LeadStatus)
+
+    if (activeLead.status === LeadStatus.New && targetStatus === LeadStatus.Accepted) {
+      ui.warning('Não é possível aceitar um lead sem corretor. Atribua um corretor primeiro.')
+      return
+    }
+
+    if (activeLead.status === LeadStatus.AwaitingAcceptance && targetStatus === LeadStatus.Accepted) {
+      ui.warning('Use o botão "Aceitar Lead" para confirmar o recebimento deste lead.')
+      return
+    }
 
     if (Number.isNaN(targetStatus)) return
 
@@ -171,6 +270,28 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
+  const handleGenerateSale = (lead: Lead) => {
+    setSelectedLead(lead)
+    setGenerateSaleModalOpen(true)
+  }
+
+  const handleGenerateSaleSubmit = async (values: GenerateSaleDTO) => {
+    if (!selectedLead?.id) return
+
+    setGeneratingSale(true)
+    try {
+      await generateSaleFromLead(selectedLead.id, values)
+      ui.success('Venda gerada com sucesso!')
+      setGenerateSaleModalOpen(false)
+      generateSaleForm.resetFields()
+      await loadLeads()
+    } catch (error) {
+      ui.error('Erro ao gerar venda')
+    } finally {
+      setGeneratingSale(false)
+    }
+  }
+
   const handleViewDetails = (lead: Lead) => {
     setSelectedLead(lead)
     setDetailsModalOpen(true)
@@ -181,8 +302,30 @@ const LeadsKanban: React.FC = () => {
     setEditModalOpen(true)
   }
 
+  const handleSaveDetails = async () => {
+    if (!selectedLead) return
+    setSaving(true)
+    try {
+      await updateLead(selectedLead.id, selectedLead)
+      message.success('Lead atualizado com sucesso!')
+      setIsEditing(false)
+      await loadLeads()
+    } catch (error) {
+      message.error('Erro ao atualizar lead')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const canConvert = (lead: Lead) => {
     return !lead.convertedCustomerId && lead.status !== LeadStatus.Converted
+  }
+
+  const resolveBrokerName = (lead: Lead | undefined): string | undefined => {
+    if (!lead?.assignedBrokerId) return undefined
+    if (lead.assignedBrokerName) return lead.assignedBrokerName
+    const broker = brokers.find(b => b.id === lead.assignedBrokerId)
+    return broker?.name
   }
 
   const activeLead = leads.find((l) => l.id === activeId)
@@ -294,12 +437,27 @@ const LeadsKanban: React.FC = () => {
             ))}
           </Select>
 
+          <Select
+            placeholder="Filtrar por Corretor"
+            value={brokerFilter}
+            onChange={(value) => setBrokerFilter(value as string | null)}
+            allowClear
+            style={selectStyle}
+          >
+            {brokers.map((broker) => (
+              <Select.Option key={broker.id} value={broker.id}>
+                {broker.name}
+              </Select.Option>
+            ))}
+          </Select>
+
           <Button
             icon={<Funnel size={18} weight="regular" />}
             onClick={() => {
               setSearchTerm('')
               setSourceFilter(null)
               setStatusFilter(null)
+              setBrokerFilter(null)
             }}
             style={buttonStyle}
           >
@@ -325,6 +483,11 @@ const LeadsKanban: React.FC = () => {
               onViewDetails={handleViewDetails}
               canConvert={canConvert}
               onClick={handleViewDetails}
+              onGenerateSale={handleGenerateSale}
+              resolveBrokerName={resolveBrokerName}
+              onAcceptLead={handleAcceptLead}
+              currentUserId={user?.id}
+              acceptingLeadId={acceptingLeadId}
             />
           ))}
 
@@ -336,6 +499,7 @@ const LeadsKanban: React.FC = () => {
                 onConvert={handleConvert}
                 onViewDetails={handleViewDetails}
                 canConvert={canConvert(activeLead)}
+                onGenerateSale={handleGenerateSale}
               />
             ) : null}
           </DragOverlay>
@@ -344,50 +508,236 @@ const LeadsKanban: React.FC = () => {
 
       <Modal
         open={detailsModalOpen}
-        onCancel={() => setDetailsModalOpen(false)}
-        footer={null}
+        onCancel={() => {
+          setDetailsModalOpen(false)
+          setIsEditing(false)
+        }}
+        footer={
+          isEditing ? (
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <Button onClick={() => setIsEditing(false)}>Cancelar</Button>
+              <Button type="primary" onClick={handleSaveDetails} loading={saving}>
+                Salvar
+              </Button>
+            </div>
+          ) : (
+            <Button type="primary" onClick={() => setIsEditing(true)}>Editar</Button>
+          )
+        }
         width={600}
         title="Detalhes do Lead"
       >
         {selectedLead && (
-          <Descriptions column={1} bordered>
-            <Descriptions.Item label="Nome">{selectedLead.name}</Descriptions.Item>
-            <Descriptions.Item label="Telefone">{selectedLead.phoneNumber || '-'}</Descriptions.Item>
-            <Descriptions.Item label="E-mail">{selectedLead.email || '-'}</Descriptions.Item>
-            <Descriptions.Item label="Origem">
-              <Tag color="orange">{LEAD_SOURCE_LABELS[selectedLead.source]}</Tag>
-            </Descriptions.Item>
-            <Descriptions.Item label="Status">
-              <Tag color="blue">{LEAD_STATUS_LABELS[selectedLead.status]}</Tag>
-            </Descriptions.Item>
-            <Descriptions.Item label="Corretor ID">{selectedLead.assignedBrokerId || '-'}</Descriptions.Item>
-            <Descriptions.Item label="Notas">{selectedLead.notes || '-'}</Descriptions.Item>
-            <Descriptions.Item label="Cliente Convertido">
-              {selectedLead.convertedCustomerId ? (
-                <Tag color="green">Sim (ID: {selectedLead.convertedCustomerId})</Tag>
-              ) : (
-                <Tag color="default">Não</Tag>
-              )}
-            </Descriptions.Item>
-            <Descriptions.Item label="Criado em">
-              {dayjs(selectedLead.createdAt).format('DD/MM/YYYY HH:mm')}
-            </Descriptions.Item>
-            <Descriptions.Item label="Atualizado em">
-              {selectedLead.updatedAt ? dayjs(selectedLead.updatedAt).format('DD/MM/YYYY HH:mm') : '-'}
-            </Descriptions.Item>
-          </Descriptions>
+          <>
+            <Descriptions column={1} bordered>
+              <Descriptions.Item label="Nome">
+                {isEditing ? (
+                  <Input 
+                    defaultValue={selectedLead.name} 
+                    onChange={(e) => setSelectedLead({ ...selectedLead, name: e.target.value })}
+                  />
+                ) : (
+                  selectedLead.name
+                )}
+              </Descriptions.Item>
+              <Descriptions.Item label="Telefone">
+                {isEditing ? (
+                  <Input 
+                    defaultValue={selectedLead.phoneNumber || ''}
+                    onChange={(e) => setSelectedLead({ ...selectedLead, phoneNumber: e.target.value })}
+                  />
+                ) : (
+                  selectedLead.phoneNumber || '-'
+                )}
+              </Descriptions.Item>
+              <Descriptions.Item label="E-mail">
+                {isEditing ? (
+                  <Input 
+                    defaultValue={selectedLead.email || ''}
+                    onChange={(e) => setSelectedLead({ ...selectedLead, email: e.target.value })}
+                  />
+                ) : (
+                  selectedLead.email || '-'
+                )}
+              </Descriptions.Item>
+              <Descriptions.Item label="Origem">
+                {isEditing ? (
+                  <Select 
+                    defaultValue={selectedLead.source}
+                    style={{ width: '100%' }}
+                    onChange={(value) => setSelectedLead({ ...selectedLead, source: value })}
+                  >
+                    {Object.entries(LEAD_SOURCE_LABELS).map(([value, label]) => (
+                      <Select.Option key={value} value={parseInt(value)}>
+                        {label}
+                      </Select.Option>
+                    ))}
+                  </Select>
+                ) : (
+                  <Tag color="orange">{LEAD_SOURCE_LABELS[selectedLead.source]}</Tag>
+                )}
+              </Descriptions.Item>
+              <Descriptions.Item label="Status">
+                {isEditing ? (
+                  <Select 
+                    defaultValue={selectedLead.status}
+                    style={{ width: '100%' }}
+                    onChange={(value) => setSelectedLead({ ...selectedLead, status: value })}
+                  >
+                    {Object.entries(LEAD_STATUS_LABELS).map(([value, label]) => (
+                      <Select.Option key={value} value={parseInt(value)}>
+                        {label}
+                      </Select.Option>
+                    ))}
+                  </Select>
+                ) : (
+                  <Tag color="blue">{LEAD_STATUS_LABELS[selectedLead.status]}</Tag>
+                )}
+              </Descriptions.Item>
+              <Descriptions.Item label="Corretor Responsável">
+                {isEditing ? (
+                  <Select 
+                    value={selectedLead.assignedBrokerId ? selectedLead.assignedBrokerName : null }
+                    allowClear
+                    showSearch
+                    optionLabelProp="label"
+                    style={{ width: '100%' }}
+                    placeholder="Selecione um corretor"
+                    onChange={(value) => setSelectedLead({ ...selectedLead, assignedBrokerId: value })}
+                    filterOption={(input, option) =>
+                      String(option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+                    }
+                  >
+                    {brokers.map((broker) => (
+                      <Select.Option key={broker.id} value={broker.id} label={broker.name}>
+                        {broker.name}
+                      </Select.Option>
+                    ))}
+                  </Select>
+                ) : (
+                  selectedLead.assignedBrokerId ? (
+                    <Tag color="blue">{resolveBrokerName(selectedLead ?? undefined) ?? 'Corretor atribuído'}</Tag>
+                  ) : (
+                    <Tag color="default">Sem corretor atribuído</Tag>
+                  )
+                )}
+              </Descriptions.Item>
+              <Descriptions.Item label="Notas">
+                {isEditing ? (
+                  <Input.TextArea 
+                    defaultValue={selectedLead.notes || ''}
+                    rows={3}
+                    onChange={(e) => setSelectedLead({ ...selectedLead, notes: e.target.value })}
+                  />
+                ) : (
+                  selectedLead.notes || '-'
+                )}
+              </Descriptions.Item>
+              <Descriptions.Item label="Cliente Convertido">
+                {selectedLead.convertedCustomerId ? (
+                  <Tag color="green">Sim (ID: {selectedLead.convertedCustomerId})</Tag>
+                ) : (
+                  <Tag color="default">Não</Tag>
+                )}
+              </Descriptions.Item>
+              <Descriptions.Item label="Venda Gerada">
+                {selectedLead.convertedSaleId ? (
+                  <Tag color="green">Sim (ID: {selectedLead.convertedSaleId})</Tag>
+                ) : (
+                  <Tag color="default">Não</Tag>
+                )}
+              </Descriptions.Item>
+              <Descriptions.Item label="Criado em">
+                {dayjs(selectedLead.createdAt).format('DD/MM/YYYY HH:mm')}
+              </Descriptions.Item>
+              <Descriptions.Item label="Atualizado em">
+                {selectedLead.updatedAt ? dayjs(selectedLead.updatedAt).format('DD/MM/YYYY HH:mm') : '-'}
+              </Descriptions.Item>
+            </Descriptions>
+            
+            {selectedLead.status === LeadStatus.FinancingApproved && !selectedLead.convertedSaleId && !isEditing && (
+              <div style={{ marginTop: '24px', textAlign: 'right' }}>
+                <Button
+                  type="primary"
+                  onClick={() => {
+                    setDetailsModalOpen(false)
+                    handleGenerateSale(selectedLead)
+                  }}
+                >
+                  Gerar Venda
+                </Button>
+              </div>
+            )}
+          </>
         )}
       </Modal>
 
-      <Modal
+      <LeadFormModal
         open={editModalOpen}
         onCancel={() => setEditModalOpen(false)}
-        footer={null}
+        onSaved={loadLeads}
+        initialValues={selectedLead || undefined}
+      />
+
+      <Modal
+        open={generateSaleModalOpen}
+        onCancel={() => {
+          setGenerateSaleModalOpen(false)
+          generateSaleForm.resetFields()
+        }}
+        onOk={() => generateSaleForm.submit()}
+        confirmLoading={generatingSale}
+        okText="Gerar Venda"
+        cancelText="Cancelar"
         width={600}
-        title="Editar Lead"
+        title="Gerar Venda"
       >
         <div style={modalContentStyle}>
-          <p>Funcionalidade de edição será implementada em breve.</p>
+          <Form
+            form={generateSaleForm}
+            layout="vertical"
+            onFinish={handleGenerateSaleSubmit}
+            autoComplete="off"
+          >
+            <Form.Item
+              label="Valor da Venda"
+              name="saleValue"
+              rules={[{ required: true, message: 'Valor da venda é obrigatório' }]}
+            >
+              <InputNumber
+                style={{ width: '100%' }}
+                placeholder="0,00"
+                min={0}
+                precision={2}
+                prefix="R$"
+              />
+            </Form.Item>
+
+            <Form.Item
+              label="ID do Imóvel"
+              name="propertyId"
+              rules={[{ required: true, message: 'ID do imóvel é obrigatório' }]}
+            >
+              <Input placeholder="UUID do imóvel" />
+            </Form.Item>
+
+            <Form.Item
+              label="ID do Corretor (opcional)"
+              name="brokerId"
+            >
+              <Input placeholder="UUID do corretor" />
+            </Form.Item>
+
+            <Form.Item
+              label="Notas (opcional)"
+              name="notes"
+            >
+              <Input.TextArea
+                rows={3}
+                placeholder="Observações sobre a venda..."
+              />
+            </Form.Item>
+          </Form>
         </div>
       </Modal>
     </div>
