@@ -1,9 +1,9 @@
-import React, { memo } from 'react'
+import React, { memo, useEffect, useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { DotsThree, Phone, Envelope, Calendar, User } from '@phosphor-icons/react'
-import { Dropdown, Menu } from 'antd'
+import { Info, Phone, Envelope, Calendar, User, Lock, Check, X } from '@phosphor-icons/react'
 import { Lead, LeadStatus, LeadSource, LEAD_SOURCE_LABELS } from '../../../types/lead'
+import { Spin } from 'antd'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import 'dayjs/locale/pt-br'
@@ -18,9 +18,15 @@ interface LeadCardProps {
   onViewDetails: (lead: Lead) => void
   canConvert: boolean
   onClick?: (lead: Lead) => void
+  onGenerateSale?: (lead: Lead) => void
+  brokerName?: string
+  onAcceptLead?: (lead: Lead) => void
+  showAcceptanceActions?: boolean
+  canAcceptLead?: boolean
+  isAcceptingLead?: boolean
 }
 
-const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onViewDetails, canConvert, onClick }) => {
+const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false }) => {
   const {
     attributes,
     listeners,
@@ -28,7 +34,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: lead.id })
+  } = useSortable({ id: lead.id, disabled: lead.status === LeadStatus.Converted || lead.convertedSaleId !== null })
 
   const dndStyle = {
     transform: CSS.Transform.toString(transform),
@@ -40,36 +46,22 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
     return dayjs(dateString).fromNow()
   }
 
-  const menuItems = [
-    {
-      key: 'view',
-      label: 'Ver Detalhes',
-      onClick: () => onViewDetails(lead),
-    },
-    {
-      key: 'edit',
-      label: 'Editar',
-      onClick: () => onEdit(lead),
-    },
-    ...(canConvert
-      ? [
-          {
-            key: 'convert',
-            label: 'Converter para Cliente',
-            onClick: () => onConvert(lead),
-          },
-        ]
-      : []),
-  ]
+  const isConverted = lead.status === LeadStatus.Converted || lead.convertedSaleId !== null
+  const resolvedBrokerName = brokerName ?? lead.assignedBrokerName ?? undefined
+  const hasAssignedBroker = Boolean(lead.assignedBrokerId)
+  const brokerDisplayName = resolvedBrokerName ?? 'Corretor atribuído'
+
+  const [acceptHovered, setAcceptHovered] = useState(false)
+  const [rejectHovered, setRejectHovered] = useState(false)
 
   const cardStyle: React.CSSProperties = {
     ...dndStyle,
     background: 'var(--app-surface)',
-    border: '1px solid rgba(255, 255, 255, 0.08)',
+    border: isConverted ? '1px solid rgba(255, 122, 24, 0.3)' : '1px solid rgba(255, 255, 255, 0.08)',
     borderRadius: '12px',
     padding: '16px',
     marginBottom: '12px',
-    cursor: 'grab',
+    cursor: isConverted ? 'default' : 'grab',
     transition: 'all 0.2s ease',
   }
 
@@ -140,13 +132,78 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
     gap: '8px',
     fontSize: '12px',
     color: 'rgba(255, 255, 255, 0.4)',
-    marginTop: '4px',
   }
 
   const emailTextStyle: React.CSSProperties = {
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
+  }
+
+  const bottomRowStyle: React.CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '12px',
+    marginTop: '10px',
+  }
+
+  const timeInfoStyle: React.CSSProperties = {
+    ...timeRowStyle,
+    flex: 1,
+    minWidth: 0,
+  }
+
+  const acceptanceActionsStyle: React.CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    flexShrink: 0,
+  }
+
+  const acceptanceIconButtonBaseStyle: React.CSSProperties = {
+    width: 36,
+    height: 36,
+    borderRadius: '12px',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: '16px',
+    transition: 'all 0.2s ease',
+    boxShadow: '0 8px 18px rgba(0, 0, 0, 0.35)',
+    backdropFilter: 'blur(6px)',
+  }
+
+  const acceptButtonDisabled = !canAcceptLead || !onAcceptLead || isAcceptingLead
+
+  useEffect(() => {
+    if (acceptButtonDisabled && acceptHovered) {
+      setAcceptHovered(false)
+    }
+  }, [acceptButtonDisabled, acceptHovered])
+
+  const effectiveAcceptHover = !acceptButtonDisabled && acceptHovered
+
+  const acceptButtonStyle: React.CSSProperties = {
+    ...acceptanceIconButtonBaseStyle,
+    background: effectiveAcceptHover ? 'rgba(34, 197, 94, 0.18)' : 'rgba(34, 197, 94, 0.08)',
+    border: '1px solid rgba(34, 197, 94, 0.25)',
+    color: '#4ade80',
+    boxShadow: effectiveAcceptHover ? '0 10px 24px rgba(34, 197, 94, 0.35)' : '0 6px 16px rgba(0, 0, 0, 0.35)',
+    transform: effectiveAcceptHover ? 'scale(1.05)' : 'scale(1)',
+    cursor: acceptButtonDisabled ? 'not-allowed' : 'pointer',
+    opacity: acceptButtonDisabled ? 0.4 : 1,
+  }
+
+  const rejectButtonStyle: React.CSSProperties = {
+    ...acceptanceIconButtonBaseStyle,
+    background: rejectHovered ? 'rgba(239, 68, 68, 0.18)' : 'rgba(239, 68, 68, 0.08)',
+    border: '1px solid rgba(239, 68, 68, 0.25)',
+    color: '#f87171',
+    boxShadow: rejectHovered ? '0 10px 24px rgba(239, 68, 68, 0.28)' : '0 6px 16px rgba(0, 0, 0, 0.35)',
+    transform: rejectHovered ? 'scale(1.05)' : 'scale(1)',
+    cursor: 'not-allowed',
+    opacity: 0.65,
   }
 
   return (
@@ -162,15 +219,17 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
         <h3 style={titleStyle}>
           {lead.name}
         </h3>
-        <Dropdown menu={{ items: menuItems }} trigger={['click']} placement="bottomRight">
-          <button
-            style={buttonStyle}
-            onClick={(e) => e.stopPropagation()}
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <DotsThree size={18} weight="regular" />
-          </button>
-        </Dropdown>
+        <button
+          style={buttonStyle}
+          onClick={(e) => {
+            e.stopPropagation()
+            onViewDetails(lead)
+          }}
+          onMouseDown={(e) => e.stopPropagation()}
+          aria-label="Ver detalhes"
+        >
+          <Info size={18} weight="regular" />
+        </button>
       </div>
 
       <div style={contentStyle}>
@@ -196,16 +255,70 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
           </span>
         </div>
 
-        {lead.assignedBrokerId && (
+        {hasAssignedBroker ? (
           <div style={metaRowStyle}>
             <User size={14} weight="regular" />
-            <span>Corretor: {lead.assignedBrokerId}</span>
+            <span>{brokerDisplayName}</span>
+          </div>
+        ) : (
+          <div style={metaRowStyle}>
+            <User size={14} weight="regular" />
+            <span>Sem corretor</span>
           </div>
         )}
 
-        <div style={timeRowStyle}>
-          <Calendar size={14} weight="regular" />
-          <span>Criado {getRelativeTime(lead.createdAt)}</span>
+        {isConverted && (
+          <div style={{ ...metaRowStyle, marginTop: '8px', color: 'rgba(255, 122, 24, 0.8)' }}>
+            <Lock size={12} weight="regular" />
+            <span style={{ fontSize: '11px', fontWeight: 500 }}>Convertido</span>
+          </div>
+        )}
+
+        <div style={bottomRowStyle}>
+          <div style={timeInfoStyle}>
+            <Calendar size={14} weight="regular" />
+            <span>Criado {getRelativeTime(lead.createdAt)}</span>
+          </div>
+
+          {showAcceptanceActions && (
+            <div style={acceptanceActionsStyle}>
+              <div
+                onMouseEnter={() => setRejectHovered(true)}
+                onMouseLeave={() => setRejectHovered(false)}
+                style={{ display: 'inline-flex' }}
+              >
+                <button
+                  type="button"
+                  style={rejectButtonStyle}
+                  disabled
+                  aria-disabled
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => e.stopPropagation()}
+                  title="Recusar Lead (Em breve)"
+                >
+                  <X size={16} weight="bold" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                style={acceptButtonStyle}
+                disabled={acceptButtonDisabled}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (acceptButtonDisabled) return
+                  onAcceptLead?.(lead)
+                }}
+                onMouseEnter={() => !acceptButtonDisabled && setAcceptHovered(true)}
+                onMouseLeave={() => setAcceptHovered(false)}
+                title={acceptButtonDisabled ? 'Somente o corretor responsável pode aceitar este lead' : 'Aceitar Lead'}
+                aria-busy={isAcceptingLead}
+              >
+                {isAcceptingLead ? <Spin size="small" style={{ color: '#4ade80' }} /> : <Check size={16} weight="bold" />}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
