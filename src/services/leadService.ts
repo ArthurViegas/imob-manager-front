@@ -34,3 +34,25 @@ export const updateLeadStatus = async (id: string, status: LeadStatus): Promise<
   const { data } = await api.patch<Lead>(`/leads/${id}/status`, { status })
   return data
 }
+
+export const assignBroker = async (id: string, brokerId: string): Promise<Lead> => {
+  const { data } = await api.post<Lead>(`/leads/${id}/assign`, { brokerId })
+  return data
+}
+
+export const acceptLead = async (id: string): Promise<Lead> => {
+  const { data } = await api.post<Lead>(`/leads/${id}/accept`)
+  return data
+}
+
+export interface GenerateSaleDTO {
+  saleValue: number
+  propertyId: string
+  brokerId?: string
+  notes?: string
+}
+
+export const generateSaleFromLead = async (id: string, body: GenerateSaleDTO): Promise<any> => {
+  const { data } = await api.post(`/leads/${id}/generate-sale`, body)
+  return data
+}
