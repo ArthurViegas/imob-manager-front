@@ -1,13 +1,15 @@
 import { Outlet } from "react-router-dom";
-import { Buildings, Factory, Users, User, CurrencyDollar, ChartLine, Kanban } from "@phosphor-icons/react";
+import { Buildings, Factory, Users, User, CurrencyDollar, ChartLine, Kanban, CheckCircle, CirclesThree } from "@phosphor-icons/react";
 import type { RouteType } from "./config";
 import UsersManagement from "../App/pages/Management/Users";
+import LeadDistribution from "../App/pages/Management/LeadDistribution";
 import MainHome from "../App/pages/Home/MainHome";
 import Companies from "../App/pages/Properties/Companies";
 import Properties from "../App/pages/Properties/Properties";
 import Customers from "../App/pages/Management/Customers";
 import Commissions from "../App/pages/Commissions/Commissions";
 import LeadsKanban from "../App/pages/Leads/LeadsKanban";
+import SalesKanban from "../App/pages/Sales/SalesKanban";
 
 
 const AppRoutes: RouteType[] = [
@@ -91,6 +93,25 @@ const AppRoutes: RouteType[] = [
         ],
     },
 
+    // ── Vendas (routing parent, no sidebar entry) ──────────────────────────
+    {
+        path: "/vendas",
+        state: "vendas",
+        element: <Outlet />,
+        child: [
+            {
+                path: "/vendas/kanban",
+                state: "vendas.kanban",
+                element: <SalesKanban />,
+                group: "IMÓVEIS & VENDAS",
+                sidebarProps: {
+                    displayText: "Pipeline de Vendas",
+                    icon: <CheckCircle size={20} weight="regular" />,
+                },
+            },
+        ],
+    },
+
     // ── Administração (routing parent, no sidebar entry) ─────────────────
     {
         path: "/administracao",
@@ -116,6 +137,17 @@ const AppRoutes: RouteType[] = [
                 sidebarProps: {
                     displayText: "Usuários",
                     icon: <Users size={20} weight="regular" />,
+                },
+            },
+            {
+                path: "/administracao/distribuicao-leads",
+                state: "administracao.distribuicao-leads",
+                element: <LeadDistribution />,
+                group: "GESTÃO",
+                adminOnly: true,
+                sidebarProps: {
+                    displayText: "Distribuição de Leads",
+                    icon: <CirclesThree size={20} weight="regular" />,
                 },
             },
         ],

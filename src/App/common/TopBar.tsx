@@ -4,10 +4,12 @@ import { darkColorConfigs, lightColorConfigs } from "../../configs/colorConfigs"
 import sizeConfigs from "../../configs/sizeConfigs";
 import MenuIcon from '@mui/icons-material/Menu';
 import AccountCircle from '@mui/icons-material/AccountCircle';
+import ContentCopy from '@mui/icons-material/ContentCopy';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from "../../contexts/AuthContext";
 import { ProfileType } from "../../types/auth";
 import { useThemeMode } from "../../contexts/ThemeContext";
+import { useUiFeedback } from "../../hooks/useUiFeedback";
 
 interface AppBarProps {
   open: boolean;
@@ -17,12 +19,14 @@ interface AppBarProps {
 }
 
 const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile = false }) => {
-  const { logout, user, tenant } = useAuth();
+  const { logout, user, tenant, token } = useAuth();
   const [auth, setAuth] = useState(true);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const { mode } = useThemeMode();
   const colors = mode === "dark" ? darkColorConfigs : lightColorConfigs;
   const navigate = useNavigate();
+  const ui = useUiFeedback();
+  const isDev = import.meta.env.DEV;
 
   const handleLogout = () => {
     logout();
@@ -34,6 +38,18 @@ const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile
 
   const handleClose = () => {
     setAnchorEl(null);
+  };
+
+  const handleCopyToken = () => {
+    if (token) {
+      const bearerToken = `Bearer ${token}`;
+      navigator.clipboard.writeText(bearerToken).then(() => {
+        ui.success('Token copiado para a área de transferência');
+      }).catch(() => {
+        ui.error('Erro ao copiar token');
+      });
+    }
+    handleClose();
   };
 
   // Função para formatar o perfil do usuário
@@ -168,9 +184,12 @@ const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile
                     </Typography>
                   </MenuItem>
                   <Divider />
-                  {/* <MenuItem component={RouterLink} to="/ti/alterarsenha">
-                    Meu Perfil
-                  </MenuItem> */}
+                  {isDev && (
+                    <MenuItem onClick={handleCopyToken}>
+                      <ContentCopy sx={{ mr: 1 }} fontSize="small" />
+                      Copiar Token
+                    </MenuItem>
+                  )}
                   <MenuItem onClick={() => { navigate("/alterar-senha"); handleClose(); }}>
                     Alterar Senha
                   </MenuItem>
