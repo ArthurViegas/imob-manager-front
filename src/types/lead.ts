@@ -1,11 +1,14 @@
 export enum LeadStatus {
   New = 0,
-  Contacted = 1,
-  VisitScheduled = 2,
-  ProposalSent = 3,
-  DocumentsRequested = 4,
-  Converted = 5,
-  Lost = 6,
+  AwaitingAcceptance = 1,
+  Accepted = 2,
+  Contacted = 3,
+  VisitScheduled = 4,
+  ProposalSent = 5,
+  UnderAnalysis = 6,
+  FinancingApproved = 7,
+  Converted = 8,
+  Lost = 9,
 }
 
 export enum LeadSource {
@@ -27,30 +30,39 @@ export interface Lead {
   source: LeadSource
   status: LeadStatus
   assignedBrokerId?: string
+  assignedBrokerName?: string
   notes?: string
   active: boolean
   convertedCustomerId?: string
+  convertedSaleId?: string
+  acceptedAt?: string
   createdAt: string
   updatedAt?: string
 }
 
 export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
   [LeadStatus.New]: 'NOVO LEAD',
+  [LeadStatus.AwaitingAcceptance]: 'AGUARDANDO ACEITE',
+  [LeadStatus.Accepted]: 'LEAD ACEITO',
   [LeadStatus.Contacted]: 'CONTATADO',
   [LeadStatus.VisitScheduled]: 'VISITA AGENDADA',
   [LeadStatus.ProposalSent]: 'PROPOSTA ENVIADA',
-  [LeadStatus.DocumentsRequested]: 'DOCUMENTOS SOLICITADOS',
+  [LeadStatus.UnderAnalysis]: 'EM ANÁLISE',
+  [LeadStatus.FinancingApproved]: 'FINANCIAMENTO APROVADO',
   [LeadStatus.Converted]: 'CONVERTIDO',
   [LeadStatus.Lost]: 'PERDIDO',
 }
 
 export const LEAD_STATUS_COLORS: Record<LeadStatus, string> = {
   [LeadStatus.New]: '#1890ff',
+  [LeadStatus.AwaitingAcceptance]: '#faad14',
+  [LeadStatus.Accepted]: '#52c41a',
   [LeadStatus.Contacted]: '#13c2c2',
   [LeadStatus.VisitScheduled]: '#722ed1',
   [LeadStatus.ProposalSent]: '#fa8c16',
-  [LeadStatus.DocumentsRequested]: '#fadb14',
-  [LeadStatus.Converted]: '#52c41a',
+  [LeadStatus.UnderAnalysis]: '#fadb14',
+  [LeadStatus.FinancingApproved]: '#52c41a',
+  [LeadStatus.Converted]: '#096dd9',
   [LeadStatus.Lost]: '#f5222d',
 }
 
