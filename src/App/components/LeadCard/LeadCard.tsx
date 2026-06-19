@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useState } from 'react'
+import React, { memo, useEffect, useMemo, useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Info, Phone, Envelope, Calendar, User, Lock, Check, X } from '@phosphor-icons/react'
@@ -7,6 +7,7 @@ import { Spin } from 'antd'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import 'dayjs/locale/pt-br'
+import LeadAcceptanceCountdown from '../LeadCountdown/LeadAcceptanceCountdown'
 
 dayjs.extend(relativeTime)
 dayjs.locale('pt-br')
@@ -119,7 +120,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
   const contentStyle: React.CSSProperties = {
     display: 'flex',
     flexDirection: 'column',
-    gap: '8px',
+    gap: '6px',
   }
 
   const infoRowStyle: React.CSSProperties = {
@@ -142,9 +143,17 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
   const metaRowStyle: React.CSSProperties = {
     display: 'flex',
     alignItems: 'center',
-    gap: '8px',
+    gap: '6px',
     fontSize: '12px',
     color: 'rgba(255, 255, 255, 0.5)',
+  }
+
+  const brokerSectionStyle: React.CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '8px',
+    flexWrap: 'wrap',
   }
 
   const timeRowStyle: React.CSSProperties = {
@@ -166,7 +175,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: '12px',
-    marginTop: '10px',
+    marginTop: '12px',
   }
 
   const timeInfoStyle: React.CSSProperties = {
@@ -215,6 +224,17 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
     transform: effectiveRejectHover ? 'scale(1.05)' : 'scale(1)',
     cursor: rejectButtonDisabled ? 'not-allowed' : 'pointer',
     opacity: rejectButtonDisabled ? 0.4 : 1,
+  }
+
+  const shouldShowCountdown = useMemo(() => {
+    return lead.status === LeadStatus.AwaitingAcceptance && Boolean(lead.expiresAt)
+  }, [lead.status, lead.expiresAt])
+
+  const countdownWrapperStyle: React.CSSProperties = {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    flex: 1,
+    minWidth: '120px',
   }
 
   return (
@@ -266,17 +286,17 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
           </span>
         </div>
 
-        {hasAssignedBroker ? (
+        <div style={brokerSectionStyle}>
           <div style={metaRowStyle}>
             <User size={14} weight="regular" />
-            <span>{brokerDisplayName}</span>
+            <span>{hasAssignedBroker ? brokerDisplayName : 'Sem corretor'}</span>
           </div>
-        ) : (
-          <div style={metaRowStyle}>
-            <User size={14} weight="regular" />
-            <span>Sem corretor</span>
-          </div>
-        )}
+          {shouldShowCountdown && lead.expiresAt && (
+            <div style={countdownWrapperStyle}>
+              <LeadAcceptanceCountdown expiresAt={lead.expiresAt} />
+            </div>
+          )}
+        </div>
 
         {isConverted && (
           <div style={{ ...metaRowStyle, marginTop: '8px', color: 'rgba(255, 122, 24, 0.8)' }}>

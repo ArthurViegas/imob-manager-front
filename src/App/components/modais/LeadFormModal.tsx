@@ -50,10 +50,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
   const sectionColor = isDark ? '#6B7599' : '#8693b1'
   const [form] = Form.useForm()
   const [loading, setLoading] = React.useState(false)
-  const [assigningBroker, setAssigningBroker] = useState(false)
   const [acceptingLead, setAcceptingLead] = useState(false)
   const [brokers, setBrokers] = useState<User[]>([])
-  const [selectedBrokerId, setSelectedBrokerId] = useState<string | undefined>(initialValues?.assignedBrokerId)
+  const [draftBrokerId, setDraftBrokerId] = useState<string | undefined>(initialValues?.assignedBrokerId)
 
   const isEditing = Boolean(initialValues?.id)
   const isConverted = initialValues?.status === LeadStatus.Converted || initialValues?.convertedSaleId !== null
@@ -79,12 +78,12 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         loadBrokers()
       }
 
-      setSelectedBrokerId(initialValues.assignedBrokerId)
+      setDraftBrokerId(initialValues.assignedBrokerId)
       return
     }
 
     if (open && !initialValues) {
-      setSelectedBrokerId(undefined)
+      setDraftBrokerId(undefined)
     }
   }, [open, initialValues, form, isAdmin])
 
@@ -110,11 +109,17 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
 
     setLoading(true)
     try {
+      const brokerChanged = canAssign && draftBrokerId !== initialValues.assignedBrokerId
+
+      if (brokerChanged && draftBrokerId) {
+        await assignBroker(initialValues.id, draftBrokerId)
+      }
+
       const updatedLead = await updateLead(initialValues.id, {
         ...values,
         id: initialValues.id,
         active: initialValues.active,
-        assignedBrokerId: initialValues.assignedBrokerId,
+        assignedBrokerId: brokerChanged ? draftBrokerId : initialValues.assignedBrokerId,
         convertedCustomerId: initialValues.convertedCustomerId,
         convertedSaleId: initialValues.convertedSaleId,
         createdAt: initialValues.createdAt,
@@ -130,23 +135,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
     }
   }
 
-  const handleAssignBroker = async (brokerId: string) => {
-    if (!initialValues?.id) return
-
-    const previousBrokerId = selectedBrokerId
-    setSelectedBrokerId(brokerId)
-    setAssigningBroker(true)
-    try {
-      const updatedLead = await assignBroker(initialValues.id, brokerId)
-      ui.success('Corretor atribuído com sucesso. O lead foi movido para "Aguardando Aceite" e deve ser aceito novamente.')
-      onSaved?.(updatedLead)
-      onCancel()
-    } catch (error) {
-      setSelectedBrokerId(previousBrokerId)
-      ui.error('Erro ao atribuir corretor')
-    } finally {
-      setAssigningBroker(false)
-    }
+  const handleBrokerSelectChange = (brokerId: string) => {
+    setDraftBrokerId(brokerId)
   }
 
   const handleAcceptLead = async () => {
@@ -166,10 +156,11 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
     }
   }
 
-  const resolvedAssignedBrokerName = initialValues?.assignedBrokerName
-    ?? (selectedBrokerId ? brokers.find((broker) => broker.id === selectedBrokerId)?.name : undefined)
+  const resolvedAssignedBrokerName = draftBrokerId
+    ? (brokers.find((broker) => broker.id === draftBrokerId)?.name ?? initialValues?.assignedBrokerName)
+    : undefined
 
-  const responsibilityDisplay = selectedBrokerId
+  const responsibilityDisplay = draftBrokerId
     ? resolvedAssignedBrokerName ?? 'Corretor atribuído'
     : 'Sem corretor atribuído'
 
@@ -309,10 +300,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
                   <Col span={24}>
                     <Form.Item label="Alterar corretor">
                       <Select
-                        placeholder={selectedBrokerId ? undefined : 'Selecione um corretor'}
-                        loading={assigningBroker}
-                        onChange={handleAssignBroker}
-                        value={selectedBrokerId}
+                        placeholder={draftBrokerId ? undefined : 'Selecione um corretor'}
+                        onChange={handleBrokerSelectChange}
+                        value={draftBrokerId}
                         showSearch
                         optionLabelProp="label"
                         filterOption={(input, option) =>
