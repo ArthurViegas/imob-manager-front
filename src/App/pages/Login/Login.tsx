@@ -151,7 +151,7 @@ const Login: React.FC = () => {
               style={{ width: '100%' }}
               requiredMark={false}
               onFinish={handleFinish}
-              initialValues={{ tenantSlug: detectedTenantSlug ?? '' }}
+              initialValues={{ tenantSlug: detectedTenantSlug ?? 'portal' }}
             >
               <Form.Item
                 label={<span style={{ color: '#444', fontWeight: 500 }}>Tenant (temporário)</span>}
@@ -159,6 +159,7 @@ const Login: React.FC = () => {
                 tooltip="Informe manualmente apenas se precisar substituir o tenant detectado"
               >
                 <Input
+                  autoComplete="off"
                   style={{
                     background: '#fafafa',
                     color: '#222',

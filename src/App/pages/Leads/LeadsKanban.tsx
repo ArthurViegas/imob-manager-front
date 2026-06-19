@@ -47,6 +47,7 @@ const LeadsKanban: React.FC = () => {
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [editDraft, setEditDraft] = useState<Lead | null>(null)
   const [convertingLeadId, setConvertingLeadId] = useState<string | null>(null)
   const [generateSaleModalOpen, setGenerateSaleModalOpen] = useState(false)
   const [generatingSale, setGeneratingSale] = useState(false)
@@ -212,9 +213,8 @@ const LeadsKanban: React.FC = () => {
   const loadBrokers = async () => {
     try {
       const users = await getUsers()
-      const brokerUsers = users.filter(u => u.profileType === ProfileType.BROKER || u.profileType === ProfileType.ADMIN)
-      brokerUsers.sort((a, b) => a.name.localeCompare(b.name))
-      setBrokers(brokerUsers)
+      users.sort((a, b) => a.name.localeCompare(b.name))
+      setBrokers(users)
     } catch (error) {
       console.error('Error loading brokers:', error)
     }
@@ -333,6 +333,7 @@ const LeadsKanban: React.FC = () => {
 
   const handleViewDetails = (lead: Lead) => {
     setSelectedLead(lead)
+    setEditDraft(null)
     setDetailsModalOpen(true)
   }
 
@@ -342,12 +343,13 @@ const LeadsKanban: React.FC = () => {
   }
 
   const handleSaveDetails = async () => {
-    if (!selectedLead) return
+    if (!selectedLead || !editDraft) return
     setSaving(true)
     try {
-      await updateLead(selectedLead.id, selectedLead)
+      await updateLead(selectedLead.id, editDraft)
       message.success('Lead atualizado com sucesso!')
       setIsEditing(false)
+      setEditDraft(null)
       await loadLeads()
     } catch (error) {
       message.error('Erro ao atualizar lead')
@@ -552,17 +554,18 @@ const LeadsKanban: React.FC = () => {
         onCancel={() => {
           setDetailsModalOpen(false)
           setIsEditing(false)
+          setEditDraft(null)
         }}
         footer={
           isEditing ? (
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <Button onClick={() => setIsEditing(false)}>Cancelar</Button>
+              <Button onClick={() => { setIsEditing(false); setEditDraft(null) }}>Cancelar</Button>
               <Button type="primary" onClick={handleSaveDetails} loading={saving}>
                 Salvar
               </Button>
             </div>
           ) : (
-            <Button type="primary" onClick={() => setIsEditing(true)}>Editar</Button>
+            <Button type="primary" onClick={() => { setEditDraft(selectedLead ? { ...selectedLead } : null); setIsEditing(true) }}>Editar</Button>
           )
         }
         width={600}
@@ -572,41 +575,41 @@ const LeadsKanban: React.FC = () => {
           <>
             <Descriptions column={1} bordered>
               <Descriptions.Item label="Nome">
-                {isEditing ? (
+                {isEditing && editDraft ? (
                   <Input 
-                    defaultValue={selectedLead.name} 
-                    onChange={(e) => setSelectedLead({ ...selectedLead, name: e.target.value })}
+                    value={editDraft.name} 
+                    onChange={(e) => setEditDraft({ ...editDraft, name: e.target.value })}
                   />
                 ) : (
                   selectedLead.name
                 )}
               </Descriptions.Item>
               <Descriptions.Item label="Telefone">
-                {isEditing ? (
+                {isEditing && editDraft ? (
                   <Input 
-                    defaultValue={selectedLead.phoneNumber || ''}
-                    onChange={(e) => setSelectedLead({ ...selectedLead, phoneNumber: e.target.value })}
+                    value={editDraft.phoneNumber || ''}
+                    onChange={(e) => setEditDraft({ ...editDraft, phoneNumber: e.target.value })}
                   />
                 ) : (
                   selectedLead.phoneNumber || '-'
                 )}
               </Descriptions.Item>
               <Descriptions.Item label="E-mail">
-                {isEditing ? (
+                {isEditing && editDraft ? (
                   <Input 
-                    defaultValue={selectedLead.email || ''}
-                    onChange={(e) => setSelectedLead({ ...selectedLead, email: e.target.value })}
+                    value={editDraft.email || ''}
+                    onChange={(e) => setEditDraft({ ...editDraft, email: e.target.value })}
                   />
                 ) : (
                   selectedLead.email || '-'
                 )}
               </Descriptions.Item>
               <Descriptions.Item label="Origem">
-                {isEditing ? (
+                {isEditing && editDraft ? (
                   <Select 
-                    defaultValue={selectedLead.source}
+                    value={editDraft.source}
                     style={{ width: '100%' }}
-                    onChange={(value) => setSelectedLead({ ...selectedLead, source: value })}
+                    onChange={(value) => setEditDraft({ ...editDraft, source: value })}
                   >
                     {Object.entries(LEAD_SOURCE_LABELS).map(([value, label]) => (
                       <Select.Option key={value} value={parseInt(value)}>
@@ -619,11 +622,11 @@ const LeadsKanban: React.FC = () => {
                 )}
               </Descriptions.Item>
               <Descriptions.Item label="Status">
-                {isEditing ? (
+                {isEditing && editDraft ? (
                   <Select 
-                    defaultValue={selectedLead.status}
+                    value={editDraft.status}
                     style={{ width: '100%' }}
-                    onChange={(value) => setSelectedLead({ ...selectedLead, status: value })}
+                    onChange={(value) => setEditDraft({ ...editDraft, status: value })}
                   >
                     {Object.entries(LEAD_STATUS_LABELS).map(([value, label]) => (
                       <Select.Option key={value} value={parseInt(value)}>
@@ -636,15 +639,15 @@ const LeadsKanban: React.FC = () => {
                 )}
               </Descriptions.Item>
               <Descriptions.Item label="Corretor Responsável">
-                {isEditing ? (
+                {isEditing && editDraft ? (
                   <Select 
-                    value={selectedLead.assignedBrokerId ? selectedLead.assignedBrokerName : null }
+                    value={editDraft.assignedBrokerId ?? null}
                     allowClear
                     showSearch
                     optionLabelProp="label"
                     style={{ width: '100%' }}
                     placeholder="Selecione um corretor"
-                    onChange={(value) => setSelectedLead({ ...selectedLead, assignedBrokerId: value })}
+                    onChange={(value) => setEditDraft({ ...editDraft, assignedBrokerId: value ?? undefined })}
                     filterOption={(input, option) =>
                       String(option?.label ?? '').toLowerCase().includes(input.toLowerCase())
                     }
@@ -664,11 +667,11 @@ const LeadsKanban: React.FC = () => {
                 )}
               </Descriptions.Item>
               <Descriptions.Item label="Notas">
-                {isEditing ? (
+                {isEditing && editDraft ? (
                   <Input.TextArea 
-                    defaultValue={selectedLead.notes || ''}
+                    value={editDraft.notes || ''}
                     rows={3}
-                    onChange={(e) => setSelectedLead({ ...selectedLead, notes: e.target.value })}
+                    onChange={(e) => setEditDraft({ ...editDraft, notes: e.target.value })}
                   />
                 ) : (
                   selectedLead.notes || '-'
