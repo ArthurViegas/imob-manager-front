@@ -498,6 +498,13 @@ Core reusable components:
 - `PaymentProgressIndicator`
 - `ImageCarousel`
 - `InputMoney`
+- `LeadAcceptanceCountdown`
+
+### LeadAcceptanceCountdown
+- Purpose: render the acceptance SLA countdown inside Kanban lead cards using backend-provided `expiresAt` timestamps.
+- Behavior: updates every second with a monospace timer, semantic colors (healthy >10m, attention 5-10m, urgent 0-5m, expired <0) and optional tooltip messaging.
+- When to use: any screen that needs to visualize lead acceptance SLA inline without re-opening the lead modal, especially Kanban cards.
+- When not to use: statuses other than `LeadStatus.AwaitingAcceptance`, or scenarios where acceptance window is not exposed by the backend.
 
 Cross-cutting infrastructure:
 - `ThemeModeProvider` / `useThemeMode`
