@@ -6,6 +6,11 @@ export const getUsers = async (): Promise<User[]> => {
   return data
 }
 
+export const getBrokers = async (): Promise<User[]> => {
+  const { data } = await api.get<User[]>('/user/brokers')
+  return data
+}
+
 export const createUser = async (user: { name: string; email: string; password: string; profileType: number }) => {
   const { data } = await api.post('/user', user)
   return data
