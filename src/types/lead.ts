@@ -36,6 +36,7 @@ export interface Lead {
   active: boolean
   convertedCustomerId?: string
   convertedSaleId?: string
+  expiresAt?: string
   acceptedAt?: string
   createdAt: string
   updatedAt?: string
