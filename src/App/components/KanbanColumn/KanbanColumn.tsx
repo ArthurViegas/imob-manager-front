@@ -17,9 +17,11 @@ interface KanbanColumnProps {
   onAcceptLead?: (lead: Lead) => void
   currentUserId?: string
   acceptingLeadId?: string | null
+  onRejectLead?: (lead: Lead) => void
+  rejectingLeadId?: string | null
 }
 
-const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ status, leads, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId }) => {
+const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ status, leads, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId }) => {
   const { setNodeRef, isOver } = useDroppable({
     id: status,
   })
@@ -131,6 +133,9 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ status, leads, onEdit,
               showAcceptanceActions={lead.status === LeadStatus.AwaitingAcceptance}
               canAcceptLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId}
               isAcceptingLead={acceptingLeadId === lead.id}
+              onRejectLead={onRejectLead}
+              canRejectLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId}
+              isRejectingLead={rejectingLeadId === lead.id}
             />
           ))}
         </SortableContext>

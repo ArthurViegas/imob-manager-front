@@ -4,7 +4,7 @@ import { arrayMove } from '@dnd-kit/sortable'
 import { Input, Select, Button, Modal, Descriptions, Tag, Empty, Spin, Form, InputNumber, message } from 'antd'
 import { MagnifyingGlass, Funnel, Plus } from '@phosphor-icons/react'
 import { Lead, LeadStatus, LeadSource, LEAD_STATUS_LABELS, LEAD_SOURCE_LABELS } from '../../../types/lead'
-import { getLeads, updateLeadStatus, convertLeadToCustomer, generateSaleFromLead, updateLead, acceptLead, type GenerateSaleDTO } from '../../../services/leadService'
+import { getLeads, updateLeadStatus, convertLeadToCustomer, generateSaleFromLead, updateLead, acceptLead, rejectLead, type GenerateSaleDTO } from '../../../services/leadService'
 import { getUsers } from '../../../services/userService'
 import { ProfileType, type User } from '../../../types/auth'
 import KanbanColumn from '../../components/KanbanColumn/KanbanColumn'
@@ -28,6 +28,7 @@ const STATUS_ORDER: LeadStatus[] = [
   LeadStatus.FinancingApproved,
   LeadStatus.Converted,
   LeadStatus.Lost,
+  LeadStatus.AwaitingManagerReview,
 ]
 
 const LeadsKanban: React.FC = () => {
@@ -50,6 +51,7 @@ const LeadsKanban: React.FC = () => {
   const [generateSaleModalOpen, setGenerateSaleModalOpen] = useState(false)
   const [generatingSale, setGeneratingSale] = useState(false)
   const [acceptingLeadId, setAcceptingLeadId] = useState<string | null>(null)
+  const [rejectingLeadId, setRejectingLeadId] = useState<string | null>(null)
   const [generateSaleForm] = Form.useForm<{ saleValue: number; propertyId: string; brokerId?: string; notes?: string }>()
 
   // Configure sensors to prevent micro-drags from clicks
@@ -121,6 +123,42 @@ const LeadsKanban: React.FC = () => {
     })
   }
 
+  const handleRejectLead = (lead: Lead) => {
+    ui.confirm({
+      title: 'Tem certeza que deseja recusar este lead?',
+      content: (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '8px' }}>
+          <p style={{ margin: 0 }}>Ele será encaminhado automaticamente para outro corretor.</p>
+        </div>
+      ),
+      okText: 'Recusar Lead',
+      cancelText: 'Cancelar',
+      okButtonProps: {
+        style: {
+          background: 'linear-gradient(120deg, #dc2626, #ef4444)',
+          border: 'none',
+        },
+      },
+      cancelButtonProps: {
+        style: {
+          borderRadius: '999px',
+        },
+      },
+      onOk: async () => {
+        setRejectingLeadId(lead.id)
+        try {
+          await rejectLead(lead.id)
+          ui.success('Lead recusado e encaminhado para outro corretor.')
+          await loadLeads()
+        } catch (error) {
+          ui.error('Você não pode recusar este lead.')
+        } finally {
+          setRejectingLeadId(null)
+        }
+      },
+    })
+  }
+
   const leadsByStatus = useMemo(() => {
     const grouped: Record<LeadStatus, Lead[]> = {
       [LeadStatus.New]: [],
@@ -133,6 +171,7 @@ const LeadsKanban: React.FC = () => {
       [LeadStatus.FinancingApproved]: [],
       [LeadStatus.Converted]: [],
       [LeadStatus.Lost]: [],
+      [LeadStatus.AwaitingManagerReview]: [],
     }
 
     filteredLeads.forEach((lead) => {
@@ -488,6 +527,8 @@ const LeadsKanban: React.FC = () => {
               onAcceptLead={handleAcceptLead}
               currentUserId={user?.id}
               acceptingLeadId={acceptingLeadId}
+              onRejectLead={handleRejectLead}
+              rejectingLeadId={rejectingLeadId}
             />
           ))}
 

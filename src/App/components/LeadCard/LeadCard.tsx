@@ -24,9 +24,12 @@ interface LeadCardProps {
   showAcceptanceActions?: boolean
   canAcceptLead?: boolean
   isAcceptingLead?: boolean
+  onRejectLead?: (lead: Lead) => void
+  canRejectLead?: boolean
+  isRejectingLead?: boolean
 }
 
-const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false }) => {
+const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false }) => {
   const {
     attributes,
     listeners,
@@ -53,6 +56,24 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
 
   const [acceptHovered, setAcceptHovered] = useState(false)
   const [rejectHovered, setRejectHovered] = useState(false)
+
+  const acceptButtonDisabled = !canAcceptLead || !onAcceptLead || isAcceptingLead
+  const rejectButtonDisabled = !canRejectLead || !onRejectLead || isRejectingLead
+
+  useEffect(() => {
+    if (acceptButtonDisabled && acceptHovered) {
+      setAcceptHovered(false)
+    }
+  }, [acceptButtonDisabled, acceptHovered])
+
+  useEffect(() => {
+    if (rejectButtonDisabled && rejectHovered) {
+      setRejectHovered(false)
+    }
+  }, [rejectButtonDisabled, rejectHovered])
+
+  const effectiveAcceptHover = !acceptButtonDisabled && acceptHovered
+  const effectiveRejectHover = !rejectButtonDisabled && rejectHovered
 
   const cardStyle: React.CSSProperties = {
     ...dndStyle,
@@ -174,16 +195,6 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
     backdropFilter: 'blur(6px)',
   }
 
-  const acceptButtonDisabled = !canAcceptLead || !onAcceptLead || isAcceptingLead
-
-  useEffect(() => {
-    if (acceptButtonDisabled && acceptHovered) {
-      setAcceptHovered(false)
-    }
-  }, [acceptButtonDisabled, acceptHovered])
-
-  const effectiveAcceptHover = !acceptButtonDisabled && acceptHovered
-
   const acceptButtonStyle: React.CSSProperties = {
     ...acceptanceIconButtonBaseStyle,
     background: effectiveAcceptHover ? 'rgba(34, 197, 94, 0.18)' : 'rgba(34, 197, 94, 0.08)',
@@ -197,13 +208,13 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
 
   const rejectButtonStyle: React.CSSProperties = {
     ...acceptanceIconButtonBaseStyle,
-    background: rejectHovered ? 'rgba(239, 68, 68, 0.18)' : 'rgba(239, 68, 68, 0.08)',
+    background: effectiveRejectHover ? 'rgba(239, 68, 68, 0.18)' : 'rgba(239, 68, 68, 0.08)',
     border: '1px solid rgba(239, 68, 68, 0.25)',
     color: '#f87171',
-    boxShadow: rejectHovered ? '0 10px 24px rgba(239, 68, 68, 0.28)' : '0 6px 16px rgba(0, 0, 0, 0.35)',
-    transform: rejectHovered ? 'scale(1.05)' : 'scale(1)',
-    cursor: 'not-allowed',
-    opacity: 0.65,
+    boxShadow: effectiveRejectHover ? '0 10px 24px rgba(239, 68, 68, 0.28)' : '0 6px 16px rgba(0, 0, 0, 0.35)',
+    transform: effectiveRejectHover ? 'scale(1.05)' : 'scale(1)',
+    cursor: rejectButtonDisabled ? 'not-allowed' : 'pointer',
+    opacity: rejectButtonDisabled ? 0.4 : 1,
   }
 
   return (
@@ -283,20 +294,24 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
           {showAcceptanceActions && (
             <div style={acceptanceActionsStyle}>
               <div
-                onMouseEnter={() => setRejectHovered(true)}
+                onMouseEnter={() => !rejectButtonDisabled && setRejectHovered(true)}
                 onMouseLeave={() => setRejectHovered(false)}
                 style={{ display: 'inline-flex' }}
               >
                 <button
                   type="button"
                   style={rejectButtonStyle}
-                  disabled
-                  aria-disabled
+                  disabled={rejectButtonDisabled}
                   onMouseDown={(e) => e.stopPropagation()}
-                  onClick={(e) => e.stopPropagation()}
-                  title="Recusar Lead (Em breve)"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (rejectButtonDisabled) return
+                    onRejectLead?.(lead)
+                  }}
+                  title={rejectButtonDisabled ? 'Somente o corretor responsável pode recusar este lead' : 'Recusar Lead'}
+                  aria-busy={isRejectingLead}
                 >
-                  <X size={16} weight="bold" />
+                  {isRejectingLead ? <Spin size="small" style={{ color: '#f87171' }} /> : <X size={16} weight="bold" />}
                 </button>
               </div>
 

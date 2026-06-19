@@ -45,6 +45,11 @@ export const acceptLead = async (id: string): Promise<Lead> => {
   return data
 }
 
+export const rejectLead = async (id: string): Promise<Lead> => {
+  const { data } = await api.post<Lead>(`/leads/${id}/reject`)
+  return data
+}
+
 export interface GenerateSaleDTO {
   saleValue: number
   propertyId: string
