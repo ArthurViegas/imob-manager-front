@@ -7,7 +7,7 @@ export enum LeadStatus {
   ProposalSent = 5,
   UnderAnalysis = 6,
   FinancingApproved = 7,
-  Converted = 8,
+  InSalesProcess = 8,
   Lost = 9,
   AwaitingManagerReview = 10,
 }
@@ -34,8 +34,9 @@ export interface Lead {
   assignedBrokerName?: string
   notes?: string
   active: boolean
-  convertedCustomerId?: string
-  convertedSaleId?: string
+  customerId?: string
+  customerName?: string
+  saleId?: string
   expiresAt?: string
   acceptedAt?: string
   createdAt: string
@@ -51,7 +52,7 @@ export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
   [LeadStatus.ProposalSent]: 'PROPOSTA ENVIADA',
   [LeadStatus.UnderAnalysis]: 'EM ANÁLISE',
   [LeadStatus.FinancingApproved]: 'FINANCIAMENTO APROVADO',
-  [LeadStatus.Converted]: 'CONVERTIDO',
+  [LeadStatus.InSalesProcess]: 'EM PROCESSO DE VENDA',
   [LeadStatus.Lost]: 'PERDIDO',
   [LeadStatus.AwaitingManagerReview]: 'AGUARDANDO REVISÃO DO GERENTE',
 }
@@ -65,7 +66,7 @@ export const LEAD_STATUS_COLORS: Record<LeadStatus, string> = {
   [LeadStatus.ProposalSent]: '#fa8c16',
   [LeadStatus.UnderAnalysis]: '#fadb14',
   [LeadStatus.FinancingApproved]: '#52c41a',
-  [LeadStatus.Converted]: '#096dd9',
+  [LeadStatus.InSalesProcess]: '#096dd9',
   [LeadStatus.Lost]: '#f5222d',
   [LeadStatus.AwaitingManagerReview]: '#722ed1',
 }
