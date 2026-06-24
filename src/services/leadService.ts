@@ -53,7 +53,6 @@ export const rejectLead = async (id: string): Promise<Lead> => {
 export interface GenerateSaleDTO {
   saleValue: number
   propertyId: string
-  brokerId?: string
   notes?: string
 }
 
