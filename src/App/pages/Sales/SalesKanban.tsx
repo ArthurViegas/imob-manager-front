@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react'
-import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
-import { arrayMove } from '@dnd-kit/sortable'
+import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors, useDroppable } from '@dnd-kit/core'
+import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { Input, Select, Button, Modal, Descriptions, Tag, Empty, Spin, Form, InputNumber, message } from 'antd'
 import { MagnifyingGlass, Funnel } from '@phosphor-icons/react'
 import { Sale, SaleStatus, SALE_STATUS_LABELS, SALE_STATUS_COLORS } from '../../../types/sale'
@@ -20,6 +20,41 @@ const STATUS_ORDER: SaleStatus[] = [
   SaleStatus.Completed,
   SaleStatus.Cancelled,
 ]
+
+interface SalesKanbanColumnContentProps {
+  status: SaleStatus
+  sales: Sale[]
+  onViewDetails: (sale: Sale) => void
+}
+
+const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ status, sales, onViewDetails }) => {
+  const { setNodeRef } = useDroppable({ id: status })
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        flex: 1,
+        overflowY: 'auto',
+        minHeight: '100px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '4px',
+      }}
+    >
+      <SortableContext items={sales.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+        {sales.map((sale) => (
+          <SaleCard
+            key={sale.id}
+            sale={sale}
+            onClick={onViewDetails}
+            disabled={sale.status === SaleStatus.Completed || sale.status === SaleStatus.Cancelled}
+          />
+        ))}
+      </SortableContext>
+    </div>
+  )
+}
 
 const SalesKanban: React.FC = () => {
   const ui = useUiFeedback()
@@ -345,15 +380,6 @@ const SalesKanban: React.FC = () => {
     textAlign: 'center',
   }
 
-  const columnContentStyle: React.CSSProperties = {
-    flex: 1,
-    overflowY: 'auto',
-    minHeight: '100px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
-  }
-
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: 'var(--app-base-bg)' }}>
@@ -447,16 +473,11 @@ const SalesKanban: React.FC = () => {
                 </div>
               </div>
 
-              <div style={columnContentStyle}>
-                {salesByStatus[status].map((sale) => (
-                  <SaleCard
-                    key={sale.id}
-                    sale={sale}
-                    onClick={handleViewDetails}
-                    disabled={sale.status === SaleStatus.Completed || sale.status === SaleStatus.Cancelled}
-                  />
-                ))}
-              </div>
+              <SalesKanbanColumnContent
+                status={status}
+                sales={salesByStatus[status]}
+                onViewDetails={handleViewDetails}
+              />
             </div>
           ))}
 
