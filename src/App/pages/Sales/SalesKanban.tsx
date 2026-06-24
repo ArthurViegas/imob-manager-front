@@ -16,7 +16,7 @@ const STATUS_ORDER: SaleStatus[] = [
   SaleStatus.Created,
   SaleStatus.ContractPreparation,
   SaleStatus.ContractSigned,
-  SaleStatus.CommissionGenerated,
+  SaleStatus.AwaitingCommission,
   SaleStatus.Completed,
   SaleStatus.Cancelled,
 ]
@@ -79,7 +79,7 @@ const SalesKanban: React.FC = () => {
       [SaleStatus.Created]: [],
       [SaleStatus.ContractPreparation]: [],
       [SaleStatus.ContractSigned]: [],
-      [SaleStatus.CommissionGenerated]: [],
+      [SaleStatus.AwaitingCommission]: [],
       [SaleStatus.Completed]: [],
       [SaleStatus.Cancelled]: [],
     }
@@ -214,16 +214,16 @@ const SalesKanban: React.FC = () => {
     try {
       await generateCommissionFromSale(selectedSale.id, values)
       
-      // Update sale status to CommissionGenerated
-      await updateSaleStatus(selectedSale.id, SaleStatus.CommissionGenerated)
+      // Update sale status to Completed
+      await updateSaleStatus(selectedSale.id, SaleStatus.Completed)
       
       setSales((prev) =>
         prev.map((sale) =>
-          sale.id === selectedSale.id ? { ...sale, status: SaleStatus.CommissionGenerated } : sale
+          sale.id === selectedSale.id ? { ...sale, status: SaleStatus.Completed } : sale
         )
       )
       
-      setSelectedSale({ ...selectedSale, status: SaleStatus.CommissionGenerated })
+      setSelectedSale({ ...selectedSale, status: SaleStatus.Completed })
       setDetailsModalOpen(false)
       commissionForm.resetFields()
       ui.success('Comissão gerada com sucesso!')
@@ -482,27 +482,34 @@ const SalesKanban: React.FC = () => {
         {selectedSale && (
           <>
             <Descriptions column={1} bordered>
-              <Descriptions.Item label="Cliente">{selectedSale.customerName || '-'}</Descriptions.Item>
-              <Descriptions.Item label="Imóvel">{selectedSale.propertyName || '-'}</Descriptions.Item>
+              <Descriptions.Item label="Cliente">{selectedSale.customerName ?? 'Não informado'}</Descriptions.Item>
+              <Descriptions.Item label="Imóvel">{selectedSale.propertyName ?? 'Não informado'}</Descriptions.Item>
+              {selectedSale.companyName && (
+                <Descriptions.Item label="Construtora">{selectedSale.companyName}</Descriptions.Item>
+              )}
+              <Descriptions.Item label="Corretor">{selectedSale.brokerName ?? 'Não informado'}</Descriptions.Item>
               <Descriptions.Item label="Valor da Venda">
                 {new Intl.NumberFormat('pt-BR', {
                   style: 'currency',
                   currency: 'BRL',
                 }).format(selectedSale.saleValue)}
               </Descriptions.Item>
-              <Descriptions.Item label="Corretor">{selectedSale.brokerName || '-'}</Descriptions.Item>
               <Descriptions.Item label="Status">
                 <Tag color={SALE_STATUS_COLORS[selectedSale.status]}>
                   {SALE_STATUS_LABELS[selectedSale.status]}
                 </Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="Notas">{selectedSale.notes || '-'}</Descriptions.Item>
-              <Descriptions.Item label="Lead ID">{selectedSale.leadId}</Descriptions.Item>
-              <Descriptions.Item label="Criado em">
+              {selectedSale.notes && (
+                <Descriptions.Item label="Observações">{selectedSale.notes}</Descriptions.Item>
+              )}
+              {selectedSale.leadName && (
+                <Descriptions.Item label="Lead Vinculado">{selectedSale.leadName}</Descriptions.Item>
+              )}
+              <Descriptions.Item label="Data de Criação">
                 {dayjs(selectedSale.createdAt).format('DD/MM/YYYY HH:mm')}
               </Descriptions.Item>
-              <Descriptions.Item label="Atualizado em">
-                {selectedSale.updatedAt ? dayjs(selectedSale.updatedAt).format('DD/MM/YYYY HH:mm') : '-'}
+              <Descriptions.Item label="Data de Atualização">
+                {selectedSale.updatedAt ? dayjs(selectedSale.updatedAt).format('DD/MM/YYYY HH:mm') : 'Não atualizado'}
               </Descriptions.Item>
             </Descriptions>
 
@@ -525,7 +532,7 @@ const SalesKanban: React.FC = () => {
                 </Select>
               </div>
 
-              {selectedSale.status === SaleStatus.ContractSigned && (
+              {selectedSale.status === SaleStatus.AwaitingCommission && (
                 <div style={{ marginTop: '16px', padding: '16px', background: 'rgba(82, 196, 26, 0.1)', borderRadius: '8px', border: '1px solid rgba(82, 196, 26, 0.3)' }}>
                   <h4 style={{ margin: '0 0 12px 0', color: '#52c41a', fontSize: '14px', fontWeight: 600 }}>
                     Gerar Comissão

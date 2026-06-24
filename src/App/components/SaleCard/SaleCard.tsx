@@ -1,7 +1,7 @@
 import React, { memo } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Calendar, User, Building } from '@phosphor-icons/react'
+import { Calendar, User, Building, CheckCircle } from '@phosphor-icons/react'
 import { Sale, SaleStatus } from '../../../types/sale'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
@@ -96,6 +96,24 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
     marginTop: '4px',
   }
 
+  const badgesStyle: React.CSSProperties = {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+    marginTop: '12px',
+    paddingTop: '12px',
+    borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+  }
+
+  const badgeStyle: React.CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    fontSize: '12px',
+    color: '#52c41a',
+    fontWeight: 500,
+  }
+
   return (
     <div
       ref={setNodeRef}
@@ -107,15 +125,22 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
     >
       <div style={headerStyle}>
         <h3 style={titleStyle}>
-          {sale.customerName || 'Cliente'}
+          {sale.customerName ?? 'Cliente não informado'}
         </h3>
       </div>
 
       <div style={contentStyle}>
         <div style={infoRowStyle}>
           <Building size={14} weight="regular" />
-          <span>{sale.propertyName || 'Imóvel'}</span>
+          <span>{sale.propertyName ?? 'Imóvel não informado'}</span>
         </div>
+
+        {sale.companyName && (
+          <div style={{ ...infoRowStyle, fontSize: '12px', color: 'rgba(255,255,255,0.45)' }}>
+            <span>🏢</span>
+            <span>{sale.companyName}</span>
+          </div>
+        )}
 
         <div style={infoRowStyle}>
           <span>💰</span>
@@ -133,6 +158,19 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
           <Calendar size={14} weight="regular" />
           <span>Criada {getRelativeTime(sale.createdAt)}</span>
         </div>
+
+        {isCompleted && (
+          <div style={badgesStyle}>
+            <div style={badgeStyle}>
+              <CheckCircle size={14} weight="fill" />
+              <span>✓ Comissão Gerada</span>
+            </div>
+            <div style={badgeStyle}>
+              <CheckCircle size={14} weight="fill" />
+              <span>✓ Venda Encerrada</span>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

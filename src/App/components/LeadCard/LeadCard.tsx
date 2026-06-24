@@ -20,6 +20,7 @@ interface LeadCardProps {
   canConvert: boolean
   onClick?: (lead: Lead) => void
   onGenerateSale?: (lead: Lead) => void
+  generatingSaleId?: string | null
   brokerName?: string
   onAcceptLead?: (lead: Lead) => void
   showAcceptanceActions?: boolean
@@ -30,7 +31,7 @@ interface LeadCardProps {
   isRejectingLead?: boolean
 }
 
-const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false }) => {
+const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false }) => {
   const {
     attributes,
     listeners,
@@ -38,7 +39,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: lead.id, disabled: lead.status === LeadStatus.Converted || lead.convertedSaleId !== null })
+  } = useSortable({ id: lead.id, disabled: lead.status === LeadStatus.InSalesProcess || lead.saleId !== null })
 
   const dndStyle = {
     transform: CSS.Transform.toString(transform),
@@ -50,7 +51,9 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
     return dayjs(dateString).fromNow()
   }
 
-  const isConverted = lead.status === LeadStatus.Converted || lead.convertedSaleId !== null
+  const isConverted = lead.status === LeadStatus.InSalesProcess || lead.saleId !== null
+  const canGenerateSale = lead.status === LeadStatus.FinancingApproved && !lead.saleId
+  const isGeneratingSale = generatingSaleId === lead.id
   const resolvedBrokerName = brokerName ?? lead.assignedBrokerName ?? undefined
   const hasAssignedBroker = Boolean(lead.assignedBrokerId)
   const brokerDisplayName = resolvedBrokerName ?? 'Corretor atribuído'
@@ -301,7 +304,48 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
         {isConverted && (
           <div style={{ ...metaRowStyle, marginTop: '8px', color: 'rgba(255, 122, 24, 0.8)' }}>
             <Lock size={12} weight="regular" />
-            <span style={{ fontSize: '11px', fontWeight: 500 }}>Convertido</span>
+            <span style={{ fontSize: '11px', fontWeight: 500 }}>Em Processo de Venda</span>
+          </div>
+        )}
+
+        {canGenerateSale && (
+          <div style={{ marginTop: '8px' }}>
+            <button
+              type="button"
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                background: 'linear-gradient(120deg, #52c41a, #389e0d)',
+                border: 'none',
+                borderRadius: '8px',
+                color: 'white',
+                fontSize: '12px',
+                fontWeight: 600,
+                cursor: isGeneratingSale ? 'not-allowed' : 'pointer',
+                opacity: isGeneratingSale ? 0.7 : 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                transition: 'all 0.2s ease',
+              }}
+              disabled={isGeneratingSale}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                if (isGeneratingSale) return
+                onGenerateSale?.(lead)
+              }}
+            >
+              {isGeneratingSale ? (
+                <Spin size="small" style={{ color: 'white' }} />
+              ) : (
+                <>
+                  <span>🏠</span>
+                  <span>GERAR VENDA</span>
+                </>
+              )}
+            </button>
           </div>
         )}
 

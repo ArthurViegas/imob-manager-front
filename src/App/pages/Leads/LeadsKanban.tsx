@@ -1,11 +1,15 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
-import { Input, Select, Button, Modal, Descriptions, Tag, Empty, Spin, Form, InputNumber, message } from 'antd'
-import { MagnifyingGlass, Funnel, Plus } from '@phosphor-icons/react'
+import { Input, Select, Button, Modal, Descriptions, Tag, Empty, Spin, Form, message } from 'antd'
+import { MagnifyingGlass, Funnel, Plus, ArrowRight } from '@phosphor-icons/react'
+import { useNavigate } from 'react-router-dom'
 import { Lead, LeadStatus, LeadSource, LEAD_STATUS_LABELS, LEAD_SOURCE_LABELS } from '../../../types/lead'
 import { getLeads, updateLeadStatus, convertLeadToCustomer, generateSaleFromLead, updateLead, acceptLead, rejectLead, type GenerateSaleDTO } from '../../../services/leadService'
 import { getUsers } from '../../../services/userService'
+import { getCompanies, Company } from '../../../services/companyService'
+import { getProperties, Property } from '../../../services/propertyService'
+import InputMoney from '../../components/inputs/inputMoney/InputMoney'
 import { ProfileType, type User } from '../../../types/auth'
 import KanbanColumn from '../../components/KanbanColumn/KanbanColumn'
 import LeadCard from '../../components/LeadCard/LeadCard'
@@ -26,7 +30,7 @@ const STATUS_ORDER: LeadStatus[] = [
   LeadStatus.ProposalSent,
   LeadStatus.UnderAnalysis,
   LeadStatus.FinancingApproved,
-  LeadStatus.Converted,
+  LeadStatus.InSalesProcess,
   LeadStatus.Lost,
   LeadStatus.AwaitingManagerReview,
 ]
@@ -34,6 +38,7 @@ const STATUS_ORDER: LeadStatus[] = [
 const LeadsKanban: React.FC = () => {
   const ui = useUiFeedback()
   const { user } = useAuth()
+  const navigate = useNavigate()
   const [leads, setLeads] = useState<Lead[]>([])
   const [loading, setLoading] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
@@ -53,7 +58,12 @@ const LeadsKanban: React.FC = () => {
   const [generatingSale, setGeneratingSale] = useState(false)
   const [acceptingLeadId, setAcceptingLeadId] = useState<string | null>(null)
   const [rejectingLeadId, setRejectingLeadId] = useState<string | null>(null)
-  const [generateSaleForm] = Form.useForm<{ saleValue: number; propertyId: string; brokerId?: string; notes?: string }>()
+  const [generatingSaleCardId, setGeneratingSaleCardId] = useState<string | null>(null)
+  const [companies, setCompanies] = useState<Company[]>([])
+  const [properties, setProperties] = useState<Property[]>([])
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null)
+  const [loadingSaleData, setLoadingSaleData] = useState(false)
+  const [generateSaleForm] = Form.useForm<{ saleValue: number; propertyId: string; notes?: string }>()
 
   // Configure sensors to prevent micro-drags from clicks
   const sensors = useSensors(
@@ -170,7 +180,7 @@ const LeadsKanban: React.FC = () => {
       [LeadStatus.ProposalSent]: [],
       [LeadStatus.UnderAnalysis]: [],
       [LeadStatus.FinancingApproved]: [],
-      [LeadStatus.Converted]: [],
+      [LeadStatus.InSalesProcess]: [],
       [LeadStatus.Lost]: [],
       [LeadStatus.AwaitingManagerReview]: [],
     }
@@ -220,9 +230,45 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
+  const loadSaleData = async () => {
+    setLoadingSaleData(true)
+    try {
+      const [comps, props] = await Promise.all([
+        getCompanies(),
+        getProperties()
+      ])
+      setCompanies(comps)
+      setProperties(props)
+    } catch (error) {
+      console.error('Error loading sale data:', error)
+    } finally {
+      setLoadingSaleData(false)
+    }
+  }
+
+  const loadPropertiesForCompany = async (companyId?: string) => {
+    if (!companyId) {
+      setProperties([])
+      return
+    }
+    try {
+      const allProperties = await getProperties()
+      setProperties(allProperties.filter(p => String(p.companyId) === String(companyId)))
+    } catch (error) {
+      console.error('Error loading properties for company:', error)
+    }
+  }
+
+  const handleCompanyChange = async (companyId: string) => {
+    setSelectedCompanyId(companyId)
+    await loadPropertiesForCompany(companyId)
+    generateSaleForm.setFieldsValue({ propertyId: undefined })
+  }
+
   useEffect(() => {
     loadLeads()
     loadBrokers()
+    loadSaleData()
   }, [])
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -244,7 +290,7 @@ const LeadsKanban: React.FC = () => {
     if (!activeLead) return
 
     // Prevent dragging converted leads
-    if (activeLead.status === LeadStatus.Converted || activeLead.convertedSaleId !== null) {
+    if (activeLead.status === LeadStatus.InSalesProcess || activeLead.saleId !== null) {
       return
     }
 
@@ -314,20 +360,29 @@ const LeadsKanban: React.FC = () => {
     setGenerateSaleModalOpen(true)
   }
 
-  const handleGenerateSaleSubmit = async (values: GenerateSaleDTO) => {
+  const handleGenerateSaleSubmit = async (values: any) => {
     if (!selectedLead?.id) return
 
     setGeneratingSale(true)
+    setGeneratingSaleCardId(selectedLead.id)
     try {
-      await generateSaleFromLead(selectedLead.id, values)
+      const saleValue = typeof values.saleValue === 'number' ? values.saleValue : 0
+      await generateSaleFromLead(selectedLead.id, {
+        saleValue,
+        propertyId: values.propertyId,
+        notes: values.notes
+      })
       ui.success('Venda gerada com sucesso!')
       setGenerateSaleModalOpen(false)
       generateSaleForm.resetFields()
+      setSelectedCompanyId(null)
+      setProperties([])
       await loadLeads()
     } catch (error) {
       ui.error('Erro ao gerar venda')
     } finally {
       setGeneratingSale(false)
+      setGeneratingSaleCardId(null)
     }
   }
 
@@ -359,7 +414,7 @@ const LeadsKanban: React.FC = () => {
   }
 
   const canConvert = (lead: Lead) => {
-    return !lead.convertedCustomerId && lead.status !== LeadStatus.Converted
+    return !lead.customerId && lead.status !== LeadStatus.InSalesProcess
   }
 
   const resolveBrokerName = (lead: Lead | undefined): string | undefined => {
@@ -525,6 +580,7 @@ const LeadsKanban: React.FC = () => {
               canConvert={canConvert}
               onClick={handleViewDetails}
               onGenerateSale={handleGenerateSale}
+              generatingSaleId={generatingSaleCardId}
               resolveBrokerName={resolveBrokerName}
               onAcceptLead={handleAcceptLead}
               currentUserId={user?.id}
@@ -543,6 +599,7 @@ const LeadsKanban: React.FC = () => {
                 onViewDetails={handleViewDetails}
                 canConvert={canConvert(activeLead)}
                 onGenerateSale={handleGenerateSale}
+                generatingSaleId={generatingSaleCardId}
               />
             ) : null}
           </DragOverlay>
@@ -677,16 +734,34 @@ const LeadsKanban: React.FC = () => {
                   selectedLead.notes || '-'
                 )}
               </Descriptions.Item>
-              <Descriptions.Item label="Cliente Convertido">
-                {selectedLead.convertedCustomerId ? (
-                  <Tag color="green">Sim (ID: {selectedLead.convertedCustomerId})</Tag>
+              <Descriptions.Item label="Cliente">
+                {selectedLead.customerId ? (
+                  <Tag color="green">{selectedLead.customerName || 'Cliente'}</Tag>
                 ) : (
                   <Tag color="default">Não</Tag>
                 )}
               </Descriptions.Item>
               <Descriptions.Item label="Venda Gerada">
-                {selectedLead.convertedSaleId ? (
-                  <Tag color="green">Sim (ID: {selectedLead.convertedSaleId})</Tag>
+                {selectedLead.saleId ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Tag color="green" icon={<span>🏠</span>}>
+                        Venda Criada
+                      </Tag>
+                      <span style={{ fontSize: '12px', color: 'rgba(255, 255, 255, 0.7)' }}>
+                        #{selectedLead.saleId.slice(0, 8)}
+                      </span>
+                    </div>
+                    <Button
+                      type="link"
+                      size="small"
+                      icon={<ArrowRight size={14} />}
+                      onClick={() => navigate('/vendas/kanban')}
+                      style={{ padding: 0, height: 'auto', color: '#52c41a' }}
+                    >
+                      Abrir no Pipeline de Vendas
+                    </Button>
+                  </div>
                 ) : (
                   <Tag color="default">Não</Tag>
                 )}
@@ -699,7 +774,7 @@ const LeadsKanban: React.FC = () => {
               </Descriptions.Item>
             </Descriptions>
             
-            {selectedLead.status === LeadStatus.FinancingApproved && !selectedLead.convertedSaleId && !isEditing && (
+            {selectedLead.status === LeadStatus.FinancingApproved && !selectedLead.saleId && !isEditing && (
               <div style={{ marginTop: '24px', textAlign: 'right' }}>
                 <Button
                   type="primary"
@@ -728,12 +803,14 @@ const LeadsKanban: React.FC = () => {
         onCancel={() => {
           setGenerateSaleModalOpen(false)
           generateSaleForm.resetFields()
+          setSelectedCompanyId(null)
+          setProperties([])
         }}
         onOk={() => generateSaleForm.submit()}
         confirmLoading={generatingSale}
         okText="Gerar Venda"
         cancelText="Cancelar"
-        width={600}
+        width={500}
         title="Gerar Venda"
       >
         <div style={modalContentStyle}>
@@ -748,32 +825,56 @@ const LeadsKanban: React.FC = () => {
               name="saleValue"
               rules={[{ required: true, message: 'Valor da venda é obrigatório' }]}
             >
-              <InputNumber
-                style={{ width: '100%' }}
-                placeholder="0,00"
-                min={0}
-                precision={2}
-                prefix="R$"
+              <InputMoney
+                value={generateSaleForm.getFieldValue('saleValue') || 0}
+                onChange={val => generateSaleForm.setFieldValue('saleValue', val)}
               />
             </Form.Item>
 
             <Form.Item
-              label="ID do Imóvel"
+              label="Construtora"
+              name="companyId"
+              rules={[{ required: true, message: 'Selecione a construtora' }]}
+            >
+              <Select
+                placeholder="Selecionar construtora"
+                loading={loadingSaleData}
+                onChange={handleCompanyChange}
+                value={selectedCompanyId}
+                showSearch
+                optionFilterProp="children"
+                filterOption={(input, option) =>
+                  String(option?.children ?? '').toLowerCase().includes(input.toLowerCase())
+                }
+              >
+                {companies.map(c => (
+                  <Select.Option key={c.id} value={c.id}>{c.name}</Select.Option>
+                ))}
+              </Select>
+            </Form.Item>
+
+            <Form.Item
+              label="Imóvel"
               name="propertyId"
-              rules={[{ required: true, message: 'ID do imóvel é obrigatório' }]}
+              rules={[{ required: true, message: 'Selecione o imóvel' }]}
             >
-              <Input placeholder="UUID do imóvel" />
+              <Select
+                placeholder="Selecionar imóvel"
+                disabled={!selectedCompanyId}
+                showSearch
+                optionFilterProp="children"
+                filterOption={(input, option) =>
+                  String(option?.children ?? '').toLowerCase().includes(input.toLowerCase())
+                }
+              >
+                {properties.map(p => (
+                  <Select.Option key={p.id} value={p.id}>{p.name}</Select.Option>
+                ))}
+              </Select>
             </Form.Item>
 
             <Form.Item
-              label="ID do Corretor (opcional)"
-              name="brokerId"
-            >
-              <Input placeholder="UUID do corretor" />
-            </Form.Item>
-
-            <Form.Item
-              label="Notas (opcional)"
+              label="Observações"
               name="notes"
             >
               <Input.TextArea

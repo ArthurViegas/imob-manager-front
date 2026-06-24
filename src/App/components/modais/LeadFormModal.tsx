@@ -55,7 +55,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
   const [draftBrokerId, setDraftBrokerId] = useState<string | undefined>(initialValues?.assignedBrokerId)
 
   const isEditing = Boolean(initialValues?.id)
-  const isConverted = initialValues?.status === LeadStatus.Converted || initialValues?.convertedSaleId !== null
+  const isConverted = initialValues?.status === LeadStatus.InSalesProcess || initialValues?.saleId !== null
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const isAssignedBroker = user?.id === initialValues?.assignedBrokerId
   const canAccept = initialValues?.status === LeadStatus.AwaitingAcceptance && isAssignedBroker && !isConverted
@@ -103,7 +103,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
 
     // Prevent editing converted leads
     if (isLocked) {
-      ui.error('Este lead já foi convertido em uma venda e não pode mais ser editado.')
+      ui.error('Este lead já está em processo de venda e não pode mais ser editado.')
       return
     }
 
@@ -120,8 +120,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         id: initialValues.id,
         active: initialValues.active,
         assignedBrokerId: brokerChanged ? draftBrokerId : initialValues.assignedBrokerId,
-        convertedCustomerId: initialValues.convertedCustomerId,
-        convertedSaleId: initialValues.convertedSaleId,
+        customerId: initialValues.customerId,
+        saleId: initialValues.saleId,
         createdAt: initialValues.createdAt,
         updatedAt: initialValues.updatedAt,
       })
@@ -350,7 +350,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
               color: 'rgba(255, 122, 24, 0.9)',
               fontSize: '13px',
             }}>
-              Este lead já foi convertido em uma venda e está bloqueado para edição. É agora um dado histórico do CRM.
+              Este lead já está em processo de venda e está bloqueado para edição. É agora um dado histórico do CRM.
             </div>
           )}
         </Form>
