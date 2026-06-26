@@ -10,6 +10,7 @@ export enum LeadStatus {
   InSalesProcess = 8,
   Lost = 9,
   AwaitingManagerReview = 10,
+  Converted = 11,
 }
 
 export enum LeadSource {
@@ -55,6 +56,7 @@ export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
   [LeadStatus.InSalesProcess]: 'EM PROCESSO DE VENDA',
   [LeadStatus.Lost]: 'PERDIDO',
   [LeadStatus.AwaitingManagerReview]: 'AGUARDANDO REVISÃO DO GERENTE',
+  [LeadStatus.Converted]: 'CONVERTIDO',
 }
 
 export const LEAD_STATUS_COLORS: Record<LeadStatus, string> = {
@@ -69,6 +71,7 @@ export const LEAD_STATUS_COLORS: Record<LeadStatus, string> = {
   [LeadStatus.InSalesProcess]: '#096dd9',
   [LeadStatus.Lost]: '#f5222d',
   [LeadStatus.AwaitingManagerReview]: '#722ed1',
+  [LeadStatus.Converted]: '#52c41a',
 }
 
 export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {

@@ -13,6 +13,7 @@ export enum PaymentStatus {
 
 export interface Commission {
   id: string
+  saleId?: string
   userId: string
   user: User
   propertyId: string
@@ -62,4 +63,20 @@ export const updateCommission = async (commission: Omit<Commission, 'id' | 'user
 
 export const deleteCommission = async (id: string): Promise<void> => {
   await api.delete(`/commissions/${id}`)
+}
+
+export interface GenerateCommissionFromSalePayload {
+  userId?: string
+  vgv?: number
+  propertyCommissionPercent: number
+  brokerCommissionPercent: number
+  bonus?: number
+}
+
+export const generateCommissionFromSale = async (
+  saleId: string,
+  payload: GenerateCommissionFromSalePayload
+): Promise<Commission> => {
+  const { data } = await api.post<Commission>(`/commissions/from-sale/${saleId}`, payload)
+  return data
 }

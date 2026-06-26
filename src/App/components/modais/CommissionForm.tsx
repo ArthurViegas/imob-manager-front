@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useImperativeHandle, forwardRef } from 'react'
-import { Modal, Form, Input, Select, Switch, Row, Col, Button } from 'antd'
+import { Modal, Form, Input, Select, Switch, Row, Col, Button, Descriptions } from 'antd'
 import type { Commission } from '../../../services/commissionService'
-import { createCommission, updateCommission } from '../../../services/commissionService'
+import { createCommission, updateCommission, generateCommissionFromSale } from '../../../services/commissionService'
 import { getProperties, Property } from '../../../services/propertyService'
 import { getCustomers, Customer } from '../../../services/customerService'
 import { getUsers } from '../../../services/userService'
@@ -10,6 +10,19 @@ import { User, ProfileType } from '../../../types/auth'
 import InputMoney from '../inputs/inputMoney/InputMoney'
 import PersonAddIcon from '@mui/icons-material/PersonAdd'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
+import { formatBRL } from '../../common/helpers'
+
+export interface SaleContext {
+  saleId: string
+  customerId: string
+  propertyId: string
+  brokerId?: string
+  saleValue: number
+  customerName?: string
+  propertyName?: string
+  brokerName?: string
+  companyName?: string
+}
 
 interface Props {
   open: boolean
@@ -19,6 +32,7 @@ interface Props {
   currentUser: User | null
   onOpenCustomerModal: () => void
   onCustomerAdded?: (customer: Customer) => void
+  saleContext?: SaleContext
 }
 
 export interface CommissionFormRef {
@@ -32,7 +46,8 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
   initialValues,
   currentUser,
   onOpenCustomerModal,
-  onCustomerAdded
+  onCustomerAdded,
+  saleContext
 }, ref) {
   const ui = useUiFeedback()
   const [form] = Form.useForm()
@@ -64,30 +79,37 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
 
   useEffect(() => {
     if (open) {
-      fetchSelectData()
-      if (initialValues) {
-        setSelectedCompanyId(initialValues.property?.companyId?.toString() || null)
-        loadPropertiesForCompany(initialValues.property?.companyId?.toString())
+      if (saleContext) {
         form.setFieldsValue({
-          userId: isBroker ? currentUser?.id : initialValues.userId,
-          companyId: initialValues.property?.companyId,
-          propertyId: initialValues.propertyId,
-          customerId: initialValues.customerId,
-          vgv: initialValues.vgv,
-          brokerCommissionPercent: initialValues.brokerCommissionPercent?.toString().replace('.', ','),
-          propertyCommissionPercent: initialValues.propertyCommissionPercent?.toString().replace('.', ','),
-          bonus: initialValues.bonus != null ? initialValues.bonus.toString().replace('.', ',') : undefined,
-          status: initialValues.status,
+          vgv: saleContext.saleValue,
+          bonus: 0,
         })
       } else {
-        form.setFieldsValue({
-          status: true,
-          userId: isBroker ? currentUser?.id : undefined
-        })
-        setSelectedCompanyId(null)
+        fetchSelectData()
+        if (initialValues) {
+          setSelectedCompanyId(initialValues.property?.companyId?.toString() || null)
+          loadPropertiesForCompany(initialValues.property?.companyId?.toString())
+          form.setFieldsValue({
+            userId: isBroker ? currentUser?.id : initialValues.userId,
+            companyId: initialValues.property?.companyId,
+            propertyId: initialValues.propertyId,
+            customerId: initialValues.customerId,
+            vgv: initialValues.vgv,
+            brokerCommissionPercent: initialValues.brokerCommissionPercent?.toString().replace('.', ','),
+            propertyCommissionPercent: initialValues.propertyCommissionPercent?.toString().replace('.', ','),
+            bonus: initialValues.bonus != null ? initialValues.bonus.toString().replace('.', ',') : undefined,
+            status: initialValues.status,
+          })
+        } else {
+          form.setFieldsValue({
+            status: true,
+            userId: isBroker ? currentUser?.id : undefined
+          })
+          setSelectedCompanyId(null)
+        }
       }
     }
-  }, [open, initialValues, currentUser, isBroker])
+  }, [open, initialValues, currentUser, isBroker, saleContext])
 
   const fetchSelectData = async () => {
     setLoading(true)
@@ -134,14 +156,35 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
         return parseFloat(cleaned.replace(',', '.'))
       }
 
+      const brokerCommissionPercent = parseBrazilianNumber(values.brokerCommissionPercent)
+      const propertyCommissionPercent = parseBrazilianNumber(values.propertyCommissionPercent)
+      const vgv = typeof values.vgv === 'string' ? parseBrazilianNumber(values.vgv) : values.vgv
+      const bonus = values.bonus != null && values.bonus !== '' ? parseBrazilianNumber(values.bonus) : 0
+
+      if (saleContext) {
+        const payload = {
+          userId: saleContext.brokerId,
+          vgv,
+          propertyCommissionPercent,
+          brokerCommissionPercent,
+          bonus,
+        }
+        const created = await generateCommissionFromSale(saleContext.saleId, payload)
+        ui.success('Comissão gerada com sucesso!')
+        onSaved && onSaved(created)
+        onCancel()
+        form.resetFields()
+        return
+      }
+
       const formattedValues = {
         ...values,
         ...(initialValues?.id ? { id: initialValues.id } : {}),
         userId: isBroker ? currentUser?.id : values.userId,
-        brokerCommissionPercent: parseBrazilianNumber(values.brokerCommissionPercent),
-        propertyCommissionPercent: parseBrazilianNumber(values.propertyCommissionPercent),
-        vgv: typeof values.vgv === 'string' ? parseBrazilianNumber(values.vgv) : values.vgv,
-        bonus: values.bonus != null && values.bonus !== '' ? parseBrazilianNumber(values.bonus) : 0,
+        brokerCommissionPercent,
+        propertyCommissionPercent,
+        vgv,
+        bonus,
       }
 
       if (initialValues) {
@@ -168,78 +211,111 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
     }
   }
 
+  const modalTitle = saleContext
+    ? 'Gerar Comissão'
+    : initialValues
+      ? 'Editar Comissão'
+      : 'Cadastrar Comissão'
+
+  const okText = saleContext ? 'Gerar' : initialValues ? 'Salvar' : 'Cadastrar'
+
   return (
     <Modal
-      title={initialValues ? 'Editar Comissão' : 'Cadastrar Comissão'}
+      title={modalTitle}
       open={open}
       onCancel={() => {
         onCancel()
         form.resetFields()
       }}
       onOk={() => form.submit()}
-      okText={initialValues ? 'Salvar' : 'Cadastrar'}
+      okText={okText}
       cancelText="Cancelar"
       width={500}
       confirmLoading={loading}
       destroyOnClose={false}
     >
       <Form form={form} layout="vertical" onFinish={handleFinish}>
-        {isAdmin && (
-          <Form.Item name="userId" label="Corretor" rules={[{ required: true, message: 'Selecione o corretor' }]}>
-            <Select placeholder="Selecione">
-              {users.map(u => (
-                <Select.Option key={u.id} value={u.id}>{u.name}</Select.Option>
-              ))}
-            </Select>
-          </Form.Item>
-        )}
-        {isBroker && (
-          <Form.Item label="Corretor">
-            <Input value={currentUser?.name} disabled />
-          </Form.Item>
-        )}
-        <Form.Item name="companyId" label="Construtora" rules={[{ required: true, message: 'Selecione a construtora' }]}>
-          <Select placeholder="Selecione" onChange={handleCompanyChange} value={selectedCompanyId}>
-            {companies.map(c => (
-              <Select.Option key={c.id} value={c.id}>{c.name}</Select.Option>
-            ))}
-          </Select>
-        </Form.Item>
-        <Form.Item name="propertyId" label="Empreendimento" rules={[{ required: true, message: 'Selecione o empreendimento' }]}>
-          <Select placeholder="Selecione">
-            {properties.map(p => (
-              <Select.Option key={p.id} value={p.id}>{p.name}</Select.Option>
-            ))}
-          </Select>
-        </Form.Item>
-        <Form.Item name="customerId" label="Cliente" rules={[{ required: true, message: 'Selecione o cliente' }]}>
-          <Row gutter={8}>
-            <Col flex="auto">
-              <Select
-                placeholder="Selecione"
-                value={form.getFieldValue('customerId')}
-                onChange={(value) => form.setFieldValue('customerId', value)}
-              >
-                {customers.map(c => (
+        {saleContext ? (
+          <>
+            <Descriptions
+              column={1}
+              size="small"
+              bordered
+              style={{ marginBottom: 16 }}
+            >
+              {saleContext.companyName && (
+                <Descriptions.Item label="Construtora">{saleContext.companyName}</Descriptions.Item>
+              )}
+              <Descriptions.Item label="Empreendimento">{saleContext.propertyName ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label="Corretor">{saleContext.brokerName ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label="Cliente">{saleContext.customerName ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label="VGV">{formatBRL(saleContext.saleValue)}</Descriptions.Item>
+            </Descriptions>
+
+            <Form.Item name="vgv" hidden>
+              <Input />
+            </Form.Item>
+          </>
+        ) : (
+          <>
+            {isAdmin && (
+              <Form.Item name="userId" label="Corretor" rules={[{ required: true, message: 'Selecione o corretor' }]}>
+                <Select placeholder="Selecione">
+                  {users.map(u => (
+                    <Select.Option key={u.id} value={u.id}>{u.name}</Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            )}
+            {isBroker && (
+              <Form.Item label="Corretor">
+                <Input value={currentUser?.name} disabled />
+              </Form.Item>
+            )}
+            <Form.Item name="companyId" label="Construtora" rules={[{ required: true, message: 'Selecione a construtora' }]}>
+              <Select placeholder="Selecione" onChange={handleCompanyChange} value={selectedCompanyId}>
+                {companies.map(c => (
                   <Select.Option key={c.id} value={c.id}>{c.name}</Select.Option>
                 ))}
               </Select>
-            </Col>
-            <Col>
-              <Button
-                type="link"
-                icon={<PersonAddIcon />}
-                onClick={onOpenCustomerModal}
+            </Form.Item>
+            <Form.Item name="propertyId" label="Empreendimento" rules={[{ required: true, message: 'Selecione o empreendimento' }]}>
+              <Select placeholder="Selecione">
+                {properties.map(p => (
+                  <Select.Option key={p.id} value={p.id}>{p.name}</Select.Option>
+                ))}
+              </Select>
+            </Form.Item>
+            <Form.Item name="customerId" label="Cliente" rules={[{ required: true, message: 'Selecione o cliente' }]}>
+              <Row gutter={8}>
+                <Col flex="auto">
+                  <Select
+                    placeholder="Selecione"
+                    value={form.getFieldValue('customerId')}
+                    onChange={(value) => form.setFieldValue('customerId', value)}
+                  >
+                    {customers.map(c => (
+                      <Select.Option key={c.id} value={c.id}>{c.name}</Select.Option>
+                    ))}
+                  </Select>
+                </Col>
+                <Col>
+                  <Button
+                    type="link"
+                    icon={<PersonAddIcon />}
+                    onClick={onOpenCustomerModal}
+                  />
+                </Col>
+              </Row>
+            </Form.Item>
+            <Form.Item name="vgv" label="VGV" rules={[{ required: true, message: 'Informe o VGV' }]}>
+              <InputMoney
+                value={form.getFieldValue('vgv') || 0}
+                onChange={val => form.setFieldValue('vgv', val)}
               />
-            </Col>
-          </Row>
-        </Form.Item>
-        <Form.Item name="vgv" label="VGV" rules={[{ required: true, message: 'Informe o VGV' }]}>
-          <InputMoney
-            value={form.getFieldValue('vgv') || 0}
-            onChange={val => form.setFieldValue('vgv', val)}
-          />
-        </Form.Item>
+            </Form.Item>
+          </>
+        )}
 
         <Row gutter={16}>
           <Col span={12}>
@@ -287,9 +363,11 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
           />
         </Form.Item>
 
-        <Form.Item name="status" label="Status" valuePropName="checked">
-          <Switch defaultChecked={true} />
-        </Form.Item>
+        {!saleContext && (
+          <Form.Item name="status" label="Status" valuePropName="checked">
+            <Switch defaultChecked={true} />
+          </Form.Item>
+        )}
       </Form>
     </Modal>
   )

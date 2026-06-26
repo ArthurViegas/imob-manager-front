@@ -466,15 +466,8 @@ const CommissionsManagement: React.FC = () => {
         onSaved={handleCustomerSaved}
       />
 
-      {(isAdmin || isBroker) && (
-        <FloatingActionButton
-          label="Cadastrar Comissão"
-          onClick={handleOpenModal}
-          position="absolute"
-          bottom={24}
-          right={24}
-        />
-      )}
+      {/* Manual commission entry point intentionally disabled. */}
+      {/* The CommissionForm implementation is preserved for future use or edit flows. */}
     </>
   )
 }

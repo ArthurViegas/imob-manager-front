@@ -3,6 +3,7 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Calendar, User, Building, CheckCircle } from '@phosphor-icons/react'
 import { Sale, SaleStatus } from '../../../types/sale'
+import { Spin } from 'antd'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import 'dayjs/locale/pt-br'
@@ -14,9 +15,11 @@ interface SaleCardProps {
   sale: Sale
   onClick: (sale: Sale) => void
   disabled?: boolean
+  onGenerateCommission?: (sale: Sale) => void
+  generatingCommissionId?: string | null
 }
 
-const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = false }) => {
+const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = false, onGenerateCommission, generatingCommissionId }) => {
   const {
     attributes,
     listeners,
@@ -45,6 +48,8 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
 
   const isCompleted = sale.status === SaleStatus.Completed
   const isCancelled = sale.status === SaleStatus.Cancelled
+  const canGenerateCommission = sale.status === SaleStatus.AwaitingCommission
+  const isGeneratingCommission = generatingCommissionId === sale.id
 
   const cardStyle: React.CSSProperties = {
     ...dndStyle,
@@ -158,6 +163,47 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
           <Calendar size={14} weight="regular" />
           <span>Criada {getRelativeTime(sale.createdAt)}</span>
         </div>
+
+        {canGenerateCommission && (
+          <div style={{ marginTop: '8px' }}>
+            <button
+              type="button"
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                background: 'linear-gradient(120deg, #52c41a, #389e0d)',
+                border: 'none',
+                borderRadius: '8px',
+                color: 'white',
+                fontSize: '12px',
+                fontWeight: 600,
+                cursor: isGeneratingCommission ? 'not-allowed' : 'pointer',
+                opacity: isGeneratingCommission ? 0.7 : 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                transition: 'all 0.2s ease',
+              }}
+              disabled={isGeneratingCommission}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                if (isGeneratingCommission) return
+                onGenerateCommission?.(sale)
+              }}
+            >
+              {isGeneratingCommission ? (
+                <Spin size="small" style={{ color: 'white' }} />
+              ) : (
+                <>
+                  <span>💰</span>
+                  <span>GERAR COMISSÃO</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
 
         {isCompleted && (
           <div style={badgesStyle}>
