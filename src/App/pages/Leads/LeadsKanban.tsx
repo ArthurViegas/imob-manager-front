@@ -183,6 +183,7 @@ const LeadsKanban: React.FC = () => {
       [LeadStatus.InSalesProcess]: [],
       [LeadStatus.Lost]: [],
       [LeadStatus.AwaitingManagerReview]: [],
+      [LeadStatus.Converted]: [],
     }
 
     filteredLeads.forEach((lead) => {
@@ -289,8 +290,8 @@ const LeadsKanban: React.FC = () => {
     const activeLead = leads.find((l) => l.id === activeId)
     if (!activeLead) return
 
-    // Prevent dragging converted leads
-    if (activeLead.status === LeadStatus.InSalesProcess || activeLead.saleId !== null) {
+    // Prevent dragging leads that already have a sale generated
+    if (activeLead.saleId != null) {
       return
     }
 
@@ -307,6 +308,12 @@ const LeadsKanban: React.FC = () => {
 
     if (activeLead.status === LeadStatus.AwaitingAcceptance && targetStatus === LeadStatus.Accepted) {
       ui.warning('Use o botão "Aceitar Lead" para confirmar o recebimento deste lead.')
+      return
+    }
+
+    // Intercept FinancingApproved → InSalesProcess: open the Gerar Venda modal instead
+    if (activeLead.status === LeadStatus.FinancingApproved && targetStatus === LeadStatus.InSalesProcess) {
+      handleGenerateSale(activeLead)
       return
     }
 
