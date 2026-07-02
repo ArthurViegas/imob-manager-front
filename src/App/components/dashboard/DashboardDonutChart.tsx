@@ -8,6 +8,7 @@ import { ArrowRight } from '@phosphor-icons/react'
 export interface DonutChartData {
   name: string
   value: number
+  [key: string]: any
 }
 
 export interface DashboardDonutChartProps {
