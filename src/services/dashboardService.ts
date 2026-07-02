@@ -73,3 +73,115 @@ export const getBrokerOverview = async (params: DashboardFilters = {}): Promise<
   const { data } = await api.get<BrokerDashboardOverview>(`/dashboard/broker/overview?${qs}`)
   return data
 }
+
+// ─── Management Dashboard (generic, reusable across roles) ─────────────────
+
+export interface DashboardKPI {
+  leadsToday: number
+  leadsThisMonth: number
+  salesThisMonth: number
+  vgvThisMonth: number
+  commissionGenerated: number
+  commissionPaid: number
+  pendingCommissions: number
+  conversionRate: number
+}
+
+export interface StatusGroup {
+  status: string
+  count: number
+  percentage: number
+}
+
+export interface DashboardPipeline {
+  leadPipeline: StatusGroup[]
+  salesPipeline: StatusGroup[]
+}
+
+export interface RankingItem {
+  id: string
+  name: string
+  rank: number
+}
+
+export interface BrokerRanking extends RankingItem {
+  leadCount: number
+  saleCount: number
+  conversionRate: number
+  vgv: number
+  generatedCommission: number
+  paidCommission: number
+}
+
+export interface DashboardAlerts {
+  awaitingAcceptance: number
+  expiredLeads: number
+  awaitingCommission: number
+  pendingCommissionPayments: number
+}
+
+export interface TrendData {
+  period: string
+  label: string
+  value: number
+}
+
+export interface FunnelStage {
+  stage: string
+  order: number
+  count: number
+  percentage: number
+}
+
+export interface FunnelSummary {
+  overallConversionRate: number
+  averageSalesCycleDays: number
+  completedSalesCount: number
+}
+
+export interface CategoryDistribution {
+  category: string
+  count: number
+  percentage: number
+}
+
+export interface DashboardTrends {
+  salesByMonth: TrendData[]
+  commissionByMonth: TrendData[]
+  vgvByMonth: TrendData[]
+}
+
+export interface ManagementDashboard {
+  kpIs: DashboardKPI
+  pipeline: DashboardPipeline
+  corporateFunnel: FunnelStage[]
+  funnelSummary: FunnelSummary
+  leadSourceDistribution: CategoryDistribution[]
+  brokerRanking: BrokerRanking[]
+  alerts: DashboardAlerts
+  trends: DashboardTrends
+}
+
+export interface ManagementDashboardFilters {
+  startDate?: string | null
+  endDate?: string | null
+  companyId?: string
+  brokerId?: string
+}
+
+const buildManagementQueryString = (params: ManagementDashboardFilters = {}) => {
+  const query = new URLSearchParams()
+  if (params.startDate) query.append('startDate', params.startDate)
+  if (params.endDate) query.append('endDate', params.endDate)
+  if (params.companyId) query.append('companyId', params.companyId)
+  if (params.brokerId) query.append('brokerId', params.brokerId)
+  return query.toString()
+}
+
+export const getManagementDashboard = async (
+  params: ManagementDashboardFilters = {}
+): Promise<ManagementDashboard> => {
+  const qs = buildManagementQueryString(params)
+  const { data } = await api.get<ManagementDashboard>(`/dashboard/management?${qs}`)
+  return data
+}
