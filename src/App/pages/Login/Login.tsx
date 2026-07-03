@@ -21,7 +21,7 @@ const Login: React.FC = () => {
   const [advancedOpen, setAdvancedOpen] = useState<string[]>(() => (detectedTenantSlug ? [] : [ADVANCED_KEY]))
   const { mode } = useThemeMode()
   const navigate = useNavigate()
-  const cardRadius = muiTheme.shape.borderRadius * 3
+  const cardRadius = muiTheme.spacing(muiTheme.shape.borderRadius as number * 3)
   const sectionSpacing = muiTheme.spacing(3)
   const logoSize = muiTheme.spacing(9)
   const panelPadding = { xs: muiTheme.spacing(4), sm: muiTheme.spacing(5) }
