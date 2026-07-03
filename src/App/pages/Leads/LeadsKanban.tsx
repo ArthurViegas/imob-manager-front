@@ -801,7 +801,10 @@ const LeadsKanban: React.FC = () => {
       <LeadFormModal
         open={editModalOpen}
         onCancel={() => setEditModalOpen(false)}
-        onSaved={loadLeads}
+        onSaved={async (updatedLead) => {
+          await loadLeads()
+          setSelectedLead(updatedLead)
+        }}
         initialValues={selectedLead || undefined}
       />
 

@@ -10,6 +10,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { ProfileType } from "../../types/auth";
 import { useThemeMode } from "../../contexts/ThemeContext";
 import { useUiFeedback } from "../../hooks/useUiFeedback";
+import { useHeaderControls } from "../../contexts/HeaderControlsContext";
 
 interface AppBarProps {
   open: boolean;
@@ -27,6 +28,7 @@ const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile
   const navigate = useNavigate();
   const ui = useUiFeedback();
   const isDev = import.meta.env.DEV;
+  const { controls } = useHeaderControls();
 
   const handleLogout = () => {
     logout();
@@ -121,6 +123,8 @@ const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile
           gap: 2,
           ml: "auto"
         }}>
+          {controls.periodSelector}
+          {controls.refreshButton}
           {tenant && (
             <Box sx={{
               textAlign: 'right',

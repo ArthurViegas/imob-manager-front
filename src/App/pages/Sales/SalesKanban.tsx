@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors, useDroppable } from '@dnd-kit/core'
 import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { Input, Select, Button, Modal, Descriptions, Tag, Empty, Spin, Form, InputNumber, message } from 'antd'
+import { Input, Select, Button, Modal, Descriptions, Tag, Spin } from 'antd'
 import { MagnifyingGlass, Funnel } from '@phosphor-icons/react'
 import { Sale, SaleStatus, SALE_STATUS_LABELS, SALE_STATUS_COLORS } from '../../../types/sale'
-import { getSales, updateSaleStatus, generateCommissionFromSale } from '../../../services/saleService'
+import { getSales, updateSaleStatus } from '../../../services/saleService'
+import CommissionForm, { SaleContext } from '../../components/modais/CommissionForm'
 import SaleCard from '../../components/SaleCard/SaleCard'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import dayjs from 'dayjs'
@@ -25,9 +26,11 @@ interface SalesKanbanColumnContentProps {
   status: SaleStatus
   sales: Sale[]
   onViewDetails: (sale: Sale) => void
+  onGenerateCommission: (sale: Sale) => void
+  generatingCommissionId: string | null
 }
 
-const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ status, sales, onViewDetails }) => {
+const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ status, sales, onViewDetails, onGenerateCommission, generatingCommissionId }) => {
   const { setNodeRef } = useDroppable({ id: status })
 
   return (
@@ -49,6 +52,8 @@ const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ sta
             sale={sale}
             onClick={onViewDetails}
             disabled={sale.status === SaleStatus.Completed || sale.status === SaleStatus.Cancelled}
+            onGenerateCommission={onGenerateCommission}
+            generatingCommissionId={generatingCommissionId}
           />
         ))}
       </SortableContext>
@@ -68,8 +73,9 @@ const SalesKanban: React.FC = () => {
   const [activeId, setActiveId] = useState<string | null>(null)
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null)
-  const [generatingCommission, setGeneratingCommission] = useState(false)
-  const [commissionForm] = Form.useForm()
+  const [commissionModalOpen, setCommissionModalOpen] = useState(false)
+  const [commissionSaleContext, setCommissionSaleContext] = useState<SaleContext | null>(null)
+  const [generatingCommissionCardId, setGeneratingCommissionCardId] = useState<string | null>(null)
 
   // Configure sensors to prevent micro-drags from clicks
   const sensors = useSensors(
@@ -242,31 +248,29 @@ const SalesKanban: React.FC = () => {
     }
   }
 
-  const handleGenerateCommission = async (values: any) => {
-    if (!selectedSale?.id) return
-
-    setGeneratingCommission(true)
-    try {
-      await generateCommissionFromSale(selectedSale.id, values)
-      
-      // Update sale status to Completed
-      await updateSaleStatus(selectedSale.id, SaleStatus.Completed)
-      
-      setSales((prev) =>
-        prev.map((sale) =>
-          sale.id === selectedSale.id ? { ...sale, status: SaleStatus.Completed } : sale
-        )
-      )
-      
-      setSelectedSale({ ...selectedSale, status: SaleStatus.Completed })
-      setDetailsModalOpen(false)
-      commissionForm.resetFields()
-      ui.success('Comissão gerada com sucesso!')
-    } catch (error) {
-      ui.error('Erro ao gerar comissão')
-    } finally {
-      setGeneratingCommission(false)
+  const handleOpenCommissionModal = (sale: Sale) => {
+    const ctx: SaleContext = {
+      saleId: sale.id,
+      customerId: sale.customerId,
+      propertyId: sale.propertyId,
+      brokerId: sale.brokerId,
+      saleValue: sale.saleValue,
+      customerName: sale.customerName,
+      propertyName: sale.propertyName,
+      brokerName: sale.brokerName,
+      companyName: sale.companyName,
     }
+    setGeneratingCommissionCardId(sale.id)
+    setCommissionSaleContext(ctx)
+    setCommissionModalOpen(true)
+  }
+
+  const handleCommissionSaved = async () => {
+    setCommissionModalOpen(false)
+    setCommissionSaleContext(null)
+    setGeneratingCommissionCardId(null)
+    setDetailsModalOpen(false)
+    await loadSales()
   }
 
   const activeSale = sales.find((s) => s.id === activeId)
@@ -477,6 +481,8 @@ const SalesKanban: React.FC = () => {
                 status={status}
                 sales={salesByStatus[status]}
                 onViewDetails={handleViewDetails}
+                onGenerateCommission={handleOpenCommissionModal}
+                generatingCommissionId={generatingCommissionCardId}
               />
             </div>
           ))}
@@ -553,61 +559,24 @@ const SalesKanban: React.FC = () => {
                 </Select>
               </div>
 
-              {selectedSale.status === SaleStatus.AwaitingCommission && (
-                <div style={{ marginTop: '16px', padding: '16px', background: 'rgba(82, 196, 26, 0.1)', borderRadius: '8px', border: '1px solid rgba(82, 196, 26, 0.3)' }}>
-                  <h4 style={{ margin: '0 0 12px 0', color: '#52c41a', fontSize: '14px', fontWeight: 600 }}>
-                    Gerar Comissão
-                  </h4>
-                  <Form
-                    form={commissionForm}
-                    layout="vertical"
-                    onFinish={handleGenerateCommission}
-                    autoComplete="off"
-                  >
-                    <Form.Item
-                      label="Valor da Comissão"
-                      name="brokerCommission"
-                      rules={[{ required: true, message: 'Valor da comissão é obrigatório' }]}
-                    >
-                      <InputNumber
-                        style={{ width: '100%' }}
-                        placeholder="0,00"
-                        min={0}
-                        precision={2}
-                        prefix="R$"
-                      />
-                    </Form.Item>
-
-                    <Form.Item
-                      label="Percentual (%)"
-                      name="commissionPercentage"
-                      rules={[{ required: true, message: 'Percentual é obrigatório' }]}
-                    >
-                      <InputNumber
-                        style={{ width: '100%' }}
-                        placeholder="0"
-                        min={0}
-                        max={100}
-                        precision={2}
-                        suffix="%"
-                      />
-                    </Form.Item>
-
-                    <Button
-                      type="primary"
-                      htmlType="submit"
-                      loading={generatingCommission}
-                      block
-                    >
-                      Gerar Comissão
-                    </Button>
-                  </Form>
-                </div>
-              )}
             </div>
           </>
         )}
       </Modal>
+
+      <CommissionForm
+        open={commissionModalOpen}
+        onCancel={() => {
+          setCommissionModalOpen(false)
+          setCommissionSaleContext(null)
+          setGeneratingCommissionCardId(null)
+        }}
+        onSaved={handleCommissionSaved}
+        initialValues={null}
+        currentUser={null}
+        onOpenCustomerModal={() => {}}
+        saleContext={commissionSaleContext ?? undefined}
+      />
     </div>
   )
 }

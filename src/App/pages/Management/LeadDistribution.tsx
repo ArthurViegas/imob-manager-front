@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { Card, Typography, Form, InputNumber, Button, Space, Table, Switch, Input, Tag } from 'antd'
+import { Card, Typography, Form, InputNumber, Button, Space, Table, Switch, Input, Tag, Avatar, theme } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import { Users, CheckCircle, XCircle, Clock, Info } from '@phosphor-icons/react'
 import dayjs from 'dayjs'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
@@ -12,12 +13,39 @@ import {
   updateLeadRouletteParticipant,
 } from '../../../services/leadDistributionService'
 import type { LeadDistributionSettings, LeadRouletteParticipantRow } from '../../../types/leadDistribution'
+import { ProfileType } from '../../../types/auth'
+import DashboardMetricCard from '../../components/dashboard/DashboardMetricCard'
+import DashboardMetricGrid from '../../components/dashboard/DashboardMetricGrid'
 
 const MIN_TIMEOUT = 1
 const MAX_TIMEOUT = 1440
 
+const getProfileLabel = (profileType: number): string => {
+  switch (profileType) {
+    case ProfileType.ADMIN: return 'Administrador'
+    case ProfileType.BROKER: return 'Corretor'
+    default: return 'Usuário'
+  }
+}
+
+const getProfileBadgeColor = (profileType: number): string => {
+  switch (profileType) {
+    case ProfileType.ADMIN: return 'blue'
+    case ProfileType.BROKER: return 'green'
+    default: return 'default'
+  }
+}
+
+const getInitials = (name?: string): string => {
+  if (!name) return 'U'
+  const parts = name.trim().split(' ')
+  if (parts.length === 1) return parts[0][0].toUpperCase()
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+}
+
 const LeadDistribution: React.FC = () => {
   const { mode } = useThemeMode()
+  const { token } = theme.useToken()
   const ui = useUiFeedback()
   const [form] = Form.useForm()
 
@@ -115,15 +143,54 @@ const LeadDistribution: React.FC = () => {
     return dayjs(reference).format('DD/MM/YYYY HH:mm')
   }, [settings])
 
+  const summaryStats = useMemo(() => {
+    const total = participants.length
+    const active = participants.filter(p => p.isActive).length
+    const inactive = total - active
+    return { total, active, inactive }
+  }, [participants])
+
   const columns: ColumnsType<LeadRouletteParticipantRow> = useMemo(() => [
+    {
+      title: '',
+      key: 'avatar',
+      width: 48,
+      render: (_: unknown, record: LeadRouletteParticipantRow) => (
+        <Avatar
+          size={32}
+          style={{
+            background: record.isActive ? '#52c41a' : '#8c8c8c',
+            flexShrink: 0,
+          }}
+        >
+          {getInitials(record.brokerName)}
+        </Avatar>
+      ),
+    },
     {
       title: 'Nome',
       dataIndex: 'brokerName',
       key: 'name',
       render: (value: string) => (
-        <Space direction="vertical" size={2}>
-          <Typography.Text strong>{value}</Typography.Text>
-        </Space>
+        <Typography.Text strong style={{ fontSize: 13 }}>{value}</Typography.Text>
+      ),
+    },
+    {
+      title: 'Cargo',
+      key: 'role',
+      width: 120,
+      render: (_: unknown, record: LeadRouletteParticipantRow) => (
+        <Tag
+          color={getProfileBadgeColor(record.profileType)}
+          style={{
+            margin: 0,
+            fontSize: 11,
+            padding: '2px 8px',
+            borderRadius: 4,
+          }}
+        >
+          {getProfileLabel(record.profileType)}
+        </Tag>
       ),
     },
     {
@@ -131,24 +198,39 @@ const LeadDistribution: React.FC = () => {
       dataIndex: 'brokerEmail',
       key: 'email',
       render: (value: string) => (
-        <Typography.Text style={{ color: metaColor }}>{value}</Typography.Text>
+        <Typography.Text style={{ fontSize: 12, color: metaColor }}>{value}</Typography.Text>
       ),
     },
     {
-      title: 'Participa da Roleta',
+      title: 'Status',
+      key: 'status',
+      width: 140,
+      render: (_: unknown, record: LeadRouletteParticipantRow) => (
+        <Tag
+          color={record.isActive ? 'success' : 'default'}
+          style={{
+            margin: 0,
+            fontSize: 11,
+            padding: '2px 8px',
+            borderRadius: 4,
+          }}
+        >
+          {record.isActive ? '🟢 Participando' : '⚫ Fora da Roleta'}
+        </Tag>
+      ),
+    },
+    {
+      title: 'Participação',
       key: 'participation',
+      width: 80,
       align: 'center',
       render: (_: unknown, record: LeadRouletteParticipantRow) => (
-        <Space direction="vertical" size={4} style={{ alignItems: 'center' }}>
-          <Switch
-            checked={record.isActive}
-            checkedChildren="Sim"
-            unCheckedChildren="Não"
-            onChange={(checked) => handleToggleParticipant(record, checked)}
-            loading={rowUpdating === record.brokerId}
-          />
-          <Tag color={record.isActive ? 'success' : 'default'}>{record.isActive ? 'Ativo' : 'Inativo'}</Tag>
-        </Space>
+        <Switch
+          checked={record.isActive}
+          onChange={(checked) => handleToggleParticipant(record, checked)}
+          loading={rowUpdating === record.brokerId}
+          size="small"
+        />
       ),
     },
   ], [handleToggleParticipant, metaColor, rowUpdating])
@@ -159,92 +241,161 @@ const LeadDistribution: React.FC = () => {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-      <Card style={cardStyle} bodyStyle={{ padding: 24 }} loading={settingsLoading}>
-        <Space direction="vertical" size={12} style={{ width: '100%' }}>
-          <div>
-            <Typography.Title level={4} style={{ margin: 0 }}>Tempo para Aceite</Typography.Title>
-            <Typography.Text style={{ color: metaColor }}>
-              Defina quantos minutos cada corretor tem para aceitar um lead antes de liberar para o próximo participante.
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {/* Configuration Card */}
+      <Card style={cardStyle} bodyStyle={{ padding: 16 }} loading={settingsLoading}>
+        <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+              <Clock size={20} weight="regular" style={{ color: token.colorPrimary }} />
+              <Typography.Title level={5} style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
+                Configuração da Distribuição
+              </Typography.Title>
+            </div>
+            <Typography.Text style={{ fontSize: 12, color: metaColor, display: 'block', marginBottom: 16 }}>
+              Cada corretor terá esse tempo para aceitar um Lead antes da redistribuição automática.
             </Typography.Text>
+
+            <Form
+              form={form}
+              layout="inline"
+              requiredMark={false}
+              onFinish={handleSaveSettings}
+              initialValues={{ acceptTimeoutMinutes: settings?.acceptTimeoutMinutes ?? 15 }}
+            >
+              <Form.Item
+                name="acceptTimeoutMinutes"
+                rules={[
+                  { required: true, message: 'Informe o tempo máximo para aceite.' },
+                  { type: 'number', min: MIN_TIMEOUT, max: MAX_TIMEOUT, message: `Informe um valor entre ${MIN_TIMEOUT} e ${MAX_TIMEOUT} minutos.` },
+                ]}
+                style={{ marginBottom: 0 }}
+              >
+                <InputNumber
+                  min={MIN_TIMEOUT}
+                  max={MAX_TIMEOUT}
+                  addonAfter="min"
+                  style={{ width: 120 }}
+                  size="small"
+                />
+              </Form.Item>
+            </Form>
           </div>
 
-          <Form
-            form={form}
-            layout="vertical"
-            requiredMark={false}
-            onFinish={handleSaveSettings}
-            initialValues={{ acceptTimeoutMinutes: settings?.acceptTimeoutMinutes ?? 15 }}
-          >
-            <Form.Item
-              label="Tempo para Aceite"
-              name="acceptTimeoutMinutes"
-              rules={[
-                { required: true, message: 'Informe o tempo máximo para aceite.' },
-                { type: 'number', min: MIN_TIMEOUT, max: MAX_TIMEOUT, message: `Informe um valor entre ${MIN_TIMEOUT} e ${MAX_TIMEOUT} minutos.` },
-              ]}
-              extra={`Mínimo ${MIN_TIMEOUT} min • Máximo ${MAX_TIMEOUT} min`}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, minWidth: 180 }}>
+            {lastUpdatedLabel && (
+              <Typography.Text style={{ fontSize: 11, color: metaColor }}>
+                Última atualização: {lastUpdatedLabel}
+              </Typography.Text>
+            )}
+            <Button
+              type="primary"
+              onClick={() => form.submit()}
+              loading={savingSettings}
+              size="small"
+              style={{ minWidth: 120 }}
             >
-              <InputNumber
-                min={MIN_TIMEOUT}
-                max={MAX_TIMEOUT}
-                addonAfter="Minutos"
-                style={{ width: '100%' }}
-              />
-            </Form.Item>
-
-            <Space style={{ justifyContent: 'flex-end', width: '100%' }}>
-              {lastUpdatedLabel && (
-                <Typography.Text style={{ color: metaColor }}>
-                  Última atualização: {lastUpdatedLabel}
-                </Typography.Text>
-              )}
-              <Button type="primary" htmlType="submit" loading={savingSettings}>
-                Salvar alterações
-              </Button>
-            </Space>
-          </Form>
-        </Space>
+              Salvar Alterações
+            </Button>
+          </div>
+        </div>
       </Card>
 
-      <Card style={cardStyle} bodyStyle={{ padding: 24 }}>
-        <Space direction="vertical" size={16} style={{ width: '100%' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center' }}>
+      {/* Management Summary */}
+      <DashboardMetricGrid minColumnWidth={180}>
+        <DashboardMetricCard
+          title="Corretores"
+          value={summaryStats.total}
+          icon={<Users size={20} weight="regular" />}
+          color={token.colorPrimary}
+        />
+        <DashboardMetricCard
+          title="Participando"
+          value={summaryStats.active}
+          icon={<CheckCircle size={20} weight="regular" />}
+          color={token.colorSuccess}
+        />
+        <DashboardMetricCard
+          title="Fora da Roleta"
+          value={summaryStats.inactive}
+          icon={<XCircle size={20} weight="regular" />}
+          color={token.colorError}
+        />
+        <DashboardMetricCard
+          title="Timeout"
+          value={`${settings?.acceptTimeoutMinutes ?? 15} min`}
+          icon={<Clock size={20} weight="regular" />}
+          color={token.colorWarning}
+        />
+      </DashboardMetricGrid>
+
+      {/* Participants Table */}
+      <Card style={cardStyle} bodyStyle={{ padding: 16 }}>
+        <div style={{ marginBottom: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <div>
-              <Typography.Title level={4} style={{ margin: 0 }}>Corretores participantes</Typography.Title>
-              <Typography.Text style={{ color: metaColor }}>
-                Ative ou desative a participação de cada corretor na roleta de distribuição.
+              <Typography.Title level={5} style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
+                Participantes da Roleta
+              </Typography.Title>
+              <Typography.Text style={{ fontSize: 12, color: metaColor }}>
+                Mostrando {participants.length} participantes
               </Typography.Text>
             </div>
-            <Input.Search
-              allowClear
-              placeholder="Buscar por nome ou e-mail"
-              value={searchTerm}
-              onChange={(event) => {
-                const value = event.target.value
-                setSearchTerm(value)
-                if (!value) {
-                  void loadParticipants()
-                }
-              }}
-              onSearch={(value) => {
-                void handleSearch(value)
-              }}
-              style={{ maxWidth: 320 }}
-            />
           </div>
-
-          <Table<LeadRouletteParticipantRow>
-            rowKey={(record) => record.brokerId}
-            columns={columns}
-            dataSource={participants}
-            loading={participantsLoading}
-            pagination={false}
-            locale={{
-              emptyText: 'Nenhum corretor encontrado para os filtros aplicados.',
+          <Input
+            allowClear
+            placeholder="Buscar por nome ou e-mail..."
+            prefix={<Users size={16} weight="regular" style={{ color: metaColor }} />}
+            value={searchTerm}
+            onChange={(event) => {
+              const value = event.target.value
+              setSearchTerm(value)
+              if (!value) {
+                void loadParticipants()
+              }
             }}
+            onPressEnter={(e) => {
+              void handleSearch((e.target as HTMLInputElement).value)
+            }}
+            style={{ maxWidth: 320, marginBottom: 8 }}
+            size="small"
           />
-        </Space>
+        </div>
+
+        <Table<LeadRouletteParticipantRow>
+          rowKey={(record) => record.brokerId}
+          columns={columns}
+          dataSource={participants}
+          loading={participantsLoading}
+          pagination={false}
+          size="small"
+          locale={{
+            emptyText: 'Nenhum corretor encontrado para os filtros aplicados.',
+          }}
+        />
+      </Card>
+
+      {/* Information Panel */}
+      <Card
+        style={{
+          ...cardStyle,
+          background: isDark ? 'rgba(255, 122, 24, 0.08)' : 'rgba(255, 122, 24, 0.04)',
+          borderColor: isDark ? 'rgba(255, 122, 24, 0.2)' : 'rgba(255, 122, 24, 0.15)',
+        }}
+        bodyStyle={{ padding: 12 }}
+      >
+        <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+          <Info size={20} weight="regular" style={{ color: token.colorPrimary, flexShrink: 0, marginTop: 2 }} />
+          <div>
+            <Typography.Text strong style={{ fontSize: 13, display: 'block', marginBottom: 4 }}>
+              Como funciona
+            </Typography.Text>
+            <Typography.Text style={{ fontSize: 12, color: metaColor, display: 'block' }}>
+              Quando um Lead entra no sistema, ele é enviado ao próximo corretor ativo.
+              Caso não seja aceito dentro do tempo configurado, ele será redistribuído automaticamente.
+            </Typography.Text>
+          </div>
+        </div>
       </Card>
     </div>
   )

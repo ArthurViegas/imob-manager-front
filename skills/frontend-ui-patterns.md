@@ -571,6 +571,19 @@ Priority 3 (global consistency):
   - Dark-mode-first with theme tokens
   - Horizontal scrollbar should be visible and container should use `minHeight: 0` for proper flex scrolling
 
+8. `DashboardFunnel` pattern
+- Fixed pyramid visualization for conversion funnels (e.g., Lead Pipeline, Sales Pipeline).
+- When to use: When visualizing status-based conversion funnels in dashboards where the focus is on the count distribution rather than proportional width.
+- When not to use: When proportional width based on value is important, or when the funnel needs to represent complex multi-dimensional data.
+- Implementation reference: `src/App/components/dashboard/DashboardFunnel.tsx`
+- Key requirements:
+  - Pyramid shape is fixed (widths based on position, not value)
+  - Displays count prominently (large font, bold) with label below
+  - Uses theme-aware colors via `getSeriesColor` and `useThemeMode`
+  - Responsive to container height prop
+  - Dark-mode-first with appropriate shadows
+  - Works with generic `StatusGroup` data structure
+
 ---
 
 ## Mandatory workflow for future UI implementation

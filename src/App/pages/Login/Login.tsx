@@ -1,31 +1,33 @@
-import React, { useEffect, useState } from 'react'
-import { Form, Input, Button as AntButton, Modal } from 'antd'
-import { Box, Paper, Typography, Stack } from '@mui/material'
+import React, { useState } from 'react'
+import { Form, Input, Button as AntButton, Modal, Collapse, Space, theme } from 'antd'
+import { Box, Paper, Typography, Stack, useMediaQuery, useTheme } from '@mui/material'
+import { CaretDown, CaretUp, EnvelopeSimple, GlobeHemisphereWest, Lock, SlidersHorizontal } from '@phosphor-icons/react'
 import logo from '../../../assets/logo.jpg'
 import { useAuth } from '../../../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { Toaster, toast } from 'react-hot-toast'
+import { useThemeMode } from '../../../contexts/ThemeContext'
 
-const images = [
-  'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1464983953574-0892a716854b?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1512918728675-ed5a9ecdebfd?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1465101046530-73398c7f28ca?auto=format&fit=crop&w=1200&q=80',
-]
+const backgroundImage = 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80'
+const ADVANCED_KEY = 'advanced'
 
 const Login: React.FC = () => {
-  const [bgIndex, setBgIndex] = useState(0)
+  const { token } = theme.useToken()
+  const muiTheme = useTheme()
+  const isTabletDown = useMediaQuery(muiTheme.breakpoints.down('md'))
   const { login, loading, detectedTenantSlug } = useAuth()
   const [modalOpen, setModalOpen] = useState(false)
   const [recoverLoading, setRecoverLoading] = useState(false)
+  const [advancedOpen, setAdvancedOpen] = useState<string[]>(() => (detectedTenantSlug ? [] : [ADVANCED_KEY]))
+  const { mode } = useThemeMode()
   const navigate = useNavigate()
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setBgIndex((prev) => (prev + 1) % images.length)
-    }, 6000)
-    return () => clearInterval(interval)
-  }, [])
+  const cardRadius = muiTheme.shape.borderRadius * 3
+  const sectionSpacing = muiTheme.spacing(3)
+  const logoSize = muiTheme.spacing(9)
+  const panelPadding = { xs: muiTheme.spacing(4), sm: muiTheme.spacing(5) }
+  const overlayGradient = mode === 'dark'
+    ? 'linear-gradient(135deg, rgba(8,12,26,0.82) 0%, rgba(8,12,26,0.6) 65%)'
+    : 'linear-gradient(135deg, rgba(12,18,38,0.55) 0%, rgba(12,18,38,0.38) 65%)'
 
   const handleFinish = async (values: { email: string; password: string; tenantSlug?: string }) => {
     try {
@@ -63,193 +65,214 @@ const Login: React.FC = () => {
         position="bottom-right"
         toastOptions={{
           style: {
-            borderRadius: 14,
+            borderRadius: token.borderRadiusLG,
             padding: '16px 20px',
             fontFamily: 'Inter, Roboto, Segoe UI, sans-serif',
-            boxShadow: '0 15px 45px rgba(0,0,0,0.25)',
-            backdropFilter: 'blur(12px)',
-            transition: 'transform 0.25s ease, opacity 0.25s ease'
+            background: token.colorBgElevated ?? token.colorBgContainer,
+            color: token.colorText,
+            boxShadow: token.boxShadowSecondary,
+            border: `1px solid ${token.colorBorderSecondary}`,
+            transition: 'transform 0.25s ease, opacity 0.25s ease',
           },
         }}
       />
-      <Box sx={{ minHeight: '100vh', width: '100vw', bgcolor: '#18191a', position: 'relative', fontFamily: 'Roboto, Inter, Arial, sans-serif', display: 'flex' }}>
-      {/* Background com transição de imagens */}
       <Box
         sx={{
-          flex: 1,
-          position: 'relative',
-          overflow: 'hidden',
           minHeight: '100vh',
+          width: '100%',
+          display: 'flex',
+          flexDirection: { xs: 'column', md: 'row' },
+          backgroundColor: token.colorBgBase,
         }}
       >
-        {images.map((img, idx) => (
+        {!isTabletDown && (
           <Box
-            key={img}
             sx={{
-              backgroundImage: `url(${img})`,
+              flex: 1,
+              position: 'relative',
+              minHeight: '100vh',
+              backgroundImage: `url(${backgroundImage})`,
               backgroundSize: 'cover',
               backgroundPosition: 'center',
-              position: 'absolute',
-              inset: 0,
-              opacity: idx === bgIndex ? 1 : 0,
-              transition: 'opacity 1.5s ease',
-              zIndex: 0,
-              filter: 'grayscale(0.5) brightness(0.5) blur(2px)',
             }}
-          />
-        ))}
+          >
+            <Box
+              sx={{
+                position: 'absolute',
+                inset: 0,
+                background: overlayGradient,
+              }}
+            />
+          </Box>
+        )}
         <Box
           sx={{
-            position: 'absolute',
-            inset: 0,
-            bgcolor: 'rgba(24,25,26,0.65)',
-            zIndex: 1,
-          }}
-        />
-      </Box>
-      {/* Menu lateral direita */}
-      <Box
-        sx={{
-          width: 400,
-          maxWidth: '90vw',
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          position: 'relative',
-          zIndex: 2,
-          bgcolor: '#fff',
-          boxShadow: '-4px 0 32px 0 rgba(0,0,0,0.18)',
-        }}
-      >
-        <Paper
-          elevation={0}
-          sx={{
-            width: '100%',
-            borderRadius: 3,
-            p: 4,
-            bgcolor: 'transparent',
-            boxShadow: 'none',
+            flex: { xs: 1, md: '0 0 440px' },
             display: 'flex',
-            flexDirection: 'column',
             alignItems: 'center',
+            justifyContent: 'center',
+            py: { xs: 8, sm: 10, md: 0 },
+            px: { xs: 3, sm: 4, md: 6 },
+            backgroundColor: token.colorBgBase,
           }}
         >
-          <Stack spacing={2} alignItems="center" width="100%">
-            <Box
-              component="img"
-              src={logo}
-              alt="Logo"
-              sx={{ width: 80, height: 80, mb: 1 }}
-            />
-            <Typography variant="h6" fontWeight={500} color="#222" mb={1} fontFamily="inherit">
-              Portal do Primeiro Imóvel Login
-            </Typography>
-            <Form
-              name="login"
-              layout="vertical"
-              style={{ width: '100%' }}
-              requiredMark={false}
-              onFinish={handleFinish}
-              initialValues={{ tenantSlug: detectedTenantSlug ?? 'portal' }}
-            >
-              <Form.Item
-                label={<span style={{ color: '#444', fontWeight: 500 }}>Tenant (temporário)</span>}
-                name="tenantSlug"
-                tooltip="Informe manualmente apenas se precisar substituir o tenant detectado"
-              >
-                <Input
-                  autoComplete="off"
-                  style={{
-                    background: '#fafafa',
-                    color: '#222',
-                    borderColor: '#e0e0e0',
-                    borderRadius: 6,
-                    height: 44,
+          <Paper
+            elevation={0}
+            sx={{
+              width: '100%',
+              maxWidth: 420,
+              borderRadius: cardRadius,
+              p: panelPadding,
+              backgroundColor: token.colorBgContainer,
+              border: `1px solid ${token.colorBorderSecondary}`,
+              boxShadow: token.boxShadowSecondary,
+            }}
+          >
+            <Stack spacing={4}>
+              <Stack spacing={2}>
+                <Box
+                  component="img"
+                  src={logo}
+                  alt="Portal do Primeiro Imóvel"
+                  sx={{
+                    width: logoSize,
+                    height: logoSize,
+                    borderRadius: muiTheme.spacing(2),
+                    boxShadow: token.boxShadowTertiary,
                   }}
-                  placeholder="Slug do tenant"
-                  allowClear
                 />
-              </Form.Item>
-              <Form.Item
-                label={<span style={{ color: '#444', fontWeight: 500 }}>E-mail *</span>}
-                name="email"
-                rules={[{ required: true, message: 'Digite seu e-mail!' }]}
+                <Stack spacing={0.75}>
+                  <Typography variant="h5" fontWeight={600} sx={{ color: token.colorText }}>
+                    Bem-vindo de volta
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: token.colorTextSecondary }}>
+                    Faça login para acessar sua conta.
+                  </Typography>
+                </Stack>
+              </Stack>
+
+              <Form
+                name="login"
+                layout="vertical"
+                style={{ width: '100%' }}
+                requiredMark={false}
+                onFinish={handleFinish}
+                initialValues={{ tenantSlug: detectedTenantSlug ?? 'portal' }}
               >
-                <Input
-                  type="email"
-                  style={{
-                    background: '#fafafa',
-                    color: '#222',
-                    borderColor: '#e0e0e0',
-                    borderRadius: 6,
-                    height: 44,
+                <Collapse
+                  ghost
+                  bordered={false}
+                  activeKey={advancedOpen}
+                  onChange={(keys) => {
+                    if (Array.isArray(keys)) {
+                      setAdvancedOpen(keys)
+                    } else {
+                      setAdvancedOpen(keys ? [keys] : [])
+                    }
                   }}
-                  placeholder="E-mail"
+                  items={[{
+                    key: ADVANCED_KEY,
+                    label: (
+                      <Space size={6} align="center" style={{ fontWeight: 600, color: token.colorTextSecondary }}>
+                        <SlidersHorizontal size={16} weight="bold" />
+                        <span>Configurações avançadas</span>
+                      </Space>
+                    ),
+                    children: (
+                      <Form.Item
+                        label="Tenant (temporário)"
+                        name="tenantSlug"
+                        tooltip="Informe manualmente apenas se precisar substituir o tenant detectado"
+                        style={{ marginBottom: parseInt(sectionSpacing, 10) }}
+                      >
+                        <Input
+                          size="large"
+                          autoComplete="off"
+                          allowClear
+                          prefix={<GlobeHemisphereWest size={18} weight="bold" style={{ color: token.colorTextSecondary }} />}
+                          placeholder="Slug do tenant"
+                        />
+                      </Form.Item>
+                    ),
+                  }]}
+                  expandIcon={({ isActive }) => (
+                    <Box component="span" sx={{ color: token.colorTextSecondary, display: 'inline-flex', alignItems: 'center' }}>
+                      {isActive ? <CaretUp size={16} weight="bold" /> : <CaretDown size={16} weight="bold" />}
+                    </Box>
+                  )}
+                  style={{ marginBottom: sectionSpacing }}
                 />
-              </Form.Item>
-              <Form.Item
-                label={<span style={{ color: '#444', fontWeight: 500 }}>Senha *</span>}
-                name="password"
-                rules={[{ required: true, message: 'Digite sua senha!' }]}
-              >
-                <Input.Password
-                  style={{
-                    background: '#fafafa',
-                    color: '#222',
-                    borderColor: '#e0e0e0',
-                    borderRadius: 6,
-                    height: 44,
-                  }}
-                  placeholder="Senha"
-                />
-              </Form.Item>
-              <Form.Item>
-                <AntButton
-                  type="primary"
-                  htmlType="submit"
-                  block
-                  loading={loading}
-                  style={{
-                    background: '#18191a',
-                    border: 'none',
-                    color: '#fff',
-                    fontWeight: 600,
-                    letterSpacing: 1,
-                    borderRadius: 6,
-                    height: 44,
-                  }}
+
+                <Form.Item
+                  label="E-mail *"
+                  name="email"
+                  rules={[{ required: true, message: 'Digite seu e-mail!' }]}
                 >
-                  ENTRAR
-                </AntButton>
-              </Form.Item>
-            </Form>
-            <Typography
-              variant="body2"
-              color="#1976d2"
-              sx={{
-                width: '100%',
-                textAlign: 'center',
-                cursor: 'pointer',
-                mt: -1,
-                fontWeight: 500,
-                transition: 'color 0.2s',
-                '&:hover': { color: '#0d47a1', textDecoration: 'underline' },
-              }}
-              onClick={handleForgot}
-            >
-              Esqueceu sua senha?
-            </Typography>
-            <Box sx={{ mt: 3, width: '100%', textAlign: 'center' }}>
-              <Typography variant="caption" color="#888">
-                © 2025 Portal do Primeiro Imóvel. Todos os direitos reservados. <a href="#" style={{ color: '#1976d2', textDecoration: 'none' }}>Portal do Primeiro Imóvel</a>.<br />
-                Desenvolvido por: <a href="https://github.com/arthurviegas" style={{ color: '#1976d2', textDecoration: 'underline' }}>Arthur Viegas</a>
+                  <Input
+                    size="large"
+                    type="email"
+                    allowClear
+                    prefix={<EnvelopeSimple size={18} weight="bold" style={{ color: token.colorTextSecondary }} />}
+                    placeholder="Seu e-mail"
+                    autoComplete="email"
+                  />
+                </Form.Item>
+
+                <Form.Item
+                  label="Senha *"
+                  name="password"
+                  rules={[{ required: true, message: 'Digite sua senha!' }]}
+                >
+                  <Input.Password
+                    size="large"
+                    prefix={<Lock size={18} weight="bold" style={{ color: token.colorTextSecondary }} />}
+                    placeholder="Sua senha"
+                    autoComplete="current-password"
+                  />
+                </Form.Item>
+
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 3 }}>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: token.colorPrimary,
+                      cursor: 'pointer',
+                      fontWeight: 600,
+                      transition: 'color 0.2s ease',
+                      '&:hover': { color: token.colorPrimaryHover },
+                    }}
+                    onClick={handleForgot}
+                  >
+                    Esqueceu sua senha?
+                  </Typography>
+                </Box>
+
+                <Form.Item style={{ marginBottom: 0 }}>
+                  <AntButton
+                    type="primary"
+                    htmlType="submit"
+                    block
+                    size="large"
+                    loading={loading}
+                    style={{
+                      borderRadius: token.borderRadiusLG,
+                      fontWeight: 600,
+                      height: 48,
+                      transition: 'transform 0.18s ease',
+                    }}
+                  >
+                    Entrar
+                  </AntButton>
+                </Form.Item>
+              </Form>
+
+              <Typography variant="caption" align="center" sx={{ color: token.colorTextTertiary }}>
+                © {new Date().getFullYear()} Portal do Primeiro Imóvel. Todos os direitos reservados.
               </Typography>
-            </Box>
-          </Stack>
-        </Paper>
+            </Stack>
+          </Paper>
+        </Box>
       </Box>
-      {/* Modal de recuperação de senha */}
       <Modal
         open={modalOpen}
         title="Recuperar senha"
@@ -290,7 +313,6 @@ const Login: React.FC = () => {
           </Form.Item>
         </Form>
       </Modal>
-      </Box>
     </>
   )
 }
