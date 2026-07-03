@@ -11,4 +11,5 @@ export interface LeadRouletteParticipantRow {
   brokerName: string
   brokerEmail: string
   isActive: boolean
+  profileType: number
 }
