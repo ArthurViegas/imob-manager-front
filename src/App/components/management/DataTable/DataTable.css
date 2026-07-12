@@ -1,0 +1,27 @@
+/* DataTable row alternating backgrounds for dark mode */
+.data-table-row-dark-even {
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+.data-table-row-dark-odd {
+  background-color: transparent;
+}
+
+.data-table-row-dark-even:hover,
+.data-table-row-dark-odd:hover {
+  background-color: rgba(255, 122, 24, 0.08) !important;
+}
+
+/* DataTable row alternating backgrounds for light mode */
+.data-table-row-light-even {
+  background-color: #fafafa;
+}
+
+.data-table-row-light-odd {
+  background-color: #ffffff;
+}
+
+.data-table-row-light-even:hover,
+.data-table-row-light-odd:hover {
+  background-color: rgba(255, 122, 24, 0.05) !important;
+}
