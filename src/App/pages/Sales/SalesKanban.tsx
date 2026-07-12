@@ -1,13 +1,14 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors, useDroppable } from '@dnd-kit/core'
 import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { Input, Select, Button, Modal, Descriptions, Tag, Spin } from 'antd'
+import { Input, Select, Button, Modal, Descriptions, Tag, Spin, theme } from 'antd'
 import { MagnifyingGlass, Funnel } from '@phosphor-icons/react'
 import { Sale, SaleStatus, SALE_STATUS_LABELS, SALE_STATUS_COLORS } from '../../../types/sale'
 import { getSales, updateSaleStatus } from '../../../services/saleService'
 import CommissionForm, { SaleContext } from '../../components/modais/CommissionForm'
 import SaleCard from '../../components/SaleCard/SaleCard'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
+import { useThemeMode } from '../../../contexts/ThemeContext'
 import dayjs from 'dayjs'
 import 'dayjs/locale/pt-br'
 
@@ -63,6 +64,9 @@ const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ sta
 
 const SalesKanban: React.FC = () => {
   const ui = useUiFeedback()
+  const { token } = theme.useToken()
+  const { mode } = useThemeMode()
+  const isDark = mode === 'dark'
   const [sales, setSales] = useState<Sale[]>([])
   const [loading, setLoading] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
@@ -287,7 +291,7 @@ const SalesKanban: React.FC = () => {
   const headerStyle: React.CSSProperties = {
     marginBottom: '24px',
     paddingBottom: '16px',
-    borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+    borderBottom: `1px solid ${token.colorBorderSecondary}`,
   }
 
   const titleStyle: React.CSSProperties = {
@@ -307,17 +311,17 @@ const SalesKanban: React.FC = () => {
   const inputStyle: React.CSSProperties = {
     width: '300px',
     background: 'var(--app-surface)',
-    border: '1px solid rgba(255, 255, 255, 0.08)',
+    border: `1px solid ${token.colorBorderSecondary}`,
   }
 
   const selectStyle: React.CSSProperties = {
     width: '180px',
-    background: 'var(--app-surface)',
+    background: token.colorBgContainer,
   }
 
   const buttonStyle: React.CSSProperties = {
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    color: 'rgba(255, 255, 255, 0.7)',
+    borderColor: token.colorBorderSecondary,
+    color: token.colorTextSecondary,
   }
 
   const boardStyle: React.CSSProperties = {
@@ -335,9 +339,9 @@ const SalesKanban: React.FC = () => {
     minWidth: '300px',
     maxWidth: '350px',
     height: '100%',
-    background: 'rgba(255, 255, 255, 0.02)',
+    background: isDark ? 'rgba(255, 255, 255, 0.02)' : token.colorFillTertiary,
     borderRadius: '12px',
-    border: '1px solid rgba(255, 255, 255, 0.06)',
+    border: `1px solid ${token.colorBorderSecondary}`,
     padding: '16px',
   }
 
@@ -347,7 +351,7 @@ const SalesKanban: React.FC = () => {
     justifyContent: 'space-between',
     marginBottom: '16px',
     paddingBottom: '12px',
-    borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+    borderBottom: `1px solid ${token.colorBorderSecondary}`,
   }
 
   const columnHeaderLeftStyle: React.CSSProperties = {
@@ -374,8 +378,8 @@ const SalesKanban: React.FC = () => {
   }
 
   const countBadgeStyle: React.CSSProperties = {
-    background: 'rgba(255, 255, 255, 0.08)',
-    color: 'rgba(255, 255, 255, 0.7)',
+    background: token.colorFillSecondary,
+    color: token.colorText,
     padding: '4px 10px',
     borderRadius: '16px',
     fontSize: '12px',
@@ -395,7 +399,6 @@ const SalesKanban: React.FC = () => {
   return (
     <div style={containerStyle}>
       <div style={headerStyle}>
-        <h1 style={titleStyle}>Vendas</h1>
         <div style={filtersStyle}>
           <Input
             placeholder="Buscar por cliente, imóvel ou corretor..."
@@ -542,7 +545,7 @@ const SalesKanban: React.FC = () => {
 
             <div style={{ marginTop: '24px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
-                <label style={{ color: 'rgba(255, 255, 255, 0.7)', fontSize: '13px', marginBottom: '8px', display: 'block' }}>
+                <label style={{ color: token.colorTextSecondary, fontSize: '13px', marginBottom: '8px', display: 'block' }}>
                   Alterar Status
                 </label>
                 <Select
