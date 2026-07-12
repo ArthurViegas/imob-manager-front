@@ -1,51 +1,33 @@
 import React, { useEffect, useState } from 'react'
-import { Table, Tag, Button, Modal, Form, Input, Switch } from 'antd'
+import { Button, Modal, Form, Input, Switch, Tooltip, Space, Typography, Select, theme } from 'antd'
+import type { ColumnsType } from 'antd/es/table'
+import { EditOutlined, DeleteOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { getCustomers, createCustomer, updateCustomer, deleteCustomer, Customer } from '../../../services/customerService'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
 import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
+import { PageHeader, DataTable, StatusBadge, Avatar, EmptyState, StatusType } from '../../components/management'
+import { useThemeMode } from '../../../contexts/ThemeContext'
 
-const columns = (onEdit: (customer: Customer) => void, onDelete: (customer: Customer) => void, isAdmin: boolean) => {
-  const baseColumns = [
-    { title: 'Nome', dataIndex: 'name', key: 'name' },
-    { title: 'CPF', dataIndex: 'cpf', key: 'cpf' },
-    { title: 'E-mail', dataIndex: 'email', key: 'email' },
-    { title: 'Telefone', dataIndex: 'phoneNumber', key: 'phoneNumber' },
-    { title: 'Status', dataIndex: 'status', key: 'status',
-      render: function renderStatus(status: boolean) {
-        return (
-          <Tag color={status ? 'green' : 'red'}>
-            {status ? 'Ativo' : 'Inativo'}
-          </Tag>
-        )
-      }
-    },
-  ]
-  if (isAdmin) {
-    baseColumns.push({
-      title: 'Ações',
-      key: 'actions',
-      render: (_: any, record: Customer) => (
-        <div style={{ display: 'flex', gap: 8 }}>
-          <Button type="link" onClick={() => onEdit(record)}>Editar</Button>
-          <Button type="link" danger onClick={() => onDelete(record)}>Excluir</Button>
-        </div>
-      )
-    } as any)
-  }
-  return baseColumns
-}
+const { Text } = Typography
+const { Option } = Select
 
 const CustomersManagement: React.FC = () => {
   const ui = useUiFeedback()
   const { user } = useAuth()
+  const { mode } = useThemeMode()
+  const { token } = theme.useToken()
+  const isDark = mode === 'dark'
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const [customers, setCustomers] = useState<Customer[]>([])
   const [loading, setLoading] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [form] = Form.useForm()
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null)
+  const [searchValue, setSearchValue] = useState('')
+  const [statusFilter, setStatusFilter] = useState<string>('')
+  const [sortValue, setSortValue] = useState<string>('')
 
   useEffect(() => {
     const fetchCustomers = async () => {
@@ -53,7 +35,7 @@ const CustomersManagement: React.FC = () => {
       try {
         const data = await getCustomers()
         setCustomers(data)
-      } catch (e) {
+      } catch (_e) {
         // Trate o erro conforme necessário
       } finally {
         setLoading(false)
@@ -85,7 +67,7 @@ const CustomersManagement: React.FC = () => {
           ui.error('Erro ao cadastrar cliente')
         }
       }
-    } catch (e) {
+    } catch (_e) {
       ui.error('Erro ao salvar cliente')
     }
   }
@@ -121,16 +103,242 @@ const CustomersManagement: React.FC = () => {
           ui.success('Cliente excluído com sucesso')
           const data = await getCustomers()
           setCustomers(data)
-        } catch (e) {
+        } catch (_e) {
           ui.error('Erro ao excluir cliente')
         }
       },
     })
   }
 
+  const handleRefresh = async () => {
+    setLoading(true)
+    try {
+      const data = await getCustomers()
+      setCustomers(data)
+    } catch (_e) {
+      ui.error('Erro ao atualizar clientes')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleClearFilters = () => {
+    setSearchValue('')
+    setStatusFilter('')
+    setSortValue('')
+  }
+
+  const getFilteredCustomers = () => {
+    let filtered = [...customers]
+
+    if (searchValue) {
+      const searchLower = searchValue.toLowerCase()
+      filtered = filtered.filter(
+        (c) =>
+          (c.name && c.name.toLowerCase().includes(searchLower)) ||
+          (c.email && c.email.toLowerCase().includes(searchLower)) ||
+          (c.cpf && c.cpf.includes(searchLower)) ||
+          (c.phoneNumber && c.phoneNumber.includes(searchLower))
+      )
+    }
+
+    if (statusFilter) {
+      if (statusFilter === 'active') {
+        filtered = filtered.filter((c) => c.status === true)
+      } else if (statusFilter === 'inactive') {
+        filtered = filtered.filter((c) => c.status === false)
+      }
+    }
+
+    if (sortValue) {
+      if (sortValue === 'name-asc') {
+        filtered.sort((a, b) => a.name.localeCompare(b.name))
+      } else if (sortValue === 'name-desc') {
+        filtered.sort((a, b) => b.name.localeCompare(a.name))
+      } else if (sortValue === 'cpf-asc') {
+        filtered.sort((a, b) => a.cpf.localeCompare(b.cpf))
+      }
+    }
+
+    return filtered
+  }
+
+  const filteredCustomers = getFilteredCustomers()
+
+  const baseColumns: ColumnsType<Customer> = [
+    {
+      title: 'Nome',
+      dataIndex: 'name',
+      key: 'name',
+      render: (name: string) => (
+        <Space size="middle" align="center">
+          <Avatar name={name} size={36} />
+          <div>
+            <div style={{ fontWeight: 500, fontSize: 14 }}>{name}</div>
+          </div>
+        </Space>
+      ),
+    },
+    {
+      title: 'CPF',
+      dataIndex: 'cpf',
+      key: 'cpf',
+      render: (cpf: string) => (
+        <Text type="secondary" style={{ fontSize: 13 }}>
+          {cpf}
+        </Text>
+      ),
+    },
+    {
+      title: 'E-mail',
+      dataIndex: 'email',
+      key: 'email',
+      render: (email: string) => (
+        <Text type="secondary" style={{ fontSize: 13 }}>
+          {email}
+        </Text>
+      ),
+    },
+    {
+      title: 'Telefone',
+      dataIndex: 'phoneNumber',
+      key: 'phoneNumber',
+      render: (phone: string) => (
+        <Text type="secondary" style={{ fontSize: 13 }}>
+          {phone}
+        </Text>
+      ),
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (status: boolean) => (
+        <StatusBadge status={status ? 'active' : 'inactive'} />
+      ),
+    },
+  ]
+
+  const columns: ColumnsType<Customer> = isAdmin
+    ? [
+        ...baseColumns,
+        {
+          title: 'Ações',
+          key: 'actions',
+          width: 100,
+          render: (_: unknown, record: Customer) => (
+            <Space size="small">
+              <Tooltip title="Editar">
+                <Button
+                  type="text"
+                  icon={<EditOutlined />}
+                  onClick={() => handleEdit(record)}
+                  style={{ color: isDark ? 'var(--app-base-text)' : undefined }}
+                />
+              </Tooltip>
+              <Tooltip title="Excluir">
+                <Button
+                  type="text"
+                  danger
+                  icon={<DeleteOutlined />}
+                  onClick={() => handleDelete(record)}
+                />
+              </Tooltip>
+            </Space>
+          ),
+        },
+      ]
+    : baseColumns
+
   return (
     <>
-      <Table<Customer> rowKey="id" columns={columns(handleEdit, handleDelete, isAdmin)} dataSource={customers} loading={loading} />
+      <PageHeader />
+
+      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '24px' }}>
+        <Input
+          placeholder="Buscar por nome, e-mail, CPF..."
+          prefix={<SearchOutlined />}
+          value={searchValue}
+          onChange={(e) => setSearchValue(e.target.value)}
+          allowClear
+          style={{
+            width: 300,
+            background: 'var(--app-surface)',
+            border: `1px solid ${token.colorBorderSecondary}`,
+          }}
+        />
+
+        <Select
+          placeholder="Status"
+          value={statusFilter || undefined}
+          onChange={setStatusFilter}
+          allowClear
+          style={{
+            width: 140,
+            background: token.colorBgContainer,
+          }}
+        >
+          <Option value="active">Ativo</Option>
+          <Option value="inactive">Inativo</Option>
+        </Select>
+
+        <Select
+          placeholder="Ordenar"
+          value={sortValue || undefined}
+          onChange={setSortValue}
+          allowClear
+          style={{
+            width: 140,
+            background: token.colorBgContainer,
+          }}
+        >
+          <Option value="name-asc">Nome (A-Z)</Option>
+          <Option value="name-desc">Nome (Z-A)</Option>
+          <Option value="cpf-asc">CPF</Option>
+        </Select>
+
+        <Button
+          icon={<ReloadOutlined />}
+          onClick={handleRefresh}
+          style={{
+            borderColor: token.colorBorderSecondary,
+            color: token.colorTextSecondary,
+          }}
+        >
+          Atualizar
+        </Button>
+
+        <Button
+          onClick={handleClearFilters}
+          style={{
+            borderColor: token.colorBorderSecondary,
+            color: token.colorTextSecondary,
+          }}
+        >
+          Limpar Filtros
+        </Button>
+      </div>
+
+      {filteredCustomers.length === 0 && !loading ? (
+        <EmptyState
+          title="Nenhum cliente encontrado"
+          description="Comece cadastrando seu primeiro cliente."
+          actionLabel="+ Novo Cliente"
+          onActionClick={handleOpenModal}
+        />
+      ) : (
+        <DataTable<Customer>
+          rowKey="id"
+          columns={columns}
+          dataSource={filteredCustomers}
+          loading={loading}
+          pagination={{
+            pageSize: 10,
+            showSizeChanger: true,
+            pageSizeOptions: ['10', '20', '50'],
+          }}
+        />
+      )}
       <Modal
         title={editingCustomer ? 'Editar Cliente' : 'Cadastrar Cliente'}
         open={modalOpen}
