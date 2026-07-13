@@ -1,5 +1,5 @@
 import React from 'react'
-import BrokerDashboard from '../../components/dashboards/BrokerDashboard'
+import BrokerDashboardV1 from '../Dashboard/BrokerDashboardV1'
 import ManagementDashboard from '../Dashboard/ManagementDashboard'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
@@ -12,7 +12,7 @@ const MainHome: React.FC = () => {
         return <ManagementDashboard />
     }
 
-    return user.profileType === ProfileType.BROKER ? <BrokerDashboard /> : <ManagementDashboard />
+    return user.profileType === ProfileType.BROKER ? <BrokerDashboardV1 /> : <ManagementDashboard />
 }
 
 export default MainHome
