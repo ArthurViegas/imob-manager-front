@@ -3,6 +3,12 @@ import { Table, Card, TableProps } from 'antd';
 import { useThemeMode } from '../../../../contexts/ThemeContext';
 import './DataTable.css';
 
+const customPaginationLocale = {
+  items_per_page: '',
+  jump_to_page: '',
+  page: '',
+};
+
 interface DataTableProps<T> extends Omit<TableProps<T>, 'pagination'> {
   pagination?: false | TableProps<T>['pagination'];
   showTotal?: boolean;
@@ -29,10 +35,11 @@ function DataTable<T extends object = any>({
   const paginationConfig = pagination === false ? false : {
     ...(pagination || {}),
     showTotal: showTotal ? (total: number, range: [number, number]) =>
-      `Mostrando: ${range[0]}–${range[1]} de ${total.toLocaleString()}`
+      `${range[0]}–${range[1]} de ${total.toLocaleString()}`
     : undefined,
     align: 'center' as const,
     position: ['bottomCenter'] as ['bottomCenter'],
+    locale: customPaginationLocale,
   };
 
   return (
