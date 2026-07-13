@@ -1,5 +1,6 @@
 import api from './api'
 import { Lead, LeadStatus } from '../types/lead'
+import { CivilStatus } from './customerService'
 
 export const getLeads = async (): Promise<Lead[]> => {
   const { data } = await api.get<Lead[]>('/leads')
@@ -51,9 +52,27 @@ export const rejectLead = async (id: string): Promise<Lead> => {
 }
 
 export interface GenerateSaleDTO {
+  // Sale information
   saleValue: number
   propertyId: string
   notes?: string
+
+  // Customer information (Lead Conversion). All optional: name/email/phoneNumber
+  // let the broker correct Lead data before the Customer is created; the remaining
+  // fields are the new Customer profile fields collected during conversion.
+  name?: string
+  email?: string
+  phoneNumber?: string
+  cpf?: string
+  birthDate?: string
+  civilStatus?: CivilStatus
+  profession?: string
+  employer?: string
+  monthlyIncome?: number
+  availableDownPayment?: number
+  hasDependents?: boolean
+  usesFGTS?: boolean
+  isFirstProperty?: boolean
 }
 
 export const generateSaleFromLead = async (id: string, body: GenerateSaleDTO): Promise<any> => {
