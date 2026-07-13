@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
-import { Form, Input, Button as AntButton, Modal, Collapse, Space, theme } from 'antd'
+import { Form, Input, Button as AntButton, Modal, theme } from 'antd'
 import { Box, Paper, Typography, Stack, useMediaQuery, useTheme } from '@mui/material'
-import { CaretDown, CaretUp, EnvelopeSimple, GlobeHemisphereWest, Lock, SlidersHorizontal } from '@phosphor-icons/react'
+import { EnvelopeSimple, Lock } from '@phosphor-icons/react'
 import logo from '../../../assets/logo.jpg'
 import { useAuth } from '../../../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
@@ -9,16 +9,14 @@ import { Toaster, toast } from 'react-hot-toast'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 
 const backgroundImage = 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80'
-const ADVANCED_KEY = 'advanced'
 
 const Login: React.FC = () => {
   const { token } = theme.useToken()
   const muiTheme = useTheme()
   const isTabletDown = useMediaQuery(muiTheme.breakpoints.down('md'))
-  const { login, loading, detectedTenantSlug } = useAuth()
+  const { login, loading } = useAuth()
   const [modalOpen, setModalOpen] = useState(false)
   const [recoverLoading, setRecoverLoading] = useState(false)
-  const [advancedOpen, setAdvancedOpen] = useState<string[]>(() => (detectedTenantSlug ? [] : [ADVANCED_KEY]))
   const { mode } = useThemeMode()
   const navigate = useNavigate()
   const cardRadius = muiTheme.spacing(muiTheme.shape.borderRadius as number * 3)
@@ -157,51 +155,14 @@ const Login: React.FC = () => {
                 style={{ width: '100%' }}
                 requiredMark={false}
                 onFinish={handleFinish}
-                initialValues={{ tenantSlug: detectedTenantSlug ?? 'portal' }}
+                initialValues={{ tenantSlug: 'portal' }}
               >
-                <Collapse
-                  ghost
-                  bordered={false}
-                  activeKey={advancedOpen}
-                  onChange={(keys) => {
-                    if (Array.isArray(keys)) {
-                      setAdvancedOpen(keys)
-                    } else {
-                      setAdvancedOpen(keys ? [keys] : [])
-                    }
-                  }}
-                  items={[{
-                    key: ADVANCED_KEY,
-                    label: (
-                      <Space size={6} align="center" style={{ fontWeight: 600, color: token.colorTextSecondary }}>
-                        <SlidersHorizontal size={16} weight="bold" />
-                        <span>Configurações avançadas</span>
-                      </Space>
-                    ),
-                    children: (
-                      <Form.Item
-                        label="Tenant (temporário)"
-                        name="tenantSlug"
-                        tooltip="Informe manualmente apenas se precisar substituir o tenant detectado"
-                        style={{ marginBottom: parseInt(sectionSpacing, 10) }}
-                      >
-                        <Input
-                          size="large"
-                          autoComplete="off"
-                          allowClear
-                          prefix={<GlobeHemisphereWest size={18} weight="bold" style={{ color: token.colorTextSecondary }} />}
-                          placeholder="Slug do tenant"
-                        />
-                      </Form.Item>
-                    ),
-                  }]}
-                  expandIcon={({ isActive }) => (
-                    <Box component="span" sx={{ color: token.colorTextSecondary, display: 'inline-flex', alignItems: 'center' }}>
-                      {isActive ? <CaretUp size={16} weight="bold" /> : <CaretDown size={16} weight="bold" />}
-                    </Box>
-                  )}
-                  style={{ marginBottom: sectionSpacing }}
-                />
+                <Form.Item
+                  name="tenantSlug"
+                  hidden
+                >
+                  <Input />
+                </Form.Item>
 
                 <Form.Item
                   label="E-mail *"
