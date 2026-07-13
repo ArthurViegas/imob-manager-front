@@ -44,7 +44,7 @@ const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
   const isExpanded = hovered && isInteractive
   const shouldShowLabel = alwaysShowLabel || isExpanded
   const isInline = variant === 'inline'
-  const showIcon = icon !== null
+  const showIcon = icon !== null || loading
 
   const buttonStyle: React.CSSProperties = {
     display: 'inline-flex',
