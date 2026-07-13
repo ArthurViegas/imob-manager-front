@@ -1,5 +1,14 @@
 import api from './api'
 
+export enum CivilStatus {
+  Single = 1,
+  Married = 2,
+  StableUnion = 3,
+  Divorced = 4,
+  Widowed = 5,
+  Other = 6
+}
+
 export interface Customer {
   id: string
   name: string
@@ -7,6 +16,17 @@ export interface Customer {
   email: string
   phoneNumber: string
   status: boolean
+  // Financial Information
+  monthlyIncome?: number
+  hasDependents?: boolean
+  availableDownPayment?: number
+  // Personal Profile
+  birthDate?: string
+  civilStatus?: CivilStatus
+  profession?: string
+  employer?: string
+  isFirstProperty?: boolean
+  usesFGTS?: boolean
 }
 
 export const getCustomers = async (): Promise<Customer[]> => {

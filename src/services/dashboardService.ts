@@ -185,3 +185,62 @@ export const getManagementDashboard = async (
   const { data } = await api.get<ManagementDashboard>(`/dashboard/management?${qs}`)
   return data
 }
+
+// ─── Broker Dashboard V1 ─────────────────────────────────────────────────────
+
+export interface BrokerKPI {
+  leadsReceivedThisMonth: number
+  leadsReceivedToday: number
+  leadsAccepted: number
+  acceptanceRate: number
+  salesThisMonth: number
+  monthlyGoalPercentage: number
+  expectedCommission: number
+  conversionRate: number
+  conversionRateVariation: number
+}
+
+export interface BrokerPerformance {
+  averageTicket: number
+  approvalRate: number
+  averageConversionTimeDays: number
+  monthlyGoalProgress: number
+  monthlySalesCount: number
+}
+
+export interface BrokerPriority {
+  type: string
+  count: number
+  label: string
+  icon: string
+  navigationPath: string
+}
+
+export interface RecentSale {
+  saleId: string
+  customerName: string
+  propertyName: string
+  saleValue: number
+  commission: number
+  status: string
+  saleDate: string
+}
+
+export interface BrokerDashboard {
+  kpIs: BrokerKPI
+  leadFunnel: FunnelStage[]
+  funnelSummary: FunnelSummary
+  performance: BrokerPerformance
+  leadStatusDistribution: CategoryDistribution[]
+  monthlySalesTrend: TrendData[]
+  priorities: BrokerPriority[]
+  recentSales: RecentSale[]
+}
+
+export const getBrokerDashboard = async (
+  params: ManagementDashboardFilters = {}
+): Promise<BrokerDashboard> => {
+  const qs = buildManagementQueryString(params)
+  const { data } = await api.get<BrokerDashboard>(`/dashboard/broker?${qs}`)
+  return data
+}
