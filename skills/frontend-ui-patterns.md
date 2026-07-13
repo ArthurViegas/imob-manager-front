@@ -510,16 +510,32 @@ Cross-cutting infrastructure:
 - `ThemeModeProvider` / `useThemeMode`
 - Ant Design token bridge (`AntdConfigBridge`)
 
+### FormSectionCard
+- Purpose: wrap a group of related form fields into an independent, elevated card (icon + title header), replacing divider-only section separation in create/edit modals.
+- Location: `src/App/components/forms/FormSectionCard.tsx`.
+- Behavior: rounded corners (14px), subtle border (`colorBorderSecondary`), `boxShadowTertiary`, circular icon badge (28px) tinted with `color` prop (defaults to `colorPrimary`).
+- When to use: any create/edit modal that groups fields into logical sections (e.g., Basic Info, Personal Profile, Financial Profile) and needs a "profile" feel instead of a flat CRUD form.
+- When not to use: single-purpose modals with fewer than ~4 fields, or inline filter bars where a full card header adds unnecessary weight.
+
+### ToggleFormItem
+- Purpose: render a boolean `Form.Item` as a label-left / switch-right row instead of spreading multiple `Switch` controls horizontally.
+- Location: `src/App/components/forms/ToggleFormItem.tsx`.
+- Behavior: uses `noStyle` on the underlying `Form.Item` so it can be embedded directly in a custom flex row; rows are separated by a bottom border for scanability.
+- When to use: any form with 2+ boolean toggles that benefit from vertical listing (financial/preferences sections).
+- When not to use: a single isolated boolean field (use a plain `Form.Item` + `Switch` instead).
+
 ---
 
 ## Screens to migrate to this design system
 
 Priority 1 (modals/forms):
 - `src/App/components/modais/CommissionForm.tsx`
-- `src/App/components/modais/CustomerForm.tsx`
-- `src/App/pages/Management/Customers.tsx` (embedded modal)
 - `src/App/pages/Management/Users.tsx` (embedded modal)
 - `src/App/pages/Properties/Companies.tsx` (embedded modal)
+
+Migrated to `FormSectionCard` / `ToggleFormItem` pattern:
+- `src/App/components/modais/CustomerForm.tsx`
+- `src/App/pages/Management/Customers.tsx` (embedded modal)
 
 Priority 2 (table consistency + actions):
 - `src/App/pages/Properties/Properties.tsx` (status tags and inline modal refinement)
@@ -583,6 +599,37 @@ Priority 3 (global consistency):
   - Responsive to container height prop
   - Dark-mode-first with appropriate shadows
   - Works with generic `StatusGroup` data structure
+
+9. `SteppedTabs` pattern
+- Multi-step form experience using Ant Design Steps component combined with hidden Tabs for content organization.
+- When to use: When a form has many logical sections that benefit from progressive disclosure (e.g., lead conversion with sale info + customer profile), when users need clear visual progress through a complex workflow, or when reducing cognitive load by showing one section at a time is beneficial.
+- When not to use: For simple forms with fewer than ~8 fields, when all sections need to be visible simultaneously for cross-field validation, or when rapid tab switching is the primary interaction pattern.
+- Implementation reference: `src/App/components/modais/LeadConversionModal.tsx`
+- Key requirements:
+  - Use Ant Design `Steps` component with `current` prop to show progress
+  - Use Ant Design `Tabs` with hidden tab bar (`tabBarStyle={{ display: 'none' }}`) for content organization
+  - Maintain single form instance across all tabs
+  - Footer should include navigation buttons (Previous/Next) and primary CTA only on final step
+  - Reset step state when modal opens
+  - Use semantic icons for each step matching the section content
+  - Dark-mode-first with theme tokens
+  - Keep form validation per-step or validate all on final submission
+
+10. Loading state pattern
+- Visual feedback for async operations (API calls, form submissions, data loading).
+- When to use: Whenever an async operation takes more than ~200ms to complete, including form submissions, data fetching, and any user-triggered API calls.
+- When not to use: For synchronous operations, instant state changes, or when the operation completes faster than human perception (~100ms).
+- Implementation reference: `src/App/components/FloatingActionButton/FloatingActionButton.tsx`
+- Key requirements:
+  - Always show loading state on the triggering element (button, form submit action)
+  - Disable the triggering element while loading to prevent duplicate submissions
+  - Use visual indicators (spinners, progress indicators) that are clearly visible
+  - For FloatingActionButton: ensure loading spinner shows even when icon is null
+  - For standard buttons: use Ant Design `loading` prop
+  - For forms: use Form `submitting` state or custom loading flag
+  - For data fetching: use Spin component or skeleton loaders for content areas
+  - Maintain loading state until the async operation completes (success or error)
+  - Provide error feedback when loading fails (via useUiFeedback hook)
 
 ---
 
