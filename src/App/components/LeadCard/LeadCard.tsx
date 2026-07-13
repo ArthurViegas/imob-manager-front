@@ -3,7 +3,7 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Info, Phone, Envelope, Calendar, User, Lock, Check, X } from '@phosphor-icons/react'
 import { Lead, LeadStatus, LeadSource, LEAD_SOURCE_LABELS } from '../../../types/lead'
-import { Spin } from 'antd'
+import { Spin, theme } from 'antd'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import 'dayjs/locale/pt-br'
@@ -32,6 +32,7 @@ interface LeadCardProps {
 }
 
 const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false }) => {
+  const { token } = theme.useToken()
   const {
     attributes,
     listeners,
@@ -81,8 +82,8 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
 
   const cardStyle: React.CSSProperties = {
     ...dndStyle,
-    background: 'var(--app-surface)',
-    border: isConverted ? '1px solid rgba(255, 122, 24, 0.3)' : '1px solid rgba(255, 255, 255, 0.08)',
+    background: token.colorBgContainer,
+    border: isConverted ? `1px solid ${token.colorPrimary}4D` : `1px solid ${token.colorBorderSecondary}`,
     borderRadius: '12px',
     padding: '16px',
     marginBottom: '12px',
@@ -110,7 +111,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
   const buttonStyle: React.CSSProperties = {
     background: 'transparent',
     border: 'none',
-    color: 'rgba(255, 255, 255, 0.5)',
+    color: token.colorTextSecondary,
     cursor: 'pointer',
     padding: '4px',
     borderRadius: '6px',
@@ -131,7 +132,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
     alignItems: 'center',
     gap: '8px',
     fontSize: '13px',
-    color: 'rgba(255, 255, 255, 0.7)',
+    color: token.colorText,
   }
 
   const sourceBadgeStyle: React.CSSProperties = {
@@ -148,7 +149,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
     alignItems: 'center',
     gap: '6px',
     fontSize: '12px',
-    color: 'rgba(255, 255, 255, 0.5)',
+    color: token.colorTextSecondary,
   }
 
   const brokerSectionStyle: React.CSSProperties = {
@@ -164,7 +165,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
     alignItems: 'center',
     gap: '8px',
     fontSize: '12px',
-    color: 'rgba(255, 255, 255, 0.4)',
+    color: token.colorTextSecondary,
   }
 
   const emailTextStyle: React.CSSProperties = {

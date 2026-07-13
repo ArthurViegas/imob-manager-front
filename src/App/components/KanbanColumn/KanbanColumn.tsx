@@ -1,6 +1,8 @@
 import React, { memo } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { theme } from 'antd'
+import { useThemeMode } from '../../../contexts/ThemeContext'
 import { Lead, LeadStatus, LEAD_STATUS_LABELS, LEAD_STATUS_COLORS } from '../../../types/lead'
 import LeadCard from '../LeadCard/LeadCard'
 
@@ -26,6 +28,9 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ status, leads, onEdit,
   const { setNodeRef, isOver } = useDroppable({
     id: status,
   })
+  const { token } = theme.useToken()
+  const { mode } = useThemeMode()
+  const isDark = mode === 'dark'
 
   const statusLabel = LEAD_STATUS_LABELS[status]
   const statusColor = LEAD_STATUS_COLORS[status]
@@ -37,15 +42,15 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ status, leads, onEdit,
     minWidth: '300px',
     maxWidth: '350px',
     height: '100%',
-    background: 'rgba(255, 255, 255, 0.02)',
+    background: isDark ? 'rgba(255, 255, 255, 0.02)' : token.colorFillTertiary,
     borderRadius: '12px',
-    border: isOver ? '1px solid rgba(255, 122, 24, 0.4)' : '1px solid rgba(255, 255, 255, 0.06)',
+    border: isOver ? `1px solid ${token.colorPrimary}66` : `1px solid ${token.colorBorderSecondary}`,
     padding: '16px',
     transition: 'all 0.2s ease',
   }
 
   if (isOver) {
-    columnStyle.background = 'rgba(255, 122, 24, 0.05)'
+    columnStyle.background = `${token.colorPrimary}0D`
   }
 
   const headerStyle: React.CSSProperties = {
@@ -54,7 +59,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ status, leads, onEdit,
     justifyContent: 'space-between',
     marginBottom: '16px',
     paddingBottom: '12px',
-    borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+    borderBottom: `1px solid ${token.colorBorderSecondary}`,
   }
 
   const headerLeftStyle: React.CSSProperties = {
@@ -81,8 +86,8 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ status, leads, onEdit,
   }
 
   const countBadgeStyle: React.CSSProperties = {
-    background: 'rgba(255, 255, 255, 0.08)',
-    color: 'rgba(255, 255, 255, 0.7)',
+    background: token.colorFillSecondary,
+    color: token.colorText,
     padding: '4px 10px',
     borderRadius: '16px',
     fontSize: '12px',

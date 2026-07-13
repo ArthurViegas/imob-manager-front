@@ -3,7 +3,7 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Calendar, User, Building, CheckCircle } from '@phosphor-icons/react'
 import { Sale, SaleStatus } from '../../../types/sale'
-import { Spin } from 'antd'
+import { Spin, theme } from 'antd'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import 'dayjs/locale/pt-br'
@@ -20,6 +20,7 @@ interface SaleCardProps {
 }
 
 const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = false, onGenerateCommission, generatingCommissionId }) => {
+  const { token } = theme.useToken()
   const {
     attributes,
     listeners,
@@ -53,12 +54,12 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
 
   const cardStyle: React.CSSProperties = {
     ...dndStyle,
-    background: 'var(--app-surface)',
-    border: isCompleted 
-      ? '1px solid rgba(82, 196, 26, 0.3)' 
-      : isCancelled 
+    background: token.colorBgContainer,
+    border: isCompleted
+      ? '1px solid rgba(82, 196, 26, 0.3)'
+      : isCancelled
         ? '1px solid rgba(245, 34, 45, 0.3)'
-        : '1px solid rgba(255, 255, 255, 0.08)',
+        : `1px solid ${token.colorBorderSecondary}`,
     borderRadius: '12px',
     padding: '16px',
     marginBottom: '12px',
@@ -89,7 +90,7 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
     alignItems: 'center',
     gap: '8px',
     fontSize: '13px',
-    color: 'rgba(255, 255, 255, 0.7)',
+    color: token.colorText,
   }
 
   const timeRowStyle: React.CSSProperties = {
@@ -97,7 +98,7 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
     alignItems: 'center',
     gap: '8px',
     fontSize: '12px',
-    color: 'rgba(255, 255, 255, 0.4)',
+    color: token.colorTextSecondary,
     marginTop: '4px',
   }
 
@@ -107,7 +108,7 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
     gap: '6px',
     marginTop: '12px',
     paddingTop: '12px',
-    borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+    borderTop: `1px solid ${token.colorBorderSecondary}`,
   }
 
   const badgeStyle: React.CSSProperties = {
@@ -141,7 +142,7 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
         </div>
 
         {sale.companyName && (
-          <div style={{ ...infoRowStyle, fontSize: '12px', color: 'rgba(255,255,255,0.45)' }}>
+          <div style={{ ...infoRowStyle, fontSize: '12px', color: token.colorTextSecondary }}>
             <span>🏢</span>
             <span>{sale.companyName}</span>
           </div>
