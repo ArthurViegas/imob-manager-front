@@ -42,6 +42,29 @@ export interface Lead {
   acceptedAt?: string
   createdAt: string
   updatedAt?: string
+  // Personal Information - stored as strings to preserve original values
+  gender?: string
+  ageRange?: string
+  city?: string
+  // Financial Information - stored as strings to preserve original values
+  incomeRange?: string
+  employmentType?: string
+  // Origin and Analysis Information - stored as strings to preserve original values
+  leadOrigin?: string
+  priority?: string
+  analysisStatus?: string
+  vgv?: string
+  analysisNotes?: string
+  // Property Information - stored as strings to preserve original values
+  builderName?: string
+  projectName?: string
+  brokerName?: string
+  // Visit Information
+  visitScheduled: boolean
+  visitDate?: string
+  leadReceivedDate?: string
+  // Analysis Completion timestamp
+  analysisCompletedAt?: string
 }
 
 export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
