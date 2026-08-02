@@ -4,7 +4,7 @@ import { roundCurrency } from "../../../common/helpers";
 
 interface InputMoneyProps {
   value?: number;
-  onChange: (value: number) => void;
+  onChange?: (value: number) => void;
   addonBefore?: string;
 }
 
@@ -37,7 +37,7 @@ const InputMoney: React.FC<InputMoneyProps> = ({ value = 0, onChange, addonBefor
     const roundedValue = roundCurrency(newValue);
 
     setDisplayValue(formatToBRL(roundedValue));
-    onChange(roundedValue);
+    onChange?.(roundedValue);
   };
 
   return (

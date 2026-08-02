@@ -8,6 +8,7 @@ import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import 'dayjs/locale/pt-br'
 import LeadAcceptanceCountdown from '../LeadCountdown/LeadAcceptanceCountdown'
+import { formatPhoneNumber } from '../../common/helpers'
 
 dayjs.extend(relativeTime)
 dayjs.locale('pt-br')
@@ -271,7 +272,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
         {lead.phoneNumber && (
           <div style={infoRowStyle}>
             <Phone size={14} weight="regular" />
-            <span>{lead.phoneNumber}</span>
+            <span>{formatPhoneNumber(lead.phoneNumber)}</span>
           </div>
         )}
 

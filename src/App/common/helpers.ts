@@ -54,3 +54,24 @@ export const formatCepInput = (value?: string | null): string => {
   const d = normalizeCep(value)
   return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d
 }
+
+export function toTitleCase(value?: string | null): string {
+  if (!value) return '-'
+  return value
+    .replace(/_/g, ' ')
+    .toLowerCase()
+    .split(' ')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
+}
+
+export function formatPhoneNumber(value?: string | null): string {
+  if (!value) return '-'
+  const digits = digitsOnly(value).replace(/^55/, '')
+  if (digits.length === 11) {
+    return digits.replace(/(\d{2})(\d{5})(\d{4})/, '($1)$2-$3')
+  } else if (digits.length === 10) {
+    return digits.replace(/(\d{2})(\d{4})(\d{4})/, '($1)$2-$3')
+  }
+  return value
+}
