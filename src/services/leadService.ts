@@ -79,3 +79,28 @@ export const generateSaleFromLead = async (id: string, body: GenerateSaleDTO): P
   const { data } = await api.post(`/leads/${id}/generate-sale`, body)
   return data
 }
+
+export interface UpdateLeadAnalysisDTO {
+  gender?: number
+  ageRange?: number
+  city?: number
+  incomeRange?: number
+  employmentType?: number
+  leadOrigin?: number
+  priority?: number
+  analysisStatus?: number
+  vgv?: string
+  analysisNotes?: string
+  builderName?: string
+  projectName?: string
+  cca?: string
+  visitScheduled: boolean
+  visitDate?: string
+  leadReceivedDate?: string
+}
+
+export const updateLeadAnalysis = async (id: string, body: UpdateLeadAnalysisDTO): Promise<Lead> => {
+  const { data } = await api.patch<Lead>(`/leads/${id}/analysis`, body)
+  return data
+}
+

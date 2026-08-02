@@ -1,8 +1,8 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
-import { Input, Select, Button, Modal, Descriptions, Tag, Empty, Spin, Form, message, theme } from 'antd'
-import { MagnifyingGlass, Funnel, Plus, ArrowRight } from '@phosphor-icons/react'
+import { Input, Select, Button, Modal, Descriptions, Tag, Empty, Spin, Form, message, theme, Row, Col, Typography } from 'antd'
+import { MagnifyingGlass, Funnel, Plus, ArrowRight, User as UserIcon, Briefcase, CurrencyDollar, Building, House } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
 import { Lead, LeadStatus, LeadSource, LEAD_STATUS_LABELS, LEAD_SOURCE_LABELS } from '../../../types/lead'
 import { getLeads, updateLeadStatus, convertLeadToCustomer, generateSaleFromLead, updateLead, acceptLead, rejectLead, type GenerateSaleDTO } from '../../../services/leadService'
@@ -15,8 +15,11 @@ import KanbanColumn from '../../components/KanbanColumn/KanbanColumn'
 import LeadCard from '../../components/LeadCard/LeadCard'
 import LeadFormModal from '../../components/modais/LeadFormModal'
 import LeadConversionModal from '../../components/modais/LeadConversionModal'
+import FormSectionCard from '../../components/forms/FormSectionCard'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useAuth } from '../../../contexts/AuthContext'
+import { getLabelFromValue } from '../../constants/leadConstants'
+import { toTitleCase } from '../../common/helpers'
 import dayjs from 'dayjs'
 import 'dayjs/locale/pt-br'
 
@@ -52,9 +55,7 @@ const LeadsKanban: React.FC = () => {
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
   const [editModalOpen, setEditModalOpen] = useState(false)
-  const [isEditing, setIsEditing] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [editDraft, setEditDraft] = useState<Lead | null>(null)
+  const [editingLead, setEditingLead] = useState<Lead | null>(null)
   const [convertingLeadId, setConvertingLeadId] = useState<string | null>(null)
   const [generateSaleModalOpen, setGenerateSaleModalOpen] = useState(false)
   const [generatingSale, setGeneratingSale] = useState(false)
@@ -299,6 +300,13 @@ const LeadsKanban: React.FC = () => {
       return
     }
 
+    // Intercept any status → UnderAnalysis: open the Edit modal instead
+    if (targetStatus === LeadStatus.UnderAnalysis) {
+      setSelectedLead(activeLead)
+      setEditModalOpen(true)
+      return
+    }
+
     if (Number.isNaN(targetStatus)) return
 
     const activeIndex = leads.findIndex((l) => l.id === activeId)
@@ -367,29 +375,12 @@ const LeadsKanban: React.FC = () => {
 
   const handleViewDetails = (lead: Lead) => {
     setSelectedLead(lead)
-    setEditDraft(null)
     setDetailsModalOpen(true)
   }
 
   const handleEdit = (lead: Lead) => {
-    setSelectedLead(lead)
+    setEditingLead(lead)
     setEditModalOpen(true)
-  }
-
-  const handleSaveDetails = async () => {
-    if (!selectedLead || !editDraft) return
-    setSaving(true)
-    try {
-      await updateLead(selectedLead.id, editDraft)
-      message.success('Lead atualizado com sucesso!')
-      setIsEditing(false)
-      setEditDraft(null)
-      await loadLeads()
-    } catch (error) {
-      message.error('Erro ao atualizar lead')
-    } finally {
-      setSaving(false)
-    }
   }
 
   const canConvert = (lead: Lead) => {
@@ -587,171 +578,279 @@ const LeadsKanban: React.FC = () => {
 
       <Modal
         open={detailsModalOpen}
-        onCancel={() => {
-          setDetailsModalOpen(false)
-          setIsEditing(false)
-          setEditDraft(null)
-        }}
-        footer={
-          isEditing ? (
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <Button onClick={() => { setIsEditing(false); setEditDraft(null) }}>Cancelar</Button>
-              <Button type="primary" onClick={handleSaveDetails} loading={saving}>
-                Salvar
-              </Button>
-            </div>
-          ) : (
-            <Button type="primary" onClick={() => { setEditDraft(selectedLead ? { ...selectedLead } : null); setIsEditing(true) }}>Editar</Button>
-          )
-        }
-        width={600}
+        onCancel={() => setDetailsModalOpen(false)}
+        footer={[
+          <Button key="cancel" onClick={() => setDetailsModalOpen(false)}>
+            Fechar
+          </Button>,
+          <Button key="edit" type="primary" onClick={() => handleEdit(selectedLead!)}>
+            Editar
+          </Button>,
+        ]}
+        width={800}
         title="Detalhes do Lead"
+        style={{ maxHeight: '90vh' }}
+        styles={{ body: { maxHeight: 'calc(90vh - 120px)', overflowY: 'auto' } }}
       >
         {selectedLead && (
           <>
-            <Descriptions column={1} bordered>
-              <Descriptions.Item label="Nome">
-                {isEditing && editDraft ? (
-                  <Input 
-                    value={editDraft.name} 
-                    onChange={(e) => setEditDraft({ ...editDraft, name: e.target.value })}
-                  />
-                ) : (
-                  selectedLead.name
-                )}
-              </Descriptions.Item>
-              <Descriptions.Item label="Telefone">
-                {isEditing && editDraft ? (
-                  <Input 
-                    value={editDraft.phoneNumber || ''}
-                    onChange={(e) => setEditDraft({ ...editDraft, phoneNumber: e.target.value })}
-                  />
-                ) : (
-                  selectedLead.phoneNumber || '-'
-                )}
-              </Descriptions.Item>
-              <Descriptions.Item label="E-mail">
-                {isEditing && editDraft ? (
-                  <Input 
-                    value={editDraft.email || ''}
-                    onChange={(e) => setEditDraft({ ...editDraft, email: e.target.value })}
-                  />
-                ) : (
-                  selectedLead.email || '-'
-                )}
-              </Descriptions.Item>
-              <Descriptions.Item label="Origem">
-                {isEditing && editDraft ? (
-                  <Select 
-                    value={editDraft.source}
-                    style={{ width: '100%' }}
-                    onChange={(value) => setEditDraft({ ...editDraft, source: value })}
-                  >
-                    {Object.entries(LEAD_SOURCE_LABELS).map(([value, label]) => (
-                      <Select.Option key={value} value={parseInt(value)}>
-                        {label}
-                      </Select.Option>
-                    ))}
-                  </Select>
-                ) : (
-                  <Tag color="orange">{LEAD_SOURCE_LABELS[selectedLead.source]}</Tag>
-                )}
-              </Descriptions.Item>
-              <Descriptions.Item label="Status">
-                {isEditing && editDraft ? (
-                  <Select 
-                    value={editDraft.status}
-                    style={{ width: '100%' }}
-                    onChange={(value) => setEditDraft({ ...editDraft, status: value })}
-                  >
-                    {Object.entries(LEAD_STATUS_LABELS).map(([value, label]) => (
-                      <Select.Option key={value} value={parseInt(value)}>
-                        {label}
-                      </Select.Option>
-                    ))}
-                  </Select>
-                ) : (
-                  <Tag color="blue">{LEAD_STATUS_LABELS[selectedLead.status]}</Tag>
-                )}
-              </Descriptions.Item>
-              <Descriptions.Item label="Corretor Responsável">
-                {isEditing && editDraft ? (
-                  <Select 
-                    value={editDraft.assignedBrokerId ?? null}
-                    allowClear
-                    showSearch
-                    optionLabelProp="label"
-                    style={{ width: '100%' }}
-                    placeholder="Selecione um corretor"
-                    onChange={(value) => setEditDraft({ ...editDraft, assignedBrokerId: value ?? undefined })}
-                    filterOption={(input, option) =>
-                      String(option?.label ?? '').toLowerCase().includes(input.toLowerCase())
-                    }
-                  >
-                    {brokers.map((broker) => (
-                      <Select.Option key={broker.id} value={broker.id} label={broker.name}>
-                        {broker.name}
-                      </Select.Option>
-                    ))}
-                  </Select>
-                ) : (
-                  selectedLead.assignedBrokerId ? (
-                    <Tag color="blue">{resolveBrokerName(selectedLead ?? undefined) ?? 'Corretor atribuído'}</Tag>
-                  ) : (
-                    <Tag color="default">Sem corretor atribuído</Tag>
-                  )
-                )}
-              </Descriptions.Item>
-              <Descriptions.Item label="Notas">
-                {isEditing && editDraft ? (
-                  <Input.TextArea 
-                    value={editDraft.notes || ''}
-                    rows={3}
-                    onChange={(e) => setEditDraft({ ...editDraft, notes: e.target.value })}
-                  />
-                ) : (
-                  selectedLead.notes || '-'
-                )}
-              </Descriptions.Item>
-              <Descriptions.Item label="Cliente">
-                {selectedLead.customerId ? (
-                  <Tag color="green">{selectedLead.customerName || 'Cliente'}</Tag>
-                ) : (
-                  <Tag color="default">Não</Tag>
-                )}
-              </Descriptions.Item>
-              <Descriptions.Item label="Venda Gerada">
-                {selectedLead.saleId ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <Tag color="green" icon={<span>🏠</span>}>
-                        Venda Criada
-                      </Tag>
-                      <span style={{ fontSize: '12px', color: token.colorTextSecondary }}>
-                        #{selectedLead.saleId.slice(0, 8)}
-                      </span>
-                    </div>
-                    <Button
-                      type="link"
-                      size="small"
-                      icon={<ArrowRight size={14} />}
-                      onClick={() => navigate('/vendas/kanban')}
-                      style={{ padding: 0, height: 'auto', color: '#52c41a' }}
-                    >
-                      Abrir no Pipeline de Vendas
-                    </Button>
+            <FormSectionCard
+              icon={<UserIcon size={16} />}
+              title="Informações Pessoais"
+              color="#FF7A18"
+            >
+              <Row gutter={16}>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Nome</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.name}</div>
                   </div>
-                ) : (
-                  <Tag color="default">Não</Tag>
-                )}
-              </Descriptions.Item>
-              <Descriptions.Item label="Criado em">
-                {dayjs(selectedLead.createdAt).format('DD/MM/YYYY HH:mm')}
-              </Descriptions.Item>
-              <Descriptions.Item label="Atualizado em">
-                {selectedLead.updatedAt ? dayjs(selectedLead.updatedAt).format('DD/MM/YYYY HH:mm') : '-'}
-              </Descriptions.Item>
-            </Descriptions>
+                </Col>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Telefone</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.phoneNumber || '-'}</div>
+                  </div>
+                </Col>
+              </Row>
+
+              <Row gutter={16} style={{ marginTop: '16px' }}>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>E-mail</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.email || '-'}</div>
+                  </div>
+                </Col>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Origem</Typography.Text>
+                    <div style={{ marginTop: '4px' }}>
+                      <Tag color="orange">{LEAD_SOURCE_LABELS[selectedLead.source]}</Tag>
+                    </div>
+                  </div>
+                </Col>
+              </Row>
+
+              <Row gutter={16} style={{ marginTop: '16px' }}>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Gênero</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{toTitleCase(selectedLead.gender) || '-'}</div>
+                  </div>
+                </Col>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Faixa Etária</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.ageRange || '-'}</div>
+                  </div>
+                </Col>
+              </Row>
+
+              <Row gutter={16} style={{ marginTop: '16px' }}>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Cidade</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{toTitleCase(selectedLead.city) || '-'}</div>
+                  </div>
+                </Col>
+              </Row>
+            </FormSectionCard>
+
+            <FormSectionCard
+              icon={<CurrencyDollar size={16} />}
+              title="Informações Financeiras"
+              color="#52C41A"
+            >
+              <Row gutter={16}>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Renda</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.incomeRange || '-'}</div>
+                  </div>
+                </Col>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Tipo de Emprego</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.employmentType || '-'}</div>
+                  </div>
+                </Col>
+              </Row>
+            </FormSectionCard>
+
+            <FormSectionCard
+              icon={<Briefcase size={16} />}
+              title="Origem e Análise"
+              color="#722ED1"
+            >
+              <Row gutter={16}>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Origem do Lead</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{toTitleCase(selectedLead.leadOrigin) || '-'}</div>
+                  </div>
+                </Col>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Prioridade</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{toTitleCase(selectedLead.priority) || '-'}</div>
+                  </div>
+                </Col>
+              </Row>
+
+              <Row gutter={16} style={{ marginTop: '16px' }}>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Status</Typography.Text>
+                    <div style={{ marginTop: '4px' }}>
+                      <Tag color="blue">{LEAD_STATUS_LABELS[selectedLead.status]}</Tag>
+                    </div>
+                  </div>
+                </Col>
+              </Row>
+            </FormSectionCard>
+
+            <FormSectionCard
+              icon={<Building size={16} />}
+              title="Informações do Empreendimento"
+              color="#FA8C16"
+            >
+              <Row gutter={16}>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Construtora</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.builderName || '-'}</div>
+                  </div>
+                </Col>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Empreendimento</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.projectName || '-'}</div>
+                  </div>
+                </Col>
+              </Row>
+
+              <Row gutter={16} style={{ marginTop: '16px' }}>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>VGV</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.vgv ? `R$ ${selectedLead.vgv}` : '-'}</div>
+                  </div>
+                </Col>
+              </Row>
+            </FormSectionCard>
+
+            <FormSectionCard
+              icon={<House size={16} />}
+              title="Informações Adicionais"
+              color="#1890FF"
+            >
+              <Row gutter={16}>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Corretor Responsável</Typography.Text>
+                    <div style={{ marginTop: '4px' }}>
+                      {selectedLead.assignedBrokerId ? (
+                        <Tag color="blue">{resolveBrokerName(selectedLead ?? undefined) ?? 'Corretor atribuído'}</Tag>
+                      ) : (
+                        <Tag color="default">Sem corretor atribuído</Tag>
+                      )}
+                    </div>
+                  </div>
+                </Col>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>CCA</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.cca || '-'}</div>
+                  </div>
+                </Col>
+              </Row>
+
+              <Row gutter={16} style={{ marginTop: '16px' }}>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Cliente</Typography.Text>
+                    <div style={{ marginTop: '4px' }}>
+                      {selectedLead.customerId ? (
+                        <Tag color="green">{selectedLead.customerName || 'Cliente'}</Tag>
+                      ) : (
+                        <Tag color="default">Não</Tag>
+                      )}
+                    </div>
+                  </div>
+                </Col>
+              </Row>
+
+              <Row gutter={16} style={{ marginTop: '16px' }}>
+                <Col span={24}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Notas</Typography.Text>
+                    <div style={{ fontSize: '14px', marginTop: '4px', whiteSpace: 'pre-wrap' }}>
+                      {selectedLead.notes && typeof selectedLead.notes === 'string' ? selectedLead.notes : '-'}
+                    </div>
+                  </div>
+                </Col>
+              </Row>
+
+              <Row gutter={16} style={{ marginTop: '16px' }}>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Data que Recebeu o Lead</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
+                      {selectedLead.leadReceivedDate ? dayjs(selectedLead.leadReceivedDate).format('DD/MM/YYYY') : '-'}
+                    </div>
+                  </div>
+                </Col>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Venda Gerada</Typography.Text>
+                    <div style={{ marginTop: '4px' }}>
+                      {selectedLead.saleId ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <Tag color="green" icon={<span>🏠</span>}>
+                              Venda Criada
+                            </Tag>
+                            <span style={{ fontSize: '12px', color: token.colorTextSecondary }}>
+                              #{selectedLead.saleId.slice(0, 8)}
+                            </span>
+                          </div>
+                          <Button
+                            type="link"
+                            size="small"
+                            icon={<ArrowRight size={14} />}
+                            onClick={() => navigate('/vendas/kanban')}
+                            style={{ padding: 0, height: 'auto', color: '#52c41a' }}
+                          >
+                            Abrir no Pipeline de Vendas
+                          </Button>
+                        </div>
+                      ) : (
+                        <Tag color="default">Não</Tag>
+                      )}
+                    </div>
+                  </div>
+                </Col>
+              </Row>
+
+              <Row gutter={16} style={{ marginTop: '16px' }}>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Criado em</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
+                      {dayjs(selectedLead.createdAt).format('DD/MM/YYYY HH:mm')}
+                    </div>
+                  </div>
+                </Col>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Atualizado em</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
+                      {selectedLead.updatedAt ? dayjs(selectedLead.updatedAt).format('DD/MM/YYYY HH:mm') : '-'}
+                    </div>
+                  </div>
+                </Col>
+              </Row>
+            </FormSectionCard>
           </>
         )}
       </Modal>
@@ -761,9 +860,10 @@ const LeadsKanban: React.FC = () => {
         onCancel={() => setEditModalOpen(false)}
         onSaved={async (updatedLead) => {
           await loadLeads()
-          setSelectedLead(updatedLead)
+          setDetailsModalOpen(false)
+          setEditingLead(null)
         }}
-        initialValues={selectedLead || undefined}
+        initialValues={editingLead || undefined}
       />
 
       <LeadConversionModal
