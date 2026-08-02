@@ -59,6 +59,7 @@ export interface Lead {
   builderName?: string
   projectName?: string
   brokerName?: string
+  cca?: string
   // Visit Information
   visitScheduled: boolean
   visitDate?: string

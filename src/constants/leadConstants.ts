@@ -117,6 +117,16 @@ export const BUILDER_NAME_OPTIONS = [
   { value: 'AVULSO', label: 'Avulso' },
 ]
 
+export const CCA_OPTIONS = [
+  { value: 'H2', label: 'H2' },
+  { value: 'EVERTON', label: 'Everton' },
+  { value: 'PRIORIZA', label: 'Prioriza' },
+  { value: 'REALIZAR', label: 'Realizar' },
+  { value: 'CENTRO', label: 'Centro' },
+  { value: 'CASA_NOVA', label: 'Casa Nova' },
+  { value: 'CONSTRUTORA', label: 'Construtora' },
+]
+
 // Helper functions to get label from value
 export const getLabelFromValue = (options: Array<{ value: string; label: string }>, value: string | undefined): string => {
   if (!value) return '-'
