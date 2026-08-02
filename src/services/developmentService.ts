@@ -1,4 +1,4 @@
-import axios from 'axios'
+import api from './api'
 import type { Company } from './companyService'
 
 export interface Development {
@@ -10,13 +10,6 @@ export interface Development {
   commissionPercent: number
   status: boolean
 }
-
-const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'https://localhost:7121/api',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-})
 
 export const getDevelopments = async (): Promise<Development[]> => {
   const { data } = await api.get<Development[]>('/developments')

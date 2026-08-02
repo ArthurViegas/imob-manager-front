@@ -1,5 +1,5 @@
 import { Outlet } from "react-router-dom";
-import { Buildings, Factory, Users, User, CurrencyDollar, ChartLine, Kanban, CheckCircle, CirclesThree } from "@phosphor-icons/react";
+import { Buildings, Factory, Users, User, CurrencyDollar, ChartLine, Kanban, CheckCircle, CirclesThree, FolderOpen } from "@phosphor-icons/react";
 import type { RouteType } from "./config";
 import UsersManagement from "../App/pages/Management/Users";
 import LeadDistribution from "../App/pages/Management/LeadDistribution";
@@ -9,6 +9,7 @@ import Properties from "../App/pages/Properties/Properties";
 import Customers from "../App/pages/Management/Customers";
 import Commissions from "../App/pages/Commissions/Commissions";
 import LeadsKanban from "../App/pages/Leads/LeadsKanban";
+import LeadsManagement from "../App/pages/Management/Leads";
 import SalesKanban from "../App/pages/Sales/SalesKanban";
 
 
@@ -148,6 +149,16 @@ const AppRoutes: RouteType[] = [
                 sidebarProps: {
                     displayText: "Distribuição de Leads",
                     icon: <CirclesThree size={20} weight="regular" />,
+                },
+            },
+            {
+                path: "/administracao/leads",
+                state: "administracao.leads",
+                element: <LeadsManagement />,
+                group: "GESTÃO",
+                sidebarProps: {
+                    displayText: "Leads",
+                    icon: <FolderOpen size={20} weight="regular" />,
                 },
             },
         ],

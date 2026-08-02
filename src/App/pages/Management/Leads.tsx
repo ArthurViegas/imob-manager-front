@@ -31,6 +31,8 @@ import { PageHeader, DataTable, Avatar, EmptyState } from '../../components/mana
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import FormSectionCard from '../../components/forms/FormSectionCard'
 import ToggleFormItem from '../../components/forms/ToggleFormItem'
+import { DescriptionsWithBetterContrast } from '../../components/DescriptionsWithBetterContrast'
+import { LeadDetailsGrid } from '../../components/LeadDetailsGrid'
 import dayjs from 'dayjs'
 
 const { Text } = Typography
@@ -91,6 +93,7 @@ const LeadsManagement: React.FC = () => {
   }
 
   const handleViewDetails = (lead: Lead) => {
+    console.log('handleViewDetails chamado com lead:', lead)
     setSelectedLead(lead)
     setDetailsModalOpen(true)
   }
@@ -173,7 +176,7 @@ const LeadsManagement: React.FC = () => {
       dataIndex: 'name',
       key: 'name',
       render: (name: string) => (
-        <Space size="middle" align="center">
+        <Space size="middle" align="center" style={{ cursor: 'pointer' }}>
           <Avatar name={name} size={36} />
           <div>
             <div style={{ fontWeight: 500, fontSize: 14 }}>{name}</div>
@@ -364,6 +367,16 @@ const LeadsManagement: React.FC = () => {
             showSizeChanger: true,
             pageSizeOptions: ['10', '20', '50'],
           }}
+          onRow={(record: Lead) => {
+            console.log('onRow chamado para lead:', record.id)
+            return {
+              onClick: () => {
+                console.log('onClick disparado para lead:', record.id)
+                handleViewDetails(record)
+              },
+              style: { cursor: 'pointer' },
+            }
+          }}
         />
       )}
 
@@ -396,108 +409,115 @@ const LeadsManagement: React.FC = () => {
         }}
       >
         {selectedLead && (
-          <>
-            <Descriptions title="Informações Básicas" bordered column={2} size="small">
-              <Descriptions.Item label="Nome">{selectedLead.name}</Descriptions.Item>
-              <Descriptions.Item label="E-mail">{selectedLead.email || '-'}</Descriptions.Item>
-              <Descriptions.Item label="Telefone">{selectedLead.phoneNumber || '-'}</Descriptions.Item>
-              <Descriptions.Item label="Status">
-                <Tag color={LEAD_STATUS_COLORS[selectedLead.status]}>
-                  {LEAD_STATUS_LABELS[selectedLead.status]}
-                </Tag>
-              </Descriptions.Item>
-              <Descriptions.Item label="Corretor">{selectedLead.assignedBrokerName || '-'}</Descriptions.Item>
-              <Descriptions.Item label="Cliente">
-                {selectedLead.customerName ? (
-                  <Tag color="green">{selectedLead.customerName}</Tag>
-                ) : (
-                  <Tag>Não</Tag>
-                )}
-              </Descriptions.Item>
-            </Descriptions>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+            <LeadDetailsGrid
+              title="Informações Básicas"
+              fields={[
+                { label: 'Nome', value: selectedLead.name },
+                { label: 'E-mail', value: selectedLead.email || '-' },
+                { label: 'Telefone', value: selectedLead.phoneNumber || '-' },
+                {
+                  label: 'Status',
+                  value: (
+                    <Tag color={LEAD_STATUS_COLORS[selectedLead.status]}>
+                      {LEAD_STATUS_LABELS[selectedLead.status]}
+                    </Tag>
+                  ),
+                },
+                { label: 'Corretor', value: selectedLead.assignedBrokerName || '-' },
+                {
+                  label: 'Cliente',
+                  value: selectedLead.customerName ? (
+                    <Tag color="green">{selectedLead.customerName}</Tag>
+                  ) : (
+                    <Tag>Não</Tag>
+                  ),
+                },
+              ]}
+            />
 
-            <Divider>Informações Pessoais</Divider>
-            <Descriptions bordered column={2} size="small">
-              <Descriptions.Item label="Gênero">
-                {getLabelFromValue(GENDER_OPTIONS, selectedLead.gender)}
-              </Descriptions.Item>
-              <Descriptions.Item label="Faixa Etária">
-                {getLabelFromValue(AGE_RANGE_OPTIONS, selectedLead.ageRange)}
-              </Descriptions.Item>
-              <Descriptions.Item label="Cidade">
-                {getLabelFromValue(CITY_OPTIONS, selectedLead.city)}
-              </Descriptions.Item>
-            </Descriptions>
+            <LeadDetailsGrid
+              title="Informações Pessoais"
+              fields={[
+                { label: 'Gênero', value: getLabelFromValue(GENDER_OPTIONS, selectedLead.gender) },
+                { label: 'Faixa Etária', value: getLabelFromValue(AGE_RANGE_OPTIONS, selectedLead.ageRange) },
+                { label: 'Cidade', value: getLabelFromValue(CITY_OPTIONS, selectedLead.city) },
+              ]}
+            />
 
-            <Divider>Informações Financeiras</Divider>
-            <Descriptions bordered column={2} size="small">
-              <Descriptions.Item label="Faixa de Renda">
-                {getLabelFromValue(INCOME_RANGE_OPTIONS, selectedLead.incomeRange)}
-              </Descriptions.Item>
-              <Descriptions.Item label="Tipo de Atuação">
-                {getLabelFromValue(EMPLOYMENT_TYPE_OPTIONS, selectedLead.employmentType)}
-              </Descriptions.Item>
-            </Descriptions>
+            <LeadDetailsGrid
+              title="Informações Financeiras"
+              fields={[
+                { label: 'Faixa de Renda', value: getLabelFromValue(INCOME_RANGE_OPTIONS, selectedLead.incomeRange) },
+                { label: 'Tipo de Atuação', value: getLabelFromValue(EMPLOYMENT_TYPE_OPTIONS, selectedLead.employmentType) },
+              ]}
+            />
 
-            <Divider>Origem e Análise</Divider>
-            <Descriptions bordered column={2} size="small">
-              <Descriptions.Item label="Origem do Lead">
-                {getLabelFromValue(LEAD_ORIGIN_OPTIONS, selectedLead.leadOrigin)}
-              </Descriptions.Item>
-              <Descriptions.Item label="Prioridade">
-                {selectedLead.priority !== undefined ? (
-                  <Tag color={PRIORITY_COLORS[selectedLead.priority] || 'default'}>
-                    {getLabelFromValue(PRIORITY_OPTIONS, selectedLead.priority)}
-                  </Tag>
-                ) : (
-                  '-'
-                )}
-              </Descriptions.Item>
-              <Descriptions.Item label="Status da Análise">
-                {getLabelFromValue(ANALYSIS_STATUS_OPTIONS, selectedLead.analysisStatus)}
-              </Descriptions.Item>
-              <Descriptions.Item label="VGV">{selectedLead.vgv || '-'}</Descriptions.Item>
-              <Descriptions.Item label="Observações da Análise" span={2}>
-                {selectedLead.analysisNotes || '-'}
-              </Descriptions.Item>
-            </Descriptions>
+            <LeadDetailsGrid
+              title="Origem e Análise"
+              fields={[
+                { label: 'Origem do Lead', value: getLabelFromValue(LEAD_ORIGIN_OPTIONS, selectedLead.leadOrigin) },
+                {
+                  label: 'Prioridade',
+                  value:
+                    selectedLead.priority !== undefined ? (
+                      <Tag color={PRIORITY_COLORS[selectedLead.priority] || 'default'}>
+                        {getLabelFromValue(PRIORITY_OPTIONS, selectedLead.priority)}
+                      </Tag>
+                    ) : (
+                      '-'
+                    ),
+                },
+                { label: 'Status da Análise', value: getLabelFromValue(ANALYSIS_STATUS_OPTIONS, selectedLead.analysisStatus) },
+                { label: 'VGV', value: selectedLead.vgv || '-' },
+                {
+                  label: 'Observações da Análise',
+                  value: selectedLead.analysisNotes || '-',
+                  span: 2,
+                },
+              ]}
+            />
 
-            <Divider>Informações do Imóvel</Divider>
-            <Descriptions bordered column={2} size="small">
-              <Descriptions.Item label="Construtora">
-                {getLabelFromValue(BUILDER_NAME_OPTIONS, selectedLead.builderName)}
-              </Descriptions.Item>
-              <Descriptions.Item label="Empreendimento">{selectedLead.projectName || '-'}</Descriptions.Item>
-              <Descriptions.Item label="Corretor do Imóvel">{selectedLead.brokerName || '-'}</Descriptions.Item>
-            </Descriptions>
+            <LeadDetailsGrid
+              title="Informações do Imóvel"
+              fields={[
+                { label: 'Construtora', value: getLabelFromValue(BUILDER_NAME_OPTIONS, selectedLead.builderName) },
+                { label: 'Empreendimento', value: selectedLead.projectName || '-' },
+                { label: 'Corretor do Imóvel', value: selectedLead.brokerName || '-' },
+              ]}
+            />
 
-            <Divider>Informações de Visita</Divider>
-            <Descriptions bordered column={2} size="small">
-              <Descriptions.Item label="Visita Agendada">
-                {selectedLead.visitScheduled ? 'Sim' : 'Não'}
-              </Descriptions.Item>
-              <Descriptions.Item label="Data da Visita">
-                {selectedLead.visitDate ? dayjs(selectedLead.visitDate).format('DD/MM/YYYY HH:mm') : '-'}
-              </Descriptions.Item>
-              <Descriptions.Item label="Data que Recebeu o Lead">
-                {selectedLead.leadReceivedDate ? dayjs(selectedLead.leadReceivedDate).format('DD/MM/YYYY HH:mm') : '-'}
-              </Descriptions.Item>
-              <Descriptions.Item label="Análise Concluída em">
-                {selectedLead.analysisCompletedAt ? dayjs(selectedLead.analysisCompletedAt).format('DD/MM/YYYY HH:mm') : '-'}
-              </Descriptions.Item>
-            </Descriptions>
+            <LeadDetailsGrid
+              title="Informações de Visita"
+              fields={[
+                { label: 'Visita Agendada', value: selectedLead.visitScheduled ? 'Sim' : 'Não' },
+                {
+                  label: 'Data da Visita',
+                  value: selectedLead.visitDate ? dayjs(selectedLead.visitDate).format('DD/MM/YYYY HH:mm') : '-',
+                },
+                {
+                  label: 'Data que Recebeu o Lead',
+                  value: selectedLead.leadReceivedDate ? dayjs(selectedLead.leadReceivedDate).format('DD/MM/YYYY HH:mm') : '-',
+                },
+                {
+                  label: 'Análise Concluída em',
+                  value: selectedLead.analysisCompletedAt ? dayjs(selectedLead.analysisCompletedAt).format('DD/MM/YYYY HH:mm') : '-',
+                },
+              ]}
+            />
 
-            <Divider>Outras Informações</Divider>
-            <Descriptions bordered column={2} size="small">
-              <Descriptions.Item label="Notas">{selectedLead.notes || '-'}</Descriptions.Item>
-              <Descriptions.Item label="Criado em">
-                {dayjs(selectedLead.createdAt).format('DD/MM/YYYY HH:mm')}
-              </Descriptions.Item>
-              <Descriptions.Item label="Atualizado em">
-                {selectedLead.updatedAt ? dayjs(selectedLead.updatedAt).format('DD/MM/YYYY HH:mm') : '-'}
-              </Descriptions.Item>
-            </Descriptions>
-          </>
+            <LeadDetailsGrid
+              title="Outras Informações"
+              fields={[
+                { label: 'Notas', value: selectedLead.notes || '-', span: 2 },
+                { label: 'Criado em', value: dayjs(selectedLead.createdAt).format('DD/MM/YYYY HH:mm') },
+                {
+                  label: 'Atualizado em',
+                  value: selectedLead.updatedAt ? dayjs(selectedLead.updatedAt).format('DD/MM/YYYY HH:mm') : '-',
+                },
+              ]}
+            />
+          </div>
         )}
       </Modal>
 

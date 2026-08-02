@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useState, useMemo } from 'react'
 import {
   Modal,
   Form,
@@ -6,13 +6,12 @@ import {
   Select,
   Row,
   Col,
-  Divider,
   Typography,
   Checkbox,
   DatePicker,
   Button,
-  Space,
 } from 'antd'
+import { User as UserIcon, Briefcase, CurrencyDollar, Building, House } from '@phosphor-icons/react'
 import dayjs from 'dayjs'
 import { Lead } from '../../../types/lead'
 import {
@@ -23,12 +22,13 @@ import {
   EMPLOYMENT_TYPE_OPTIONS,
   LEAD_ORIGIN_OPTIONS,
   PRIORITY_OPTIONS,
-  ANALYSIS_STATUS_OPTIONS,
-  BUILDER_NAME_OPTIONS,
 } from '../../../constants/leadConstants'
 import { updateLeadAnalysis, UpdateLeadAnalysisDTO } from '../../../services/leadService'
+import { getCompanies, type Company } from '../../../services/companyService'
+import { getProperties, type Property } from '../../../services/propertyService'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useThemeMode } from '../../../contexts/ThemeContext'
+import FormSectionCard from '../forms/FormSectionCard'
 
 const { Text } = Typography
 
@@ -39,27 +39,19 @@ interface Props {
   initialValues?: Lead
 }
 
-const renderSectionLabel = (label: React.ReactNode, color: string) => (
-  <Text
-    style={{
-      fontSize: 11,
-      fontWeight: 700,
-      letterSpacing: '0.08em',
-      textTransform: 'uppercase',
-      color,
-    }}
-  >
-    {label}
-  </Text>
-)
-
 const LeadAnalysisModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues }) => {
   const ui = useUiFeedback()
   const { mode } = useThemeMode()
-  const isDark = mode === 'dark'
-  const sectionColor = isDark ? '#6B7599' : '#8693b1'
   const [form] = Form.useForm()
   const [loading, setLoading] = React.useState(false)
+  const [companies, setCompanies] = useState<Company[]>([])
+  const [properties, setProperties] = useState<Property[]>([])
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null)
+
+  const filteredProperties = useMemo(() => {
+    if (!selectedCompanyId) return []
+    return properties.filter((p) => String(p.companyId) === String(selectedCompanyId))
+  }, [properties, selectedCompanyId])
 
   useEffect(() => {
     if (open && initialValues) {
@@ -71,7 +63,6 @@ const LeadAnalysisModal: React.FC<Props> = ({ open, onCancel, onSaved, initialVa
         employmentType: initialValues.employmentType,
         leadOrigin: initialValues.leadOrigin,
         priority: initialValues.priority,
-        analysisStatus: initialValues.analysisStatus,
         vgv: initialValues.vgv,
         analysisNotes: initialValues.analysisNotes,
         builderName: initialValues.builderName,
@@ -82,6 +73,30 @@ const LeadAnalysisModal: React.FC<Props> = ({ open, onCancel, onSaved, initialVa
       })
     }
   }, [open, initialValues, form])
+
+  useEffect(() => {
+    if (open) {
+      loadCompaniesAndProperties()
+    }
+  }, [open])
+
+  const loadCompaniesAndProperties = async () => {
+    try {
+      const [companiesData, propertiesData] = await Promise.all([
+        getCompanies(),
+        getProperties(),
+      ])
+      setCompanies(companiesData)
+      setProperties(propertiesData)
+    } catch (error) {
+      console.error('Error loading companies and properties:', error)
+    }
+  }
+
+  const handleCompanyChange = (companyId: string) => {
+    setSelectedCompanyId(companyId)
+    form.setFieldValue('projectName', undefined)
+  }
 
   const handleSave = async () => {
     try {
@@ -96,7 +111,6 @@ const LeadAnalysisModal: React.FC<Props> = ({ open, onCancel, onSaved, initialVa
         employmentType: values.employmentType,
         leadOrigin: values.leadOrigin,
         priority: values.priority,
-        analysisStatus: values.analysisStatus,
         vgv: values.vgv,
         analysisNotes: values.analysisNotes,
         builderName: values.builderName,
@@ -127,7 +141,7 @@ const LeadAnalysisModal: React.FC<Props> = ({ open, onCancel, onSaved, initialVa
       title="Análise do Lead"
       open={open}
       onCancel={onCancel}
-      width={900}
+      width={800}
       footer={[
         <Button key="cancel" onClick={onCancel}>
           Cancelar
@@ -136,188 +150,195 @@ const LeadAnalysisModal: React.FC<Props> = ({ open, onCancel, onSaved, initialVa
           Salvar
         </Button>,
       ]}
+      style={{ maxHeight: '90vh' }}
+      bodyStyle={{ maxHeight: 'calc(90vh - 120px)', overflowY: 'auto' }}
     >
       <Form form={form} layout="vertical" autoComplete="off">
-        {/* Personal Information Section */}
-        <Divider orientation="left" style={{ marginTop: 0 }}>
-          {renderSectionLabel('Informações Pessoais', sectionColor)}
-        </Divider>
+        <FormSectionCard
+          icon={<UserIcon size={16} />}
+          title="Informações Pessoais"
+          color="#FF7A18"
+        >
+          <Row gutter={16}>
+            <Col xs={24} md={12}>
+              <Form.Item name="gender" label="Gênero">
+                <Select placeholder="Selecione" allowClear>
+                  {GENDER_OPTIONS.map((option) => (
+                    <Select.Option key={option.value} value={option.value}>
+                      {option.label}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item name="ageRange" label="Faixa Etária">
+                <Select placeholder="Selecione" allowClear>
+                  {AGE_RANGE_OPTIONS.map((option) => (
+                    <Select.Option key={option.value} value={option.value}>
+                      {option.label}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+          </Row>
 
-        <Row gutter={16}>
-          <Col xs={24} sm={12}>
-            <Form.Item name="gender" label="Gênero">
-              <Select placeholder="Selecione o gênero" allowClear>
-                {GENDER_OPTIONS.map((option) => (
-                  <Select.Option key={option.value} value={option.value}>
-                    {option.label}
-                  </Select.Option>
-                ))}
-              </Select>
-            </Form.Item>
-          </Col>
-          <Col xs={24} sm={12}>
-            <Form.Item name="ageRange" label="Faixa Etária">
-              <Select placeholder="Selecione a faixa etária" allowClear>
-                {AGE_RANGE_OPTIONS.map((option) => (
-                  <Select.Option key={option.value} value={option.value}>
-                    {option.label}
-                  </Select.Option>
-                ))}
-              </Select>
-            </Form.Item>
-          </Col>
-        </Row>
+          <Row gutter={16}>
+            <Col xs={24} md={12}>
+              <Form.Item name="city" label="Cidade">
+                <Select placeholder="Selecione" allowClear>
+                  {CITY_OPTIONS.map((option) => (
+                    <Select.Option key={option.value} value={option.value}>
+                      {option.label}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+          </Row>
+        </FormSectionCard>
 
-        <Row gutter={16}>
-          <Col xs={24} sm={12}>
-            <Form.Item name="city" label="Cidade">
-              <Select placeholder="Selecione a cidade" allowClear>
-                {CITY_OPTIONS.map((option) => (
-                  <Select.Option key={option.value} value={option.value}>
-                    {option.label}
-                  </Select.Option>
-                ))}
-              </Select>
-            </Form.Item>
-          </Col>
-        </Row>
+        <FormSectionCard
+          icon={<CurrencyDollar size={16} />}
+          title="Informações Financeiras"
+          color="#52C41A"
+        >
+          <Row gutter={16}>
+            <Col xs={24} md={12}>
+              <Form.Item name="incomeRange" label="Renda">
+                <Select placeholder="Selecione" allowClear>
+                  {INCOME_RANGE_OPTIONS.map((option) => (
+                    <Select.Option key={option.value} value={option.value}>
+                      {option.label}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item name="employmentType" label="Tipo de Emprego">
+                <Select placeholder="Selecione" allowClear>
+                  {EMPLOYMENT_TYPE_OPTIONS.map((option) => (
+                    <Select.Option key={option.value} value={option.value}>
+                      {option.label}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+          </Row>
+        </FormSectionCard>
 
-        {/* Financial Information Section */}
-        <Divider orientation="left">
-          {renderSectionLabel('Informações Financeiras', sectionColor)}
-        </Divider>
+        <FormSectionCard
+          icon={<Briefcase size={16} />}
+          title="Origem e Análise"
+          color="#722ED1"
+        >
+          <Row gutter={16}>
+            <Col xs={24} md={12}>
+              <Form.Item name="leadOrigin" label="Origem do Lead">
+                <Select placeholder="Selecione" allowClear>
+                  {LEAD_ORIGIN_OPTIONS.map((option) => (
+                    <Select.Option key={option.value} value={option.value}>
+                      {option.label}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item name="priority" label="Prioridade">
+                <Select placeholder="Selecione" allowClear>
+                  {PRIORITY_OPTIONS.map((option) => (
+                    <Select.Option key={option.value} value={option.value}>
+                      {option.label}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+          </Row>
 
-        <Row gutter={16}>
-          <Col xs={24} sm={12}>
-            <Form.Item name="incomeRange" label="Faixa de Renda">
-              <Select placeholder="Selecione a faixa de renda" allowClear>
-                {INCOME_RANGE_OPTIONS.map((option) => (
-                  <Select.Option key={option.value} value={option.value}>
-                    {option.label}
-                  </Select.Option>
-                ))}
-              </Select>
-            </Form.Item>
-          </Col>
-          <Col xs={24} sm={12}>
-            <Form.Item name="employmentType" label="Tipo de Atuação">
-              <Select placeholder="Selecione o tipo de atuação" allowClear>
-                {EMPLOYMENT_TYPE_OPTIONS.map((option) => (
-                  <Select.Option key={option.value} value={option.value}>
-                    {option.label}
-                  </Select.Option>
-                ))}
-              </Select>
-            </Form.Item>
-          </Col>
-        </Row>
+          <Row gutter={16}>
+            <Col xs={24} md={12}>
+              <Form.Item name="vgv" label="VGV">
+                <Input placeholder="Digite o VGV" />
+              </Form.Item>
+            </Col>
+          </Row>
 
-        {/* Origin and Analysis Section */}
-        <Divider orientation="left">
-          {renderSectionLabel('Origem e Análise', sectionColor)}
-        </Divider>
+          <Row gutter={16}>
+            <Col span={24}>
+              <Form.Item name="analysisNotes" label="Observações">
+                <Input.TextArea rows={3} placeholder="Observações sobre a análise" />
+              </Form.Item>
+            </Col>
+          </Row>
+        </FormSectionCard>
 
-        <Row gutter={16}>
-          <Col xs={24} sm={12}>
-            <Form.Item name="leadOrigin" label="Origem do Lead">
-              <Select placeholder="Selecione a origem" allowClear>
-                {LEAD_ORIGIN_OPTIONS.map((option) => (
-                  <Select.Option key={option.value} value={option.value}>
-                    {option.label}
-                  </Select.Option>
-                ))}
-              </Select>
-            </Form.Item>
-          </Col>
-          <Col xs={24} sm={12}>
-            <Form.Item name="priority" label="Prioridade">
-              <Select placeholder="Selecione a prioridade" allowClear>
-                {PRIORITY_OPTIONS.map((option) => (
-                  <Select.Option key={option.value} value={option.value}>
-                    {option.label}
-                  </Select.Option>
-                ))}
-              </Select>
-            </Form.Item>
-          </Col>
-        </Row>
+        <FormSectionCard
+          icon={<Building size={16} />}
+          title="Informações do Empreendimento"
+          color="#FA8C16"
+        >
+          <Row gutter={16}>
+            <Col xs={24} md={12}>
+              <Form.Item name="builderName" label="Construtora">
+                <Select
+                  placeholder="Selecione"
+                  allowClear
+                  showSearch
+                  onChange={handleCompanyChange}
+                >
+                  {companies.map((company) => (
+                    <Select.Option key={company.id} value={company.name}>
+                      {company.name}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item name="projectName" label="Empreendimento">
+                <Select placeholder="Selecione" allowClear showSearch>
+                  {filteredProperties.map((property) => (
+                    <Select.Option key={property.id} value={property.name}>
+                      {property.name}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+          </Row>
+        </FormSectionCard>
 
-        <Row gutter={16}>
-          <Col xs={24} sm={12}>
-            <Form.Item name="analysisStatus" label="Status da Análise">
-              <Select placeholder="Selecione o status" allowClear>
-                {ANALYSIS_STATUS_OPTIONS.map((option) => (
-                  <Select.Option key={option.value} value={option.value}>
-                    {option.label}
-                  </Select.Option>
-                ))}
-              </Select>
-            </Form.Item>
-          </Col>
-          <Col xs={24} sm={12}>
-            <Form.Item name="vgv" label="VGV">
-              <Input placeholder="Digite o VGV" />
-            </Form.Item>
-          </Col>
-        </Row>
+        <FormSectionCard
+          icon={<House size={16} />}
+          title="Visita"
+          color="#1890FF"
+        >
+          <Row gutter={16}>
+            <Col xs={24} md={12}>
+              <Form.Item name="visitScheduled" valuePropName="checked">
+                <Checkbox>Visita Agendada</Checkbox>
+              </Form.Item>
+            </Col>
+          </Row>
 
-        <Row gutter={16}>
-          <Col xs={24}>
-            <Form.Item name="analysisNotes" label="Observações da Análise">
-              <Input.TextArea rows={3} placeholder="Digite as observações" />
-            </Form.Item>
-          </Col>
-        </Row>
-
-        {/* Property Information Section */}
-        <Divider orientation="left">
-          {renderSectionLabel('Informações do Imóvel', sectionColor)}
-        </Divider>
-
-        <Row gutter={16}>
-          <Col xs={24} sm={12}>
-            <Form.Item name="builderName" label="Construtora">
-              <Select placeholder="Selecione a construtora" allowClear>
-                {BUILDER_NAME_OPTIONS.map((option) => (
-                  <Select.Option key={option.value} value={option.value}>
-                    {option.label}
-                  </Select.Option>
-                ))}
-              </Select>
-            </Form.Item>
-          </Col>
-          <Col xs={24} sm={12}>
-            <Form.Item name="projectName" label="Nome do Empreendimento">
-              <Input placeholder="Digite o nome do empreendimento" />
-            </Form.Item>
-          </Col>
-        </Row>
-
-        {/* Visit Information Section */}
-        <Divider orientation="left">
-          {renderSectionLabel('Informações de Visita', sectionColor)}
-        </Divider>
-
-        <Row gutter={16}>
-          <Col xs={24} sm={12}>
-            <Form.Item name="visitScheduled" valuePropName="checked">
-              <Checkbox>Visita Agendada</Checkbox>
-            </Form.Item>
-          </Col>
-        </Row>
-
-        <Row gutter={16}>
-          <Col xs={24} sm={12}>
-            <Form.Item name="visitDate" label="Data da Visita">
-              <DatePicker format="DD/MM/YYYY" placeholder="Selecione a data" />
-            </Form.Item>
-          </Col>
-          <Col xs={24} sm={12}>
-            <Form.Item name="leadReceivedDate" label="Data que Recebeu o Lead">
-              <DatePicker format="DD/MM/YYYY" placeholder="Selecione a data" />
-            </Form.Item>
-          </Col>
-        </Row>
+          <Row gutter={16}>
+            <Col xs={24} md={12}>
+              <Form.Item name="visitDate" label="Data da Visita">
+                <DatePicker format="DD/MM/YYYY" placeholder="Selecione" style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item name="leadReceivedDate" label="Data que Recebeu o Lead">
+                <DatePicker format="DD/MM/YYYY" placeholder="Selecione" style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          </Row>
+        </FormSectionCard>
       </Form>
     </Modal>
   )

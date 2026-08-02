@@ -1,4 +1,4 @@
-import axios from 'axios'
+import api from './api'
 
 export interface Client {
   id: string
@@ -8,13 +8,6 @@ export interface Client {
   phoneNumber: string
   status: boolean
 }
-
-const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'https://localhost:7121/api',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-})
 
 export const getClients = async (): Promise<Client[]> => {
   const { data } = await api.get<Client[]>('/clients')
