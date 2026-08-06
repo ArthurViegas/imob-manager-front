@@ -36,6 +36,11 @@ export const updateLeadStatus = async (id: string, status: LeadStatus): Promise<
   return data
 }
 
+export const moveLeadToStage = async (id: string, pipelineStageId: string): Promise<Lead> => {
+  const { data } = await api.patch<Lead>(`/leads/${id}/stage`, { pipelineStageId })
+  return data
+}
+
 export const assignBroker = async (id: string, brokerId: string): Promise<Lead> => {
   const { data } = await api.post<Lead>(`/leads/${id}/assign`, { brokerId })
   return data

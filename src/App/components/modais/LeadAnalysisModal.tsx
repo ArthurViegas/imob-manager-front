@@ -13,7 +13,7 @@ import {
 } from 'antd'
 import { User as UserIcon, Briefcase, CurrencyDollar, Building, House } from '@phosphor-icons/react'
 import dayjs from 'dayjs'
-import { Lead } from '../../../types/lead'
+import { Lead, LeadStatus } from '../../../types/lead'
 import {
   GENDER_OPTIONS,
   AGE_RANGE_OPTIONS,

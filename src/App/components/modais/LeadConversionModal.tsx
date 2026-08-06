@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Modal, Form, Input, Row, Col, DatePicker, Select, Typography, Button, Space, Steps, Tabs } from 'antd'
 import { User, IdentificationCard, Wallet, House } from '@phosphor-icons/react'
-import type { Lead } from '../../../types/lead'
+import type { Lead, LeadStatus } from '../../../types/lead'
 import type { GenerateSaleDTO } from '../../../services/leadService'
 import type { Company } from '../../../services/companyService'
 import type { Property } from '../../../services/propertyService'

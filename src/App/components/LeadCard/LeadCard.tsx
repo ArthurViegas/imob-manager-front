@@ -2,7 +2,7 @@ import React, { memo, useEffect, useMemo, useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Info, Phone, Envelope, Calendar, User, Lock, Check, X } from '@phosphor-icons/react'
-import { Lead, LeadStatus, LeadSource, LEAD_SOURCE_LABELS } from '../../../types/lead'
+import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_LABELS } from '../../../types/lead'
 import { Spin, theme } from 'antd'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
@@ -41,7 +41,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: lead.id, disabled: lead.status === LeadStatus.InSalesProcess || lead.saleId !== null })
+  } = useSortable({ id: lead.id, disabled: lead.saleId !== null })
 
   const dndStyle = {
     transform: CSS.Transform.toString(transform),

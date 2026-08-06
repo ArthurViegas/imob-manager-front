@@ -1,13 +1,15 @@
-import React, { memo } from 'react'
+import React, { memo, useState } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { theme } from 'antd'
+import { theme, Dropdown, type MenuProps } from 'antd'
+import { DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight } from '@phosphor-icons/react'
 import { useThemeMode } from '../../../contexts/ThemeContext'
-import { Lead, LeadStatus, LEAD_STATUS_LABELS, LEAD_STATUS_COLORS } from '../../../types/lead'
+import { Lead, LeadStatus } from '../../../types/lead'
+import { PipelineStage } from '../../../types/pipelineStage'
 import LeadCard from '../LeadCard/LeadCard'
 
 interface KanbanColumnProps {
-  status: LeadStatus
+  stage: PipelineStage
   leads: Lead[]
   onEdit: (lead: Lead) => void
   onConvert: (lead: Lead) => void
@@ -22,19 +24,62 @@ interface KanbanColumnProps {
   acceptingLeadId?: string | null
   onRejectLead?: (lead: Lead) => void
   rejectingLeadId?: string | null
+  onRenameStage?: (stage: PipelineStage) => void
+  onDeleteStage?: (stage: PipelineStage) => void
+  onMoveStageLeft?: (stage: PipelineStage) => void
+  onMoveStageRight?: (stage: PipelineStage) => void
+  canMoveLeft?: boolean
+  canMoveRight?: boolean
 }
 
-const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ status, leads, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId }) => {
+const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight }) => {
   const { setNodeRef, isOver } = useDroppable({
-    id: status,
+    id: stage.id,
   })
   const { token } = theme.useToken()
   const { mode } = useThemeMode()
   const isDark = mode === 'dark'
+  const [menuOpen, setMenuOpen] = useState(false)
 
-  const statusLabel = LEAD_STATUS_LABELS[status]
-  const statusColor = LEAD_STATUS_COLORS[status]
+  const statusLabel = stage.name.toUpperCase()
+  const statusColor = stage.color
   const leadCount = leads.length
+
+  const menuItems: MenuProps['items'] = [
+    {
+      key: 'move-left',
+      label: 'Mover para a esquerda',
+      icon: <ArrowLeft size={14} />,
+      disabled: !canMoveLeft,
+    },
+    {
+      key: 'move-right',
+      label: 'Mover para a direita',
+      icon: <ArrowRight size={14} />,
+      disabled: !canMoveRight,
+    },
+    {
+      key: 'rename',
+      label: 'Renomear / Alterar cor',
+      icon: <PencilSimple size={14} />,
+    },
+    {
+      key: 'delete',
+      label: 'Excluir etapa',
+      icon: <Trash size={14} />,
+      danger: true,
+      disabled: stage.isMandatory,
+    },
+  ]
+
+  const handleMenuClick: MenuProps['onClick'] = ({ key, domEvent }) => {
+    domEvent.stopPropagation()
+    setMenuOpen(false)
+    if (key === 'move-left') onMoveStageLeft?.(stage)
+    if (key === 'move-right') onMoveStageRight?.(stage)
+    if (key === 'rename') onRenameStage?.(stage)
+    if (key === 'delete') onDeleteStage?.(stage)
+  }
 
   const columnStyle: React.CSSProperties = {
     display: 'flex',
@@ -96,6 +141,18 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ status, leads, onEdit,
     textAlign: 'center',
   }
 
+  const menuButtonStyle: React.CSSProperties = {
+    background: 'transparent',
+    border: 'none',
+    color: token.colorTextSecondary,
+    cursor: 'pointer',
+    padding: '4px',
+    borderRadius: '6px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  }
+
   const contentStyle: React.CSSProperties = {
     flex: 1,
     overflowY: 'auto',
@@ -114,8 +171,26 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ status, leads, onEdit,
             {statusLabel}
           </h3>
         </div>
-        <div style={countBadgeStyle}>
-          {leadCount}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={countBadgeStyle}>
+            {leadCount}
+          </div>
+          <Dropdown
+            menu={{ items: menuItems, onClick: handleMenuClick }}
+            trigger={['click']}
+            open={menuOpen}
+            onOpenChange={setMenuOpen}
+            placement="bottomRight"
+          >
+            <button
+              type="button"
+              style={menuButtonStyle}
+              onClick={(e) => e.stopPropagation()}
+              aria-label="Opções da etapa"
+            >
+              <DotsThreeVertical size={18} weight="bold" />
+            </button>
+          </Dropdown>
         </div>
       </div>
 
