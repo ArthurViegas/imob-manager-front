@@ -14,7 +14,7 @@ import {
 import { User as UserIcon, Briefcase, CurrencyDollar, Building, House } from '@phosphor-icons/react'
 import dayjs from 'dayjs'
 import InputMoney from '../../components/inputs/inputMoney/InputMoney'
-import { Lead } from '../../../types/lead'
+import { Lead, LeadStatus } from '../../../types/lead'
 import {
   GENDER_OPTIONS,
   AGE_RANGE_OPTIONS,
@@ -184,6 +184,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         source: initialValues.source,
         status: initialValues.status,
         visitScheduled: initialValues.visitScheduled,
+        pipelineStageId: initialValues.pipelineStageId,
       })
 
       // Update analysis fields

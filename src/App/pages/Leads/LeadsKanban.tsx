@@ -1,11 +1,13 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
-import { Input, Select, Button, Modal, Descriptions, Tag, Empty, Spin, Form, message, theme, Row, Col, Typography } from 'antd'
-import { MagnifyingGlass, Funnel, Plus, ArrowRight, User as UserIcon, Briefcase, CurrencyDollar, Building, House } from '@phosphor-icons/react'
+import { Input, Select, Button, Modal, Tag, Spin, theme, Row, Col, Typography } from 'antd'
+import { MagnifyingGlass, Funnel, Plus, User as UserIcon, Briefcase, CurrencyDollar, Building, House, ArrowRight } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
-import { Lead, LeadStatus, LeadSource, LEAD_STATUS_LABELS, LEAD_SOURCE_LABELS } from '../../../types/lead'
-import { getLeads, updateLeadStatus, convertLeadToCustomer, generateSaleFromLead, updateLead, acceptLead, rejectLead, type GenerateSaleDTO } from '../../../services/leadService'
+import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS } from '../../../types/lead'
+import { PipelineStage } from '../../../types/pipelineStage'
+import { getLeads, moveLeadToStage, convertLeadToCustomer, generateSaleFromLead, updateLead, acceptLead, rejectLead, type GenerateSaleDTO } from '../../../services/leadService'
+import { getPipelineStages, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { getUsers } from '../../../services/userService'
 import { getCompanies, Company } from '../../../services/companyService'
 import { getProperties, Property } from '../../../services/propertyService'
@@ -15,29 +17,15 @@ import KanbanColumn from '../../components/KanbanColumn/KanbanColumn'
 import LeadCard from '../../components/LeadCard/LeadCard'
 import LeadFormModal from '../../components/modais/LeadFormModal'
 import LeadConversionModal from '../../components/modais/LeadConversionModal'
+import PipelineStageFormModal from '../../components/modais/PipelineStageFormModal'
 import FormSectionCard from '../../components/forms/FormSectionCard'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useAuth } from '../../../contexts/AuthContext'
-import { getLabelFromValue } from '../../constants/leadConstants'
 import { toTitleCase } from '../../common/helpers'
 import dayjs from 'dayjs'
 import 'dayjs/locale/pt-br'
 
 dayjs.locale('pt-br')
-
-const STATUS_ORDER: LeadStatus[] = [
-  LeadStatus.New,
-  LeadStatus.AwaitingAcceptance,
-  LeadStatus.Accepted,
-  LeadStatus.Contacted,
-  LeadStatus.VisitScheduled,
-  LeadStatus.ProposalSent,
-  LeadStatus.UnderAnalysis,
-  LeadStatus.FinancingApproved,
-  LeadStatus.InSalesProcess,
-  LeadStatus.Lost,
-  LeadStatus.AwaitingManagerReview,
-]
 
 const LeadsKanban: React.FC = () => {
   const ui = useUiFeedback()
@@ -48,7 +36,6 @@ const LeadsKanban: React.FC = () => {
   const [loading, setLoading] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [sourceFilter, setSourceFilter] = useState<LeadSource | null>(null)
-  const [statusFilter, setStatusFilter] = useState<LeadStatus | null>(null)
   const [brokerFilter, setBrokerFilter] = useState<string | null>(null)
   const [brokers, setBrokers] = useState<User[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -65,6 +52,10 @@ const LeadsKanban: React.FC = () => {
   const [companies, setCompanies] = useState<Company[]>([])
   const [properties, setProperties] = useState<Property[]>([])
   const [loadingSaleData, setLoadingSaleData] = useState(false)
+  const [stages, setStages] = useState<PipelineStage[]>([])
+  const [stageModalOpen, setStageModalOpen] = useState(false)
+  const [editingStage, setEditingStage] = useState<PipelineStage | null>(null)
+  const [savingStage, setSavingStage] = useState(false)
 
   // Configure sensors to prevent micro-drags from clicks
   const sensors = useSensors(
@@ -90,13 +81,11 @@ const LeadsKanban: React.FC = () => {
 
       if (sourceFilter !== null && lead.source !== sourceFilter) return false
 
-      if (statusFilter !== null && lead.status !== statusFilter) return false
-
       if (brokerFilter !== null && lead.assignedBrokerId !== brokerFilter) return false
 
       return true
     })
-  }, [leads, searchTerm, sourceFilter, statusFilter, brokerFilter])
+  }, [leads, searchTerm, sourceFilter, brokerFilter])
 
   const handleAcceptLead = (lead: Lead) => {
     ui.confirm({
@@ -171,44 +160,31 @@ const LeadsKanban: React.FC = () => {
     })
   }
 
-  const leadsByStatus = useMemo(() => {
-    const grouped: Record<LeadStatus, Lead[]> = {
-      [LeadStatus.New]: [],
-      [LeadStatus.AwaitingAcceptance]: [],
-      [LeadStatus.Accepted]: [],
-      [LeadStatus.Contacted]: [],
-      [LeadStatus.VisitScheduled]: [],
-      [LeadStatus.ProposalSent]: [],
-      [LeadStatus.UnderAnalysis]: [],
-      [LeadStatus.FinancingApproved]: [],
-      [LeadStatus.InSalesProcess]: [],
-      [LeadStatus.Lost]: [],
-      [LeadStatus.AwaitingManagerReview]: [],
-      [LeadStatus.Converted]: [],
-    }
+  const leadsByStage = useMemo(() => {
+    const grouped: Record<string, Lead[]> = {}
+    stages.forEach((stage) => { grouped[stage.id] = [] })
 
     filteredLeads.forEach((lead) => {
-      if (grouped[lead.status]) {
-        grouped[lead.status].push(lead)
+      if (grouped[lead.pipelineStageId]) {
+        grouped[lead.pipelineStageId].push(lead)
       }
     })
 
-    // Apply broker prioritization for AwaitingAcceptance column
-    if (user?.profileType === ProfileType.BROKER) {
-      const awaitingLeads = grouped[LeadStatus.AwaitingAcceptance]
-      const ownLeads = awaitingLeads.filter(lead => lead.assignedBrokerId === user.id)
-      const otherLeads = awaitingLeads.filter(lead => lead.assignedBrokerId !== user.id)
+    // Apply broker prioritization for the first stage (Aguardando Aceite)
+    const firstStage = stages[0]
+    if (firstStage && user?.profileType === ProfileType.BROKER) {
+      const stageLeads = grouped[firstStage.id] ?? []
+      const ownLeads = stageLeads.filter(lead => lead.assignedBrokerId === user.id)
+      const otherLeads = stageLeads.filter(lead => lead.assignedBrokerId !== user.id)
 
-      // Sort each group by createdAt DESC
       ownLeads.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       otherLeads.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
-      // Combine: own leads first, then others
-      grouped[LeadStatus.AwaitingAcceptance] = [...ownLeads, ...otherLeads]
+      grouped[firstStage.id] = [...ownLeads, ...otherLeads]
     }
 
     return grouped
-  }, [filteredLeads, user])
+  }, [filteredLeads, stages, user])
 
   const loadLeads = async () => {
     setLoading(true)
@@ -219,6 +195,15 @@ const LeadsKanban: React.FC = () => {
       ui.error('Erro ao carregar leads')
     } finally {
       setLoading(false)
+    }
+  }
+
+  const loadStages = async () => {
+    try {
+      const data = await getPipelineStages()
+      setStages([...data].sort((a, b) => a.order - b.order))
+    } catch (error) {
+      ui.error('Erro ao carregar etapas do funil')
     }
   }
 
@@ -251,6 +236,7 @@ const LeadsKanban: React.FC = () => {
 
   useEffect(() => {
     loadLeads()
+    loadStages()
     loadBrokers()
     loadSaleData()
   }, [])
@@ -279,63 +265,37 @@ const LeadsKanban: React.FC = () => {
     }
 
     const overLead = leads.find((l) => l.id === overId)
+    const currentStageId = activeLead.pipelineStageId
+    const targetStageId = overLead ? overLead.pipelineStageId : overId
+    const targetStage = stages.find((s) => s.id === targetStageId)
 
-    const targetStatus = overLead
-      ? overLead.status
-      : (Number(overId) as LeadStatus)
+    if (!targetStage) return
 
-    if (activeLead.status === LeadStatus.New && targetStatus === LeadStatus.Accepted) {
-      ui.warning('Não é possível aceitar um lead sem corretor. Atribua um corretor primeiro.')
-      return
-    }
-
-    if (activeLead.status === LeadStatus.AwaitingAcceptance && targetStatus === LeadStatus.Accepted) {
-      ui.warning('Use o botão "Aceitar Lead" para confirmar o recebimento deste lead.')
-      return
-    }
-
-    // Intercept FinancingApproved → InSalesProcess: open the Gerar Venda modal instead
-    if (activeLead.status === LeadStatus.FinancingApproved && targetStatus === LeadStatus.InSalesProcess) {
-      handleGenerateSale(activeLead)
-      return
-    }
-
-    // Intercept any status → UnderAnalysis: open the Edit modal instead
-    if (targetStatus === LeadStatus.UnderAnalysis) {
-      setSelectedLead(activeLead)
-      setEditModalOpen(true)
-      return
-    }
-
-    if (Number.isNaN(targetStatus)) return
-
-    const activeIndex = leads.findIndex((l) => l.id === activeId)
-    const overIndex = leads.findIndex((l) => l.id === overId)
-
-    const isSameColumnMove = activeLead.status === targetStatus
-
-    if (isSameColumnMove) {
+    if (currentStageId === targetStageId) {
+      // Same-column reordering: purely local, no API call
+      const activeIndex = leads.findIndex((l) => l.id === activeId)
+      const overIndex = leads.findIndex((l) => l.id === overId)
       if (overIndex === -1 || activeIndex === -1 || activeIndex === overIndex) return
       setLeads((prev) => arrayMove(prev, activeIndex, overIndex))
       return
     }
 
-    const newStatus = targetStatus
-
     const previousLeads = [...leads]
 
     setLeads((prev) =>
       prev.map((lead) =>
-        lead.id === activeId ? { ...lead, status: newStatus } : lead
+        lead.id === activeId
+          ? { ...lead, pipelineStageId: targetStage.id }
+          : lead
       )
     )
 
     try {
-      await updateLeadStatus(activeId, newStatus)
-      ui.success('Status atualizado com sucesso')
+      await moveLeadToStage(activeId, targetStage.id)
+      ui.success('Lead movido com sucesso')
     } catch (error) {
       setLeads(previousLeads)
-      ui.error('Erro ao atualizar status')
+      ui.error('Erro ao mover o lead')
     }
   }
 
@@ -395,6 +355,73 @@ const LeadsKanban: React.FC = () => {
   }
 
   const activeLead = leads.find((l) => l.id === activeId)
+
+  const handleOpenCreateStage = () => {
+    setEditingStage(null)
+    setStageModalOpen(true)
+  }
+
+  const handleRenameStage = (stage: PipelineStage) => {
+    setEditingStage(stage)
+    setStageModalOpen(true)
+  }
+
+  const handleStageFormSubmit = async (name: string, color: string) => {
+    setSavingStage(true)
+    try {
+      if (editingStage) {
+        await updatePipelineStage(editingStage.id, name, color)
+        ui.success('Etapa atualizada com sucesso')
+      } else {
+        await createPipelineStage(name, color)
+        ui.success('Etapa criada com sucesso')
+      }
+      setStageModalOpen(false)
+      setEditingStage(null)
+      await loadStages()
+    } catch (error) {
+      ui.error('Erro ao salvar etapa')
+    } finally {
+      setSavingStage(false)
+    }
+  }
+
+  const handleDeleteStage = (stage: PipelineStage) => {
+    ui.confirm({
+      title: `Excluir a etapa "${stage.name}"?`,
+      content: 'Esta ação não pode ser desfeita. Mova os leads desta etapa antes de excluí-la.',
+      okText: 'Excluir',
+      cancelText: 'Cancelar',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        try {
+          await deletePipelineStage(stage.id)
+          ui.success('Etapa excluída com sucesso')
+          await loadStages()
+        } catch (error) {
+          ui.error('Não foi possível excluir esta etapa. Mova os leads para outra coluna primeiro.')
+        }
+      },
+    })
+  }
+
+  const handleMoveStage = async (stage: PipelineStage, direction: -1 | 1) => {
+    const index = stages.findIndex((s) => s.id === stage.id)
+    const targetIndex = index + direction
+    if (index === -1 || targetIndex < 0 || targetIndex >= stages.length) return
+
+    const reordered = [...stages]
+    const [moved] = reordered.splice(index, 1)
+    reordered.splice(targetIndex, 0, moved)
+
+    setStages(reordered)
+    try {
+      await reorderPipelineStages(reordered.map((s) => s.id))
+    } catch (error) {
+      ui.error('Erro ao reordenar etapas')
+      await loadStages()
+    }
+  }
 
   const containerStyle: React.CSSProperties = {
     height: '100vh',
@@ -466,6 +493,7 @@ const LeadsKanban: React.FC = () => {
   return (
     <div style={containerStyle}>
       <div style={headerStyle}>
+        <h1 style={titleStyle}>Funil de Leads</h1>
         <div style={filtersStyle}>
           <Input
             placeholder="Buscar por nome, e-mail ou telefone..."
@@ -483,20 +511,6 @@ const LeadsKanban: React.FC = () => {
             style={selectStyle}
           >
             {Object.entries(LEAD_SOURCE_LABELS).map(([value, label]) => (
-              <Select.Option key={value} value={parseInt(value)}>
-                {label}
-              </Select.Option>
-            ))}
-          </Select>
-
-          <Select
-            placeholder="Filtrar por status"
-            value={statusFilter}
-            onChange={(value) => setStatusFilter(value as LeadStatus | null)}
-            allowClear
-            style={selectStyle}
-          >
-            {Object.entries(LEAD_STATUS_LABELS).map(([value, label]) => (
               <Select.Option key={value} value={parseInt(value)}>
                 {label}
               </Select.Option>
@@ -522,13 +536,22 @@ const LeadsKanban: React.FC = () => {
             onClick={() => {
               setSearchTerm('')
               setSourceFilter(null)
-              setStatusFilter(null)
               setBrokerFilter(null)
             }}
             style={buttonStyle}
           >
             Limpar Filtros
           </Button>
+
+          {user?.profileType === ProfileType.ADMIN && (
+            <Button
+              type="primary"
+              icon={<Plus size={18} weight="bold" />}
+              onClick={handleOpenCreateStage}
+            >
+              Nova Etapa
+            </Button>
+          )}
         </div>
       </div>
 
@@ -539,11 +562,11 @@ const LeadsKanban: React.FC = () => {
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
         >
-          {STATUS_ORDER.map((status) => (
+          {stages.map((stage, index) => (
             <KanbanColumn
-              key={status}
-              status={status}
-              leads={leadsByStatus[status]}
+              key={stage.id}
+              stage={stage}
+              leads={leadsByStage[stage.id] ?? []}
               onEdit={handleEdit}
               onConvert={handleConvert}
               onViewDetails={handleViewDetails}
@@ -557,6 +580,12 @@ const LeadsKanban: React.FC = () => {
               acceptingLeadId={acceptingLeadId}
               onRejectLead={handleRejectLead}
               rejectingLeadId={rejectingLeadId}
+              onRenameStage={user?.profileType === ProfileType.ADMIN ? handleRenameStage : undefined}
+              onDeleteStage={user?.profileType === ProfileType.ADMIN ? handleDeleteStage : undefined}
+              onMoveStageLeft={user?.profileType === ProfileType.ADMIN ? (s) => handleMoveStage(s, -1) : undefined}
+              onMoveStageRight={user?.profileType === ProfileType.ADMIN ? (s) => handleMoveStage(s, 1) : undefined}
+              canMoveLeft={index > 0}
+              canMoveRight={index < stages.length - 1}
             />
           ))}
 
@@ -875,6 +904,17 @@ const LeadsKanban: React.FC = () => {
         submitting={generatingSale}
         onCancel={() => setGenerateSaleModalOpen(false)}
         onSubmit={handleGenerateSaleSubmit}
+      />
+
+      <PipelineStageFormModal
+        open={stageModalOpen}
+        stage={editingStage}
+        submitting={savingStage}
+        onCancel={() => {
+          setStageModalOpen(false)
+          setEditingStage(null)
+        }}
+        onSubmit={handleStageFormSubmit}
       />
     </div>
   )

@@ -1,3 +1,14 @@
+export enum LeadSource {
+  Unknown = 0,
+  Facebook = 1,
+  Instagram = 2,
+  Website = 3,
+  Referral = 4,
+  WalkIn = 5,
+  WhatsApp = 6,
+  Other = 7,
+}
+
 export enum LeadStatus {
   New = 0,
   AwaitingAcceptance = 1,
@@ -13,17 +24,6 @@ export enum LeadStatus {
   Converted = 11,
 }
 
-export enum LeadSource {
-  Unknown = 0,
-  Facebook = 1,
-  Instagram = 2,
-  Website = 3,
-  Referral = 4,
-  WalkIn = 5,
-  WhatsApp = 6,
-  Other = 7,
-}
-
 export interface Lead {
   id: string
   name: string
@@ -31,6 +31,8 @@ export interface Lead {
   email?: string
   source: LeadSource
   status: LeadStatus
+  pipelineStageId: string
+  pipelineStageName?: string
   assignedBrokerId?: string
   assignedBrokerName?: string
   notes?: string
@@ -42,6 +44,7 @@ export interface Lead {
   acceptedAt?: string
   createdAt: string
   updatedAt?: string
+  organizationId?: string
   // Personal Information - stored as strings to preserve original values
   gender?: string
   ageRange?: string
@@ -68,36 +71,6 @@ export interface Lead {
   analysisCompletedAt?: string
 }
 
-export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
-  [LeadStatus.New]: 'NOVO LEAD',
-  [LeadStatus.AwaitingAcceptance]: 'AGUARDANDO ACEITE',
-  [LeadStatus.Accepted]: 'LEAD ACEITO',
-  [LeadStatus.Contacted]: 'CONTATADO',
-  [LeadStatus.VisitScheduled]: 'VISITA AGENDADA',
-  [LeadStatus.ProposalSent]: 'PROPOSTA ENVIADA',
-  [LeadStatus.UnderAnalysis]: 'EM ANÁLISE',
-  [LeadStatus.FinancingApproved]: 'FINANCIAMENTO APROVADO',
-  [LeadStatus.InSalesProcess]: 'EM PROCESSO DE VENDA',
-  [LeadStatus.Lost]: 'PERDIDO',
-  [LeadStatus.AwaitingManagerReview]: 'AGUARDANDO REVISÃO DO GERENTE',
-  [LeadStatus.Converted]: 'CONVERTIDO',
-}
-
-export const LEAD_STATUS_COLORS: Record<LeadStatus, string> = {
-  [LeadStatus.New]: '#1890ff',
-  [LeadStatus.AwaitingAcceptance]: '#faad14',
-  [LeadStatus.Accepted]: '#52c41a',
-  [LeadStatus.Contacted]: '#13c2c2',
-  [LeadStatus.VisitScheduled]: '#722ed1',
-  [LeadStatus.ProposalSent]: '#fa8c16',
-  [LeadStatus.UnderAnalysis]: '#fadb14',
-  [LeadStatus.FinancingApproved]: '#52c41a',
-  [LeadStatus.InSalesProcess]: '#096dd9',
-  [LeadStatus.Lost]: '#f5222d',
-  [LeadStatus.AwaitingManagerReview]: '#722ed1',
-  [LeadStatus.Converted]: '#52c41a',
-}
-
 export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
   [LeadSource.Unknown]: 'Desconhecido',
   [LeadSource.Facebook]: 'Facebook',
@@ -107,4 +80,34 @@ export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
   [LeadSource.WalkIn]: 'Visita ao escritório',
   [LeadSource.WhatsApp]: 'WhatsApp',
   [LeadSource.Other]: 'Outro',
+}
+
+export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
+  [LeadStatus.New]: 'Novo',
+  [LeadStatus.AwaitingAcceptance]: 'Aguardando Aceite',
+  [LeadStatus.Accepted]: 'Aceito',
+  [LeadStatus.Contacted]: 'Contatado',
+  [LeadStatus.VisitScheduled]: 'Visita Agendada',
+  [LeadStatus.ProposalSent]: 'Proposta Enviada',
+  [LeadStatus.UnderAnalysis]: 'Em Análise',
+  [LeadStatus.FinancingApproved]: 'Financiamento Aprovado',
+  [LeadStatus.InSalesProcess]: 'Em Processo de Venda',
+  [LeadStatus.Lost]: 'Perdido',
+  [LeadStatus.AwaitingManagerReview]: 'Aguardando Revisão do Gerente',
+  [LeadStatus.Converted]: 'Convertido',
+}
+
+export const LEAD_STATUS_COLORS: Record<LeadStatus, string> = {
+  [LeadStatus.New]: '#8c8c8c',
+  [LeadStatus.AwaitingAcceptance]: '#faad14',
+  [LeadStatus.Accepted]: '#52c41a',
+  [LeadStatus.Contacted]: '#1890ff',
+  [LeadStatus.VisitScheduled]: '#722ed1',
+  [LeadStatus.ProposalSent]: '#eb2f96',
+  [LeadStatus.UnderAnalysis]: '#fa8c16',
+  [LeadStatus.FinancingApproved]: '#13c2c2',
+  [LeadStatus.InSalesProcess]: '#2f54eb',
+  [LeadStatus.Lost]: '#ff4d4f',
+  [LeadStatus.AwaitingManagerReview]: '#fadb14',
+  [LeadStatus.Converted]: '#52c41a',
 }
