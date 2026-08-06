@@ -28,17 +28,6 @@ import { useHeaderControls } from '../../../contexts/HeaderControlsContext'
 dayjs.locale('pt-br')
 
 
-// Corporate Funnel stage labels mapping - maps backend stage names to Portuguese labels
-const CORPORATE_FUNNEL_STAGE_LABELS: Record<string, string> = {
-  NewLead: 'Novo Lead',
-  AcceptedLead: 'Lead Aceito',
-  Docs: 'Docs',
-  Analysis: 'Análise',
-  Approved: 'Aprovado',
-  ContractSigned: 'Contrato Assinado',
-  Sold: 'Vendidos',
-}
-
 // Corporate Funnel stage colors - Lead stages (1-5) use blue/green palette, Sales stages (6-7) use teal/emerald palette
 const CORPORATE_FUNNEL_STAGE_COLORS: Record<string, string> = {
   NewLead: '#3B82F6',           // Blue
@@ -171,7 +160,7 @@ const ManagementDashboard: React.FC = () => {
             isEmpty={!loading && !corporateFunnel?.length}
             emptyText="Nenhum dado de funil disponível."
           >
-            <DashboardFunnel stages={corporateFunnel ?? []} stageLabels={CORPORATE_FUNNEL_STAGE_LABELS} stageColors={CORPORATE_FUNNEL_STAGE_COLORS} showSummary funnelSummary={data?.funnelSummary} />
+            <DashboardFunnel stages={corporateFunnel ?? []} stageColors={CORPORATE_FUNNEL_STAGE_COLORS} showSummary funnelSummary={data?.funnelSummary} />
           </DashboardSection>
         </Col>
         <Col xs={24} md={10}>

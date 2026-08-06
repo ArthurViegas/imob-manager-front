@@ -31,17 +31,6 @@ import { useThemeMode } from '../../../contexts/ThemeContext'
 
 dayjs.locale('pt-br')
 
-// Broker Funnel stage labels mapping
-const BROKER_FUNNEL_STAGE_LABELS: Record<string, string> = {
-  NewLead: 'Novo Lead',
-  AcceptedLead: 'Lead Aceito',
-  Docs: 'Proposta Enviada',
-  Analysis: 'Em Análise',
-  Approved: 'Financiamento Aprovado',
-  ContractSigned: 'Contrato Assinado',
-  Sold: 'Venda Concluída',
-}
-
 // Broker Funnel stage colors - Lead stages (1-5) use blue/green palette, Sales stages (6-7) use teal/emerald palette
 const BROKER_FUNNEL_STAGE_COLORS: Record<string, string> = {
   NewLead: '#3B82F6',
@@ -244,7 +233,6 @@ const BrokerDashboardV1: React.FC = () => {
           >
             <DashboardFunnel
               stages={leadFunnel ?? []}
-              stageLabels={BROKER_FUNNEL_STAGE_LABELS}
               stageColors={BROKER_FUNNEL_STAGE_COLORS}
               showSummary
               funnelSummary={funnelSummary}
