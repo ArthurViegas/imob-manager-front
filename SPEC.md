@@ -1,0 +1,869 @@
+# IMOB Manager - Project Specification (SPEC.md)
+
+**Last Updated**: 2026-08-05T16:50:00Z
+**Version**: 1.0.0
+**Status**: Active
+
+---
+
+## SYNC INSTRUCTIONS
+
+⚠️ **IMPORTANT**: This file is automatically synced by the agent (Devin) to both repositories after each implementation:
+
+**Sync Process** (automated by agent):
+1. Agent updates main SPEC.md with new feature documentation
+2. Agent moves completed implementation spec to archive
+3. Agent copies updated SPEC.md to both repositories:
+   - `D:\projects\imob-manager-front\SPEC.md`
+   - `D:\projects\imob-manager\SPEC.md`
+4. Agent updates "Last Synced" timestamp in all files
+5. Agent commits changes in both repositories
+
+**Last Synced**: 2026-08-05T16:55:00Z
+
+---
+
+## Section 1: SDD Process
+
+This project uses **Spec Driven Development (SDD)** - a workflow where all implementations are specified, reviewed, and verified before being merged into the main specification.
+
+### The SDD Workflow:
+
+1. **Spec Creation**: Create a new implementation spec from the template in `D:\projects\specs/active/{feature}/`
+2. **Spec Review**: User reviews the spec for completeness and accuracy
+3. **Planning**: Devin creates a detailed implementation plan based on the approved spec
+4. **Implementation**: Devin implements according to spec and plan
+5. **Verification**: User verifies implementation matches spec acceptance criteria
+6. **Main Spec Update**: Devin updates this main SPEC.md with feature documentation
+7. **Archival**: Move completed spec to `D:\projects\specs/archive/`
+8. **Sync**: Copy updated SPEC.md to both repositories
+
+For detailed workflow information, see `D:\projects\specs\SDD_PROCESS.md`
+
+---
+
+## Section 2: Project Rules & Patterns
+
+### Backend Rules (C# .NET)
+
+**DO:**
+- Follow layered architecture: Controllers → Services → Repositories → Data
+- Use async/await for all database operations
+- Implement proper error handling with custom exceptions
+- Use DTO separation: Private DTOs for input, Public DTOs for output
+- Apply FluentValidation for input validation
+- Use dependency injection for all services
+- Follow C# naming conventions (PascalCase for public members, camelCase for private)
+- Keep controllers thin - business logic belongs in services
+- Use repository pattern for data access
+- Implement proper logging
+
+**DON'T:**
+- Don't put business logic in controllers
+- Don't use synchronous database calls
+- Don't expose entities directly to API - use DTOs
+- Don't hardcode configuration values - use appsettings.json
+- Don't ignore async warnings - always await properly
+- Don't create god classes - keep responsibilities focused
+- Don't use lazy loading - disable it in EF Core
+
+### Frontend Rules (React/TypeScript)
+
+**DO:**
+- Use TypeScript for all new code
+- Follow functional component patterns with hooks
+- Reuse existing components before creating new ones
+- Keep components small and focused
+- Use proper TypeScript types (no `any`)
+- Follow React best practices (hooks rules, proper dependency arrays)
+- Use Ant Design components consistently
+- Implement proper error boundaries
+- Handle loading states appropriately
+- Make components theme-aware (dark/light mode)
+
+**DON'T:**
+- Don't create duplicate components - check existing ones first
+- Don't use `any` type - define proper interfaces
+- Don't ignore TypeScript errors
+- Don't put business logic in components - use services
+- Don't forget to handle error cases
+- Don't create overly complex components - split them up
+- Don't ignore accessibility - use proper ARIA labels
+
+### Git Commit Strategy
+
+When requesting commits, follow this strategy:
+
+1. **Small, grouped commits**: Group changes by specification/type (e.g., separate commits for DTO changes, controller changes, service changes, UI component changes, etc.)
+2. **Semantic commit messages**: Use conventional commit format (feat:, fix:, refactor:, chore:, etc.)
+3. **One logical change per commit**: Each commit should represent a single, self-contained change
+4. **No unrelated changes**: Do not mix different types of changes in the same commit
+5. **Commit order**: Commit in logical order (e.g., infrastructure before features, dependencies before implementation)
+6. **No Devin attribution tags**: Do not ever add "Generated with Devin https://devin.ai Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>" to commit messages. Follow the subject group pattern but do not use this attribution tag.
+
+---
+
+## Section 3: Technology Stack
+
+### Backend
+- **Framework**: .NET 8.0 Web API
+- **Database**: PostgreSQL
+- **ORM**: Entity Framework Core 9.0.2
+- **Authentication**: JWT Bearer tokens with HMAC SHA256 signing
+- **Validation**: FluentValidation
+- **Documentation**: Swagger/OpenAPI integration
+
+### Frontend
+- **Framework**: React
+- **Language**: TypeScript
+- **UI Library**: Ant Design
+- **HTTP Client**: Axios
+- **State Management**: React hooks (useState, useEffect, useContext, useMemo)
+- **Routing**: React Router
+
+---
+
+## Section 4: Architecture Overview
+
+### Backend Architecture (Layered)
+
+```
+Controllers (API Endpoints)
+    ↓
+Services (Business Logic)
+    ↓
+Repositories (Data Access)
+    ↓
+Data (Entity Framework + PostgreSQL)
+```
+
+**Key Patterns:**
+- **Controllers**: Handle HTTP requests/responses, validation, authorization
+- **Services**: Contain business logic, orchestrate repositories
+- **Repositories**: Handle database operations, abstract EF Core
+- **DTOs**: Separate data transfer objects for API contracts
+- **Entities**: Database models with EF Core mappings
+
+### Frontend Architecture
+
+```
+Pages (Route-level components)
+    ↓
+Components (Reusable UI components)
+    ↓
+Services (API calls)
+    ↓
+Types (TypeScript interfaces)
+```
+
+**Key Patterns:**
+- **Pages**: Route-level components that orchestrate UI
+- **Components**: Reusable UI elements (modals, forms, tables)
+- **Services**: API communication layer using Axios
+- **Types**: TypeScript interfaces for type safety
+- **Hooks**: Custom hooks for reusable stateful logic
+
+### Data Flow
+
+1. **Frontend**: User interaction → Component event → Service call → API request
+2. **Backend**: API request → Controller → Service → Repository → Database
+3. **Response**: Database → Repository → Service → Controller → API response → Frontend
+4. **Frontend**: API response → Service → Component state update → UI re-render
+
+---
+
+## Section 5: Security & Authentication
+
+### JWT Implementation
+
+**Token Configuration:**
+- **Signing Algorithm**: HMAC SHA256
+- **Token Expiration**: 24 hours
+- **Claims**: Sub (User ID), Email, Name, profile_type
+- **Secret Key**: Configured in appsettings.json (should use Azure Key Vault in production)
+
+### Role-Based Access Control
+
+```csharp
+public enum ProfileType
+{
+    ADMIN = 1,    // Full system access
+    BROKER = 2    // Limited access to own data
+}
+```
+
+**Access Rules:**
+- **ADMIN**: Full access to all resources
+- **BROKER**: Limited access to own data (e.g., own commissions, all customers)
+
+### Security Features
+
+- **Password Hashing**: SHA512 encryption
+- **Security Tracking**: IP address, MAC address, browser detection
+- **CORS**: Configured for frontend domains
+- **JWT Validation**: Comprehensive token validation
+- **Input Validation**: FluentValidation on all inputs
+- **SQL Injection Protection**: EF Core parameterized queries
+
+---
+
+## Section 6: Database Conventions
+
+### Entity Base Pattern
+
+All entities inherit from `BaseEntity`:
+```csharp
+public class BaseEntity
+{
+    public int Id { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public bool Status { get; set; }  // Soft delete
+}
+```
+
+### Migration Strategy
+
+- Use Entity Framework Core migrations
+- Create migration: `dotnet ef migrations add MigrationName`
+- Apply migration: `dotnet ef database update`
+- Always backup database before applying migrations
+- Test migrations in development first
+
+### Relationship Patterns
+
+- **One-to-Many**: Use navigation properties with foreign keys
+- **Many-to-Many**: Use junction entities
+- **Delete Behavior**: Use `Restrict` to prevent accidental deletes
+- **Lazy Loading**: Disabled for performance control
+- **Indexes**: Add indexes on frequently queried fields
+
+---
+
+## Section 7: API Design Patterns
+
+### RESTful Conventions
+
+- **GET**: Retrieve resources
+- **POST**: Create new resources
+- **PUT**: Update entire resources
+- **PATCH**: Partial updates
+- **DELETE**: Remove resources (soft delete)
+
+### URL Patterns
+
+```
+/api/{resource}              - List/Create
+/api/{resource}/{id}         - Get/Update/Delete
+/api/{resource}/{id}/{nested} - Nested resources
+```
+
+### DTO Separation
+
+**Private DTOs** (Input):
+- Used for POST/PUT requests
+- Contain validation attributes
+- May exclude sensitive fields
+
+**Public DTOs** (Output):
+- Used for GET responses
+- Contain computed/calculated fields
+- May include navigation properties
+
+### Error Handling
+
+- Use standard HTTP status codes
+- Return consistent error response format
+- Log errors server-side
+- Never expose sensitive information in errors
+
+### Validation
+
+- FluentValidation for complex validation
+- Data annotations for simple validation
+- Validate in controllers before processing
+- Return detailed validation error messages
+
+---
+
+## Section 8: Frontend UI Patterns
+
+### Component Reuse Guidelines
+
+**Before creating a new component:**
+1. Check if similar component exists in `src/App/components/`
+2. Check if Ant Design has a suitable component
+3. Consider if existing component can be extended
+4. Document new component in `skills/frontend-ui-patterns.md` if created
+
+### Form Handling Patterns
+
+- Use Ant Design Form components
+- Implement proper validation rules
+- Handle loading states during submission
+- Show success/error feedback
+- Reset forms after successful submission
+
+### Modal/Drawer Patterns
+
+- Use Modals for focused actions
+- Use Drawers for complex forms
+- Always handle close/cancel actions
+- Implement proper loading states
+- Clear state on close
+
+### State Management
+
+- Use `useState` for local component state
+- Use `useContext` for global state (theme, auth)
+- Use `useMemo` for expensive computations
+- Use `useCallback` for function references
+- Keep state as close to where it's used as possible
+
+### Theme Handling
+
+- Support both dark and light modes
+- Use Ant Design's theme system
+- Test components in both themes
+- Use semantic colors (primary, success, warning, error)
+
+---
+
+## Section 9: Feature Documentation
+
+This section contains comprehensive documentation of all implemented features.
+
+### Commission Management
+
+**Overview**: Real estate commission tracking and payment processing system with automatic calculations and payment tracking.
+
+**Business Rules**:
+- Commissions have VGV (Valor Geral de Venda) - total sale value
+- Property commission percentage applies to VGV
+- Broker commission percentage applies to property commission
+- Tax is deducted from commissions (currently 13%, configured in appsettings.json)
+- Payments can be partial or full
+- Payment status automatically updates based on payments (Pending, PartiallyPaid, FullyPaid)
+- Total commission payments cannot exceed BrokerCommission
+- Total bonus payments cannot exceed Bonus amount
+- Commission deletion only allowed if no payments exist
+- Soft delete used for both commissions and payments
+
+**Entities**:
+- `Commission`: Main commission record with calculated properties
+- `CommissionPayment`: Individual payment records with payment method tracking
+
+**Key Formulas**:
+- `SaleCommission` = VGV × (PropertyCommissionPercent / 100)
+- `BrokerCommission` = SaleCommission × (BrokerCommissionPercent / 100) × (1 - TaxPercent)
+- `RealStateCommission` = SaleCommission × (1 - BrokerCommissionPercent / 100) × (1 - TaxPercent)
+- `Tax` = SaleCommission × TaxPercent
+
+**Payment Status Lifecycle**:
+- `Pending` (0): No payments made yet
+- `PartiallyPaid` (1): Some payments made, but total < BrokerCommission
+- `FullyPaid` (2): Total payments >= BrokerCommission
+
+**Payment Methods**:
+- `PIX` (1): PIX instant payment
+- `DINHEIRO` (2): Cash payment
+
+**API Endpoints**:
+- `GET /api/commissions` - List commissions (with filtering: page, pageSize, orderBy, customerName, brokerName, brokerId, companyName, propertyName)
+- `POST /api/commissions` - Create commission
+- `PUT /api/commissions` - Update commission
+- `DELETE /api/commissions/{id}` - Delete commission (ADMIN only)
+- `GET /api/commissionpayments?commissionId={id}` - List payments for a commission
+- `POST /api/commissionpayments` - Create payment (ADMIN only)
+- `PUT /api/commissionpayments/{id}` - Update payment (ADMIN only)
+- `DELETE /api/commissionpayments/{id}` - Delete payment (ADMIN only)
+
+**Access Control**:
+- **Commissions**: ADMIN and BROKER (brokers see only their own commissions)
+- **Commission Payments**: ADMIN for write, ADMIN/BROKER for read (brokers see only their own commission payments)
+
+**Frontend Components**:
+- Commission list with advanced filtering and search
+- Commission form for create/edit with validation
+- Payment management interface with history
+- Dashboard with commission metrics and summaries
+- Payment status indicators and progress bars
+
+**Validation Rules**:
+- VGV must be > 0
+- PropertyCommissionPercent must be 0-100
+- BrokerCommissionPercent must be 0-100
+- Payment amount must be > 0
+- Bonus amount must be >= 0
+- PaymentDate defaults to UTC now if not provided
+
+*Reference: See `D:\projects\COMMISSION_FLOW_SPEC.md` for detailed specification*
+
+### Lead Pipeline Management
+
+**Overview**: Dynamic Kanban pipeline stages for lead management with drag-and-drop support and custom stage creation.
+
+**Business Rules**:
+- Leads are organized into pipeline stages (single source of truth - no LeadStatus enum)
+- Stages can be custom or system-defined
+- Drag-and-drop lead movement between stages
+- Stage management (create/rename/delete/reorder)
+- Mandatory stages cannot be deleted or have leads moved out without proper actions
+- Leads must belong to a stage (PipelineStageId is required)
+- Stages are organization-scoped (each org has its own stages)
+- New organizations automatically get default stages seeded
+- Stage names must be unique per organization
+
+**Entities**:
+- `PipelineStage`: Stage definitions with color, order, and mandatory flag
+- `Lead`: Lead records with required PipelineStageId
+
+**Default Stages** (auto-seeded per organization):
+1. Aguardando Aceite (mandatory, Order 0)
+2. Lead Aceito (Order 1)
+3. Contatado (Order 2)
+4. Visita Agendada (Order 3)
+5. Em Análise (mandatory, Order 4)
+6. Proposta Enviada (Order 5)
+7. Financiamento Aprovado (Order 6)
+8. Em Processo de Venda (mandatory, Order 7)
+9. Perdido (Order 8)
+10. Aguardando Revisão do Gerente (Order 9)
+
+**Stage Properties**:
+- `Id`: Unique identifier
+- `OrganizationId`: Organization scope
+- `Name`: Stage name (max 60 chars, unique per org)
+- `Color`: Hex color code for UI display
+- `Order`: Integer for sequencing
+- `IsMandatory`: Boolean - prevents deletion
+- `CreatedAt`, `UpdatedAt`: Audit timestamps
+
+**Lead Movement Rules**:
+- Leads can be freely moved between non-mandatory stages
+- New leads default to first stage (Order = 0)
+- Leads with sales cannot be moved
+- Stage deletion requires moving leads first
+
+**API Endpoints**:
+- `GET /api/pipeline-stages` - List all stages for organization (ADMIN, BROKER)
+- `POST /api/pipeline-stages` - Create custom stage (ADMIN only)
+- `PUT /api/pipeline-stages/{id}` - Update stage name/color (ADMIN only)
+- `DELETE /api/pipeline-stages/{id}` - Delete non-mandatory stage (ADMIN only)
+- `POST /api/pipeline-stages/reorder` - Reorder stages (ADMIN only)
+- `PATCH /api/leads/{id}/stage` - Move lead to stage (ADMIN, BROKER)
+
+**Access Control**:
+- **Stage Read**: ADMIN and BROKER
+- **Stage Write** (create/update/delete): ADMIN only
+- **Lead Movement**: ADMIN and BROKER
+
+**Frontend Components**:
+- Kanban board with drag-and-drop using @dnd-kit
+- Stage columns with color display and lead counts
+- Stage management modal (admin only) with color picker
+- Lead cards with stage information
+- Stage dropdown menu (admin only) with rename/delete/reorder options
+- Broker prioritization logic for first stage
+
+**Validation Rules**:
+- Stage name required (max 60 characters)
+- Stage names must be unique per organization
+- Cannot delete mandatory stages
+- Cannot delete stages that have leads (must move leads first)
+- Reorder must include all stage IDs
+- Stage order must be sequential without gaps
+
+**Database Schema**:
+- `PipelineStages` table with indexes on (OrganizationId, Order)
+- `Leads` table with PipelineStageId as required field (NOT NULL)
+- Foreign key constraint: ON DELETE RESTRICT (prevents stage deletion if leads exist)
+
+*Reference: See archived specs in `D:\projects\specs/archive/` for detailed implementation history*
+
+### Property Management
+
+**Overview**: Property and company management with typologies, images, and cloud storage integration.
+
+**Business Rules**:
+- Properties belong to companies (CompanyId is required)
+- Properties can have multiple typologies (unit types like "2 Quartos", "1 Quarto (PCD)")
+- Properties can have multiple images with ordering support
+- Images are stored in Cloudflare R2 (S3-compatible storage)
+- Image upload validation: JPEG/PNG/WebP only, max 10MB per file
+- Property images have public CDN URLs for frontend access
+- Soft delete for properties, typologies, and images
+
+**Entities**:
+- `Property`: Main property record with company relationship
+- `PropertyTypology`: Unit type definitions with specifications
+- `PropertyImage`: Image records with URLs and ordering
+
+**Property Properties**:
+- `Id`, `Name`, `CNPJ`: Basic identification
+- `CompanyId`: Required foreign key to Company
+- `Status`: Active/Inactive (soft delete)
+- `Company`: Navigation property
+- `Typologies`: Collection of PropertyTypology
+- `Images`: Collection of PropertyImage
+
+**PropertyTypology Properties**:
+- `Id`, `Name`: Typology name
+- `Specifications`: Additional details/fingerprint metadata
+- `PropertyId`: Foreign key to Property
+- `Status`: Active/Inactive
+
+**PropertyImage Properties**:
+- `Id`, `Url`: Public CDN URL
+- `PropertyId`: Foreign key to Property
+- `SortOrder`: Integer for display ordering
+- `Status`: Active/Inactive
+
+**Storage Configuration** (appsettings.json):
+```json
+"R2": {
+  "AccountId": "Cloudflare account ID",
+  "AccessKeyId": "R2 access key",
+  "SecretAccessKey": "R2 secret key",
+  "BucketName": "Bucket name",
+  "PublicBaseUrl": "https://cdn.example.com",
+  "MaxFileSizeBytes": 10485760  // 10MB
+}
+```
+
+**API Endpoints**:
+- `GET /api/properties` - List properties (ADMIN only)
+- `GET /api/properties/{id}` - Get property by ID (ADMIN only)
+- `POST /api/properties` - Create property (ADMIN only)
+- `PUT /api/properties/{id}` - Update property (ADMIN only)
+- `DELETE /api/properties/{id}` - Delete property (ADMIN only)
+- `GET /api/properties/by-company-id?companyId={id}` - Get properties by company (ADMIN only)
+- `POST /api/properties/{propertyId}/typologies` - Create typology (ADMIN only)
+- `PUT /api/properties/{propertyId}/typologies/{typologyId}` - Update typology (ADMIN only)
+- `DELETE /api/properties/{propertyId}/typologies/{typologyId}` - Delete typology (ADMIN only)
+- `POST /api/properties/{propertyId}/images` - Upload image (multipart, ADMIN only)
+- `DELETE /api/properties/{propertyId}/images/{imageId}` - Delete image (ADMIN only)
+- `PUT /api/properties/{propertyId}/images/reorder` - Reorder images (ADMIN only)
+
+**Access Control**:
+- All Property endpoints: ADMIN only (currently commented out in production)
+
+**Frontend Components**:
+- Property list with company filtering
+- Property forms (Scrollable and Wizard variants)
+- Typology management interface with add/edit/delete
+- PropertyImageGallery component with Ant Design Upload
+- Drag-and-drop image reordering using @dnd-kit
+- Image preview and delete functionality
+- Form validation for required fields
+
+**Image Storage Workflow**:
+1. Frontend: User selects image file
+2. Frontend: Validates file type and size
+3. Frontend (Create): Stages file locally, uploads after property creation
+4. Frontend (Edit): Immediate API upload with optimistic UI update
+5. Backend: Validates file, uploads to R2, stores public URL in database
+6. Backend: Generates unique key: `properties/{propertyId}/{guid}`
+7. Frontend: Displays image using public CDN URL
+
+**Validation Rules**:
+- Property: Name and CNPJ required, valid CompanyId
+- Typology: Name required (max length)
+- Image: JPEG/PNG/WebP only, max 10MB, PropertyId required
+
+**DTOs**:
+- `PublicCompaniesDTO`: Company output (for property selection)
+- `PrivateCompaniesDTO`: Company input
+- `PropertyTypologyDTO`: Typology output
+- `PrivatePropertyTypologyDTO`: Typology input
+- `PropertyImageDTO`: Image output with URL
+
+### Customer Management
+
+**Overview**: Customer relationship management with contact information and validation.
+
+**Business Rules**:
+- Admins and Brokers can access customers (no filtering by broker)
+- CPF validation required (Brazilian tax ID format)
+- Email format validation when provided
+- Phone number validation required
+- Soft delete for customer records (Status field)
+- Customers can be associated with commissions
+
+**Entities**:
+- `Customer`: Customer records with contact information
+
+**Customer Properties**:
+- `Id`: Unique identifier
+- `Name`: Customer full name
+- `CPF`: Brazilian tax ID (validated format)
+- `Email`: Email address (optional, validated if provided)
+- `PhoneNumber`: Contact phone number (required)
+- `Status`: Active/Inactive (soft delete)
+- `CreatedAt`, `UpdatedAt`: Audit timestamps
+
+**API Endpoints**:
+- `GET /api/customers` - List customers (ADMIN, BROKER)
+- `GET /api/customers/{id}` - Get customer by ID (ADMIN, BROKER)
+- `POST /api/customers` - Create customer (ADMIN, BROKER)
+- `PUT /api/customers/{id}` - Update customer (ADMIN, BROKER)
+- `DELETE /api/customers/{id}` - Delete customer (ADMIN, BROKER)
+
+**Access Control**:
+- **Read**: ADMIN and BROKER (brokers can access all customers)
+- **Write**: ADMIN and BROKER
+
+**Frontend Components**:
+- Customer list with search functionality
+- Customer form for create/edit with validation
+- CPF input with formatting
+- Email and phone number validation
+- Customer selection in commission forms
+
+**Validation Rules**:
+- Name: Required
+- CPF: Required, must match Brazilian CPF format
+- Email: Optional, must be valid email format if provided
+- PhoneNumber: Required, must be valid phone format
+- All validations performed via FluentValidation
+
+**DTOs**:
+- Input DTO: Contains all fields except Id and timestamps
+- Output DTO: Contains all fields including navigation properties if needed
+
+### User Management
+
+**Overview**: User and broker management with JWT authentication and security tracking.
+
+**Business Rules**:
+- SHA512 password hashing for security
+- JWT-based authentication with 24-hour token expiration
+- Role-based access control (ADMIN, BROKER)
+- Security tracking (IP address, MAC address, browser detection)
+- Soft delete for user records (Status field)
+- User status controls login access
+
+**Entities**:
+- `User`: User records with profile types and security info
+
+**User Properties**:
+- `Id`: Unique identifier
+- `Name`: User full name
+- `Email`: Email address (used for login)
+- `Password`: SHA512 hashed password
+- `ProfileType`: ADMIN (1) or BROKER (2)
+- `Status`: Active/Inactive (controls login access)
+- `CreatedAt`, `UpdatedAt`: Audit timestamps
+
+**Profile Types**:
+```csharp
+public enum ProfileType
+{
+    ADMIN = 1,    // Full system access
+    BROKER = 2    // Limited access to own data
+}
+```
+
+**JWT Configuration**:
+- **Signing Algorithm**: HMAC SHA256
+- **Token Expiration**: 24 hours
+- **Secret Key**: Configured in Settings.cs (should use Azure Key Vault in production)
+- **Claims**: Sub (User ID), Email, Name, profile_type
+
+**Security Tracking**:
+- IP address logging
+- MAC address capture
+- Browser/user-agent detection
+- Login attempt tracking
+
+**API Endpoints**:
+- `POST /api/auth` - Authenticate user and receive JWT token (Anonymous)
+- `GET /api/auth/health` - Service health check (Anonymous)
+- `GET /api/user` - List users (ADMIN only, currently commented out)
+- `GET /api/user/{id}` - Get user by ID (ADMIN only, currently commented out)
+- `POST /api/user` - Create user (ADMIN only, currently commented out)
+- `PUT /api/user/{id}` - Update user (ADMIN only, currently commented out)
+- `DELETE /api/user/{id}` - Delete user (ADMIN only, currently commented out)
+
+**Access Control**:
+- **Authentication**: POST /api/auth (anonymous access)
+- **User Management**: ADMIN only (most endpoints currently disabled)
+
+**Authentication Flow**:
+1. User submits credentials to `/api/auth`
+2. Password hashed with SHA512 and validated against stored hash
+3. JWT token generated with user claims (Sub, Email, Name, profile_type)
+4. Token returned with user information in TokensDTO
+5. Subsequent requests include Bearer token in Authorization header
+6. Token validated on each request
+
+**Frontend Components**:
+- Login form with email/password
+- JWT token storage and management
+- Token refresh handling
+- User management interface (admin, currently disabled)
+- Security dashboard (future enhancement)
+
+**Validation Rules**:
+- Email: Required, valid email format, unique
+- Password: Required, hashed with SHA512 before storage
+- Name: Required
+- ProfileType: Required, must be valid enum value
+
+**DTOs**:
+- `AuthenticatedDTO`: Login request (Email, Password, ProfileType)
+- `TokensDTO`: Auth response (User: PublicUserDTO, Token: string)
+- `PublicUserDTO`: User output (excludes password)
+- `PrivateUserDTO`: User input (includes password for create/update)
+
+**Security Considerations**:
+- Passwords never stored in plain text
+- JWT secret should be in secure configuration (Azure Key Vault)
+- CORS configured for frontend domains
+- Comprehensive token validation with debug logging
+- Security information logged for audit trail
+
+---
+
+## Section 10: Integration Points
+
+### Frontend-Backend Communication
+
+**API Base URL**: Configured in environment variables
+**Authentication**: Bearer token in Authorization header
+**Content Type**: application/json
+**Error Handling**: Standard HTTP status codes with error messages
+
+### Data Transformation Rules
+
+**Dates**:
+- Backend: DateTime (UTC)
+- Frontend: ISO string
+- Display: Formatted based on user locale
+
+**Numbers**:
+- Backend: decimal/double
+- Frontend: number
+- Display: Formatted with currency/percentage as needed
+
+**Enums**:
+- Backend: C# enums
+- Frontend: TypeScript enums
+- Display: Localized labels
+
+**Booleans**:
+- Backend: bool
+- Frontend: boolean
+- Display: Yes/No or icons
+
+### API Contracts
+
+**Standard Response Format**:
+```json
+{
+  "success": true,
+  "data": { ... },
+  "message": "Optional message",
+  "errors": [ ... ]  // Validation errors
+}
+```
+
+**Error Response Format**:
+```json
+{
+  "success": false,
+  "message": "Error message",
+  "errors": [ ... ]
+}
+```
+
+---
+
+## Appendix A: File Structure
+
+### Backend Structure
+```
+imob-manager/
+├── Controllers/          # API endpoints
+├── Services/            # Business logic
+├── Repository/          # Data access interfaces
+├── Data/                # Database entities
+├── DTO/                 # Data transfer objects
+├── Enumerator/          # Enums
+├── Middleware/          # Request/response processing
+├── Extensions/          # Service configuration
+├── Persistence/         # Database context
+└── Utils/               # Helper utilities
+```
+
+### Frontend Structure
+```
+imob-manager-front/
+├── src/
+│   ├── App/
+│   │   ├── components/  # Reusable components
+│   │   ├── pages/       # Route-level pages
+│   │   ├── services/    # API services
+│   │   └── types/       # TypeScript types
+│   └── ...
+```
+
+---
+
+## Appendix B: Common Patterns
+
+### Repository Pattern Example
+
+```csharp
+public interface IEntityRepository<T> where T : BaseEntity
+{
+    Task<T?> GetByIdAsync(int id);
+    Task<List<T>> GetAllAsync();
+    Task<T> CreateAsync(T entity);
+    Task<T> UpdateAsync(T entity);
+    Task DeleteAsync(int id);
+}
+```
+
+### Service Pattern Example
+
+```csharp
+public interface IEntityService
+{
+    Task<EntityDTO> GetByIdAsync(int id);
+    Task<List<EntityDTO>> GetAllAsync();
+    Task<EntityDTO> CreateAsync(CreateEntityDTO dto);
+    Task<EntityDTO> UpdateAsync(int id, UpdateEntityDTO dto);
+    Task DeleteAsync(int id);
+}
+```
+
+### Controller Pattern Example
+
+```csharp
+[ApiController]
+[Route("api/[controller]")]
+public class EntitiesController : ControllerBase
+{
+    private readonly IEntityService _service;
+
+    public EntitiesController(IEntityService service)
+    {
+        _service = service;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetAll()
+    {
+        var result = await _service.GetAllAsync();
+        return Ok(result);
+    }
+}
+```
+
+---
+
+**End of SPEC.md**
+
+For implementation spec templates, see `D:\projects\specs/templates/`
+For SDD workflow details, see `D:\projects\specs/SDD_PROCESS.md`
