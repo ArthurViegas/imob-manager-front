@@ -6,6 +6,7 @@ import { MagnifyingGlass, Funnel, Plus, User as UserIcon, Briefcase, CurrencyDol
 import { useNavigate } from 'react-router-dom'
 import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
+import { MandatoryPipelineStage } from '../../../constants/pipelineConstants'
 import { getLeads, moveLeadToStage, convertLeadToCustomer, generateSaleFromLead, updateLead, acceptLead, rejectLead, type GenerateSaleDTO } from '../../../services/leadService'
 import { getPipelineStages, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { getUsers } from '../../../services/userService'
@@ -56,6 +57,7 @@ const LeadsKanban: React.FC = () => {
   const [stageModalOpen, setStageModalOpen] = useState(false)
   const [editingStage, setEditingStage] = useState<PipelineStage | null>(null)
   const [savingStage, setSavingStage] = useState(false)
+  const [pendingStageChange, setPendingStageChange] = useState<{ leadId: string; targetStageId: string } | null>(null)
 
   // Configure sensors to prevent micro-drags from clicks
   const sensors = useSensors(
@@ -264,12 +266,27 @@ const LeadsKanban: React.FC = () => {
       return
     }
 
+    // Prevent dragging leads in "Aguardando Aceite" stage - they must be accepted first
+    const currentStage = stages.find((s) => s.id === activeLead.pipelineStageId)
+    if (currentStage && currentStage.isMandatory && currentStage.order === MandatoryPipelineStage.AguardandoAceite && !activeLead.acceptedAt) {
+      ui.error('Este lead precisa ser aceito antes de ser movido para outra etapa')
+      return
+    }
+
     const overLead = leads.find((l) => l.id === overId)
     const currentStageId = activeLead.pipelineStageId
     const targetStageId = overLead ? overLead.pipelineStageId : overId
     const targetStage = stages.find((s) => s.id === targetStageId)
 
     if (!targetStage) return
+
+    // Special handling for "Em Análise" stage - open modal first
+    if (targetStage.isMandatory && targetStage.order === MandatoryPipelineStage.EmAnalise) {
+      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
+      setEditingLead(activeLead)
+      setEditModalOpen(true)
+      return
+    }
 
     if (currentStageId === targetStageId) {
       // Same-column reordering: purely local, no API call
@@ -586,6 +603,7 @@ const LeadsKanban: React.FC = () => {
               onMoveStageRight={user?.profileType === ProfileType.ADMIN ? (s) => handleMoveStage(s, 1) : undefined}
               canMoveLeft={index > 0}
               canMoveRight={index < stages.length - 1}
+              canManageStages={user?.profileType === ProfileType.ADMIN}
             />
           ))}
 
@@ -886,8 +904,32 @@ const LeadsKanban: React.FC = () => {
 
       <LeadFormModal
         open={editModalOpen}
-        onCancel={() => setEditModalOpen(false)}
+        onCancel={() => {
+          setEditModalOpen(false)
+          setPendingStageChange(null)
+          setEditingLead(null)
+        }}
         onSaved={async (updatedLead) => {
+          // Handle pending stage change to "Em Análise"
+          if (pendingStageChange) {
+            const previousLeads = [...leads]
+            try {
+              setLeads((prev) =>
+                prev.map((lead) =>
+                  lead.id === pendingStageChange.leadId
+                    ? { ...lead, pipelineStageId: pendingStageChange.targetStageId }
+                    : lead
+                )
+              )
+              await moveLeadToStage(pendingStageChange.leadId, pendingStageChange.targetStageId)
+              ui.success('Lead movido para Em Análise com sucesso')
+            } catch (error) {
+              setLeads(previousLeads)
+              ui.error('Erro ao mover o lead para Em Análise')
+            } finally {
+              setPendingStageChange(null)
+            }
+          }
           await loadLeads()
           setDetailsModalOpen(false)
           setEditingLead(null)
