@@ -1,6 +1,6 @@
 # IMOB Manager - Project Specification (SPEC.md)
 
-**Last Updated**: 2026-08-05T16:50:00Z
+**Last Updated**: 2026-08-08T18:20:00Z
 **Version**: 1.0.0
 **Status**: Active
 
@@ -19,7 +19,7 @@
 4. Agent updates "Last Synced" timestamp in all files
 5. Agent commits changes in both repositories
 
-**Last Synced**: 2026-08-05T16:55:00Z
+**Last Synced**: 2026-08-08T18:20:00Z
 
 ---
 
@@ -430,6 +430,28 @@ This section contains comprehensive documentation of all implemented features.
 9. Perdido (Order 8)
 10. Aguardando Revisão do Gerente (Order 9)
 
+**Mandatory Pipeline Stages Enum**:
+```csharp
+// Backend: imob-manager/Enumerator/MandatoryPipelineStage.cs
+public enum MandatoryPipelineStage
+{
+    AguardandoAceite = 0,
+    EmAnalise = 4,
+    EmProcessoDeVenda = 7
+}
+```
+
+```typescript
+// Frontend: src/constants/pipelineConstants.ts
+export enum MandatoryPipelineStage {
+  AguardandoAceite = 0,
+  EmAnalise = 4,
+  EmProcessoDeVenda = 7
+}
+```
+
+**Purpose**: Single source of truth for mandatory pipeline stages used across backend and frontend. These stages cannot be deleted and have special behaviors (e.g., "Em Análise" requires modal confirmation before moving leads).
+
 **Stage Properties**:
 - `Id`: Unique identifier
 - `OrganizationId`: Organization scope
@@ -444,6 +466,7 @@ This section contains comprehensive documentation of all implemented features.
 - New leads default to first stage (Order = 0)
 - Leads with sales cannot be moved
 - Stage deletion requires moving leads first
+- **Em Análise Stage Special Behavior**: When a lead is dragged to the "Em Análise" stage (MandatoryPipelineStage.EmAnalise), the lead update modal must open first. The lead is only moved to "Em Análise" after the form is successfully saved and all data is updated. If the user cancels the modal or the save fails, the lead remains in its original stage.
 
 **API Endpoints**:
 - `GET /api/pipeline-stages` - List all stages for organization (ADMIN, BROKER)
@@ -479,7 +502,10 @@ This section contains comprehensive documentation of all implemented features.
 - `Leads` table with PipelineStageId as required field (NOT NULL)
 - Foreign key constraint: ON DELETE RESTRICT (prevents stage deletion if leads exist)
 
-*Reference: See archived specs in `D:\projects\specs/archive/` for detailed implementation history*
+**Implementation History**:
+- **2026-08-08**: Em Análise Modal Requirement - Added mandatory stage enum and special modal behavior for "Em Análise" stage (Spec: `2026-08-08-em-analise-modal-requirement`)
+
+*Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
 
 ### Property Management
 
