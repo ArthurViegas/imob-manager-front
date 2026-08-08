@@ -30,9 +30,10 @@ interface KanbanColumnProps {
   onMoveStageRight?: (stage: PipelineStage) => void
   canMoveLeft?: boolean
   canMoveRight?: boolean
+  canManageStages?: boolean
 }
 
-const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight }) => {
+const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages }) => {
   const { setNodeRef, isOver } = useDroppable({
     id: stage.id,
   })
@@ -175,22 +176,24 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
           <div style={countBadgeStyle}>
             {leadCount}
           </div>
-          <Dropdown
-            menu={{ items: menuItems, onClick: handleMenuClick }}
-            trigger={['click']}
-            open={menuOpen}
-            onOpenChange={setMenuOpen}
-            placement="bottomRight"
-          >
-            <button
-              type="button"
-              style={menuButtonStyle}
-              onClick={(e) => e.stopPropagation()}
-              aria-label="Opções da etapa"
+          {canManageStages && (
+            <Dropdown
+              menu={{ items: menuItems, onClick: handleMenuClick }}
+              trigger={['click']}
+              open={menuOpen}
+              onOpenChange={setMenuOpen}
+              placement="bottomRight"
             >
-              <DotsThreeVertical size={18} weight="bold" />
-            </button>
-          </Dropdown>
+              <button
+                type="button"
+                style={menuButtonStyle}
+                onClick={(e) => e.stopPropagation()}
+                aria-label="Opções da etapa"
+              >
+                <DotsThreeVertical size={18} weight="bold" />
+              </button>
+            </Dropdown>
+          )}
         </div>
       </div>
 
@@ -218,6 +221,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
               onRejectLead={onRejectLead}
               canRejectLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId}
               isRejectingLead={rejectingLeadId === lead.id}
+              isAwaitingAcceptance={stage.order === 0 && !lead.acceptedAt}
             />
           ))}
         </SortableContext>
