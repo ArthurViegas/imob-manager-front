@@ -1,6 +1,6 @@
 # IMOB Manager - Project Specification (SPEC.md)
 
-**Last Updated**: 2026-08-08T23:15:00Z
+**Last Updated**: 2026-08-08T23:45:00Z
 **Version**: 1.0.0
 **Status**: Active
 
@@ -19,7 +19,7 @@
 4. Agent updates "Last Synced" timestamp in all files
 5. Agent commits changes in both repositories
 
-**Last Synced**: 2026-08-08T23:15:00Z
+**Last Synced**: 2026-08-08T23:45:00Z
 
 ---
 
@@ -425,7 +425,7 @@ This section contains comprehensive documentation of all implemented features.
 4. Visita Agendada (Order 3)
 5. Em Análise (mandatory, Order 4)
 6. Proposta Enviada (Order 5)
-7. Financiamento Aprovado (Order 6)
+7. Financiamento Aprovado (mandatory, Order 6)
 8. Em Processo de Venda (mandatory, Order 7)
 9. Perdido (Order 8)
 10. Aguardando Revisão do Gerente (Order 9)
@@ -437,6 +437,7 @@ public enum MandatoryPipelineStage
 {
     AguardandoAceite = 0,
     EmAnalise = 4,
+    FinanciamentoAprovado = 6,
     EmProcessoDeVenda = 7
 }
 ```
@@ -446,6 +447,7 @@ public enum MandatoryPipelineStage
 export enum MandatoryPipelineStage {
   AguardandoAceite = 0,
   EmAnalise = 4,
+  FinanciamentoAprovado = 6,
   EmProcessoDeVenda = 7
 }
 ```
@@ -467,6 +469,33 @@ export enum MandatoryPipelineStage {
 - Leads with sales cannot be moved
 - Stage deletion requires moving leads first
 - **Em Análise Stage Special Behavior**: When a lead is dragged to the "Em Análise" stage (MandatoryPipelineStage.EmAnalise), the lead update modal must open first. The lead is only moved to "Em Análise" after the form is successfully saved and all data is updated. If the user cancels the modal or the save fails, the lead remains in its original stage.
+- **Financiamento Aprovado Stage Special Behavior**: When a lead is in the "Financiamento Aprovado" stage (MandatoryPipelineStage.FinanciamentoAprovado), a "GERAR VENDA" button appears on the lead card. This button opens the LeadConversionModal to generate a sale from the lead. The button is hidden if the lead already has an associated sale (saleId is set).
+
+**Implementation Best Practices for Special Stage Behaviors**:
+
+When implementing special behaviors for pipeline stages (like modals, buttons, or conditional logic), follow these patterns to avoid issues:
+
+1. **Use Order Values, Not Names**: Always use the `MandatoryPipelineStage` enum with stable order values instead of hardcoded stage names. Stage names can be renamed by admins via the UI, but order values remain constant.
+
+   ❌ **Wrong**: `lead.pipelineStageName === 'Financiamento Aprovado'`
+   ✅ **Correct**: `lead.pipelineStage?.order === MandatoryPipelineStage.FinanciamentoAprovado`
+
+2. **Update Full Pipeline Stage Object on Movement**: When optimistically updating lead state after drag-and-drop, always update the entire `pipelineStage` object, not just `pipelineStageId`. This ensures that conditional logic based on stage properties (order, isMandatory) works correctly.
+
+   ❌ **Wrong**: `{ ...lead, pipelineStageId: targetStage.id }`
+   ✅ **Correct**: `{ ...lead, pipelineStageId: targetStage.id, pipelineStage: { id: targetStage.id, name: targetStage.name, order: targetStage.order, isMandatory: targetStage.isMandatory } }`
+
+3. **Include PipelineStage in Backend Queries**: Ensure backend repository queries include the `PipelineStage` navigation property when fetching leads so the frontend receives complete stage information.
+
+   ```csharp
+   query = query.Include(l => l.PipelineStage);
+   ```
+
+4. **Return PipelineStageInfo in DTOs**: Backend DTOs should return pipeline stage details (id, name, order, isMandatory) to support frontend conditional logic without requiring additional API calls.
+
+5. **Mark Stages as Mandatory in Enum**: Any stage with special behavior must be added to the `MandatoryPipelineStage` enum and marked as `isMandatory = true` in the backend seeding logic.
+
+6. **Document Special Behaviors**: All special stage behaviors must be documented in this SPEC.md under the "Lead Movement Rules" section with clear descriptions of the expected behavior.
 
 **API Endpoints**:
 - `GET /api/pipeline-stages` - List all stages for organization (ADMIN, BROKER)
@@ -475,6 +504,15 @@ export enum MandatoryPipelineStage {
 - `DELETE /api/pipeline-stages/{id}` - Delete non-mandatory stage (ADMIN only)
 - `POST /api/pipeline-stages/reorder` - Reorder stages (ADMIN only)
 - `PATCH /api/leads/{id}/stage` - Move lead to stage (ADMIN, BROKER)
+- `POST /api/leads/{id}/generate-sale` - Generate sale from lead (ADMIN, BROKER)
+
+**Sale Generation from Lead**:
+- **Trigger**: Clicking "GERAR VENDA" button on lead card when lead is in Financiamento Aprovado stage
+- **Endpoint**: `POST /api/leads/{id}/generate-sale`
+- **Request Body**: `GenerateSaleDTO` containing sale value, property ID, and customer information
+- **Response**: Creates both a Customer and a Sale in a single operation
+- **Frontend Modal**: `LeadConversionModal` with 4-step form (Property, Basic Info, Personal Profile, Financial Profile)
+- **Post-Generation**: Lead is marked with `saleId` and "GERAR VENDA" button disappears
 
 **Access Control**:
 - **Stage Read**: ADMIN and BROKER
@@ -488,6 +526,15 @@ export enum MandatoryPipelineStage {
 - Lead cards with stage information
 - Stage dropdown menu (admin only) with rename/delete/reorder options
 - Broker prioritization logic for first stage
+- LeadCard with conditional "GERAR VENDA" button for Financiamento Aprovado stage
+- LeadConversionModal for generating sales from leads
+
+**DTOs**:
+- `PrivateLeadDTO`: Lead output with `PipelineStageInfo` (id, name, order, isMandatory) to support frontend conditional logic
+- `PipelineStageInfoDTO`: Nested DTO containing pipeline stage details
+- `GenerateSaleDTO`: Sale generation input with sale value, property ID, and customer profile information
+- `CreatePipelineStageDTO`: Pipeline stage input with name, color, and pipelineType (int)
+- `ReorderPipelineStagesDTO`: Reorder input with orderedStageIds and pipelineType (int)
 
 **Validation Rules**:
 - Stage name required (max 60 characters)
