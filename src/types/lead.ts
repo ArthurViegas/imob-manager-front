@@ -69,6 +69,13 @@ export interface Lead {
   leadReceivedDate?: string
   // Analysis Completion timestamp
   analysisCompletedAt?: string
+  // Pipeline stage information
+  pipelineStage?: {
+    id: string
+    name: string
+    order: number
+    isMandatory: boolean
+  }
 }
 
 export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
