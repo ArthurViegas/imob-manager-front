@@ -13,3 +13,18 @@ export enum MandatoryPipelineStage {
   /** Em Processo de Venda - Final stage where sales process is active */
   EmProcessoDeVenda = 7
 }
+
+/**
+ * Defines the mandatory sales pipeline stages that cannot be deleted.
+ * These stages are seeded by default for each organization and have special behaviors.
+ */
+export enum MandatorySalePipelineStage {
+  /** Assinado Caixa - First stage where sales are initiated */
+  AssinadoCaixa = 0,
+
+  /** Em Processo - Stage where sales are being processed */
+  EmProcesso = 1,
+
+  /** Concluído - Final stage where sales are completed */
+  Concluido = 2
+}
