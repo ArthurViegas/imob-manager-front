@@ -1,6 +1,6 @@
 # IMOB Manager - Project Specification (SPEC.md)
 
-**Last Updated**: 2026-08-08T18:20:00Z
+**Last Updated**: 2026-08-08T23:15:00Z
 **Version**: 1.0.0
 **Status**: Active
 
@@ -19,7 +19,7 @@
 4. Agent updates "Last Synced" timestamp in all files
 5. Agent commits changes in both repositories
 
-**Last Synced**: 2026-08-08T18:20:00Z
+**Last Synced**: 2026-08-08T23:15:00Z
 
 ---
 
@@ -498,14 +498,126 @@ export enum MandatoryPipelineStage {
 - Stage order must be sequential without gaps
 
 **Database Schema**:
-- `PipelineStages` table with indexes on (OrganizationId, Order)
+- `PipelineStages` table with indexes on (OrganizationId, Order, PipelineType)
+- `PipelineType` enum: Lead (0), Sale (1) - extensible for future pipeline types
 - `Leads` table with PipelineStageId as required field (NOT NULL)
-- Foreign key constraint: ON DELETE RESTRICT (prevents stage deletion if leads exist)
+- `Sales` table with PipelineStageId as required field (NOT NULL)
+- Foreign key constraint: ON DELETE RESTRICT (prevents stage deletion if leads/sales exist)
+- Default stages seeded per pipeline type for new organizations
 
 **Implementation History**:
+- **2026-08-08**: Sales Pipeline Customization - Implemented customizable sales pipeline system using unified PipelineStages table with PipelineType flag; removed SaleStatus enum; added mandatory sales stages (Assinado Caixa, Em Processo, Concluído); updated SalesKanban to use dynamic pipeline stages with admin-only stage management (Spec: `2026-08-08-sales-pipeline-customization`)
 - **2026-08-08**: Em Análise Modal Requirement - Added mandatory stage enum and special modal behavior for "Em Análise" stage (Spec: `2026-08-08-em-analise-modal-requirement`)
+- **2026-08-08**: Pipeline Stage Settings Access Control - Restricted pipeline stage settings button (delete, rename, move) visibility to admin users only; brokers can no longer see or access stage management controls
 
 *Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
+
+### Sales Management
+
+**Overview**: Sales management with customizable pipeline stages using unified PipelineStages table with PipelineType flag.
+
+**Business Rules**:
+- Sales use customizable pipeline stages (not hardcoded status enums)
+- Sales pipeline stages are organization-scoped (multi-tenant isolation)
+- Mandatory sales stages cannot be deleted: "Assinado Caixa", "Em Processo", "Concluído"
+- Admin users can create, rename, reorder, and delete custom sales pipeline stages
+- Broker users can only view and move sales between stages (no stage management)
+- First sales stage is "Assinado Caixa" (not "Venda Iniciada")
+- Sales can be dragged between pipeline stages in kanban view
+- Stage deletion prevented if sales exist in that stage
+- Sales pipeline uses same PipelineStages table as leads, differentiated by PipelineType enum
+
+**Entities**:
+- `Sale`: Sales records with pipeline stage relationship
+- `PipelineStage`: Unified pipeline stages for both leads and sales with PipelineType flag
+
+**Sale Properties**:
+- `Id`, `LeadId`, `CustomerId`, `PropertyId`: Core relationships
+- `BrokerId`: Optional broker assignment
+- `SaleValue`: Sale amount
+- `PipelineStageId`: Required foreign key to PipelineStage (replaces Status enum)
+- `Notes`: Optional notes
+- `OrganizationId`: Organization scope
+- `PipelineStage`: Navigation property to PipelineStage
+- `CreatedAt`, `UpdatedAt`: Audit timestamps
+
+**PipelineType Enum**:
+```csharp
+public enum PipelineType
+{
+    Lead = 0,    // Lead pipeline stages
+    Sale = 1     // Sales pipeline stages
+}
+```
+
+**Mandatory Sales Pipeline Stages**:
+- **Assinado Caixa** (Order 0): First stage where sales are initiated
+- **Em Processo** (Order 1): Stage where sales are being processed
+- **Concluído** (Order 2): Final stage where sales are completed
+
+**API Endpoints**:
+- `GET /api/sales` - List sales (ADMIN, BROKER)
+- `GET /api/sales/{id}` - Get sale by ID (ADMIN, BROKER)
+- `POST /api/sales` - Create sale (ADMIN, BROKER)
+- `PUT /api/sales/{id}` - Update sale (ADMIN, BROKER)
+- `DELETE /api/sales/{id}` - Delete sale (ADMIN, BROKER)
+- `GET /api/pipeline-stages/by-type?pipelineType=Sale` - Get sales pipeline stages (ADMIN, BROKER)
+- `POST /api/pipeline-stages` - Create pipeline stage (ADMIN only)
+- `PUT /api/pipeline-stages/{id}` - Update pipeline stage (ADMIN only)
+- `DELETE /api/pipeline-stages/{id}` - Delete pipeline stage (ADMIN only)
+- `POST /api/pipeline-stages/reorder` - Reorder pipeline stages (ADMIN only)
+
+**Access Control**:
+- **Sales CRUD**: ADMIN and BROKER (brokers can access all sales)
+- **Pipeline Stage Management**: ADMIN only (create, rename, delete, reorder)
+- **Pipeline Stage View**: ADMIN and BROKER
+
+**Frontend Components**:
+- SalesKanban with dynamic pipeline stages
+- Drag-and-drop sales between pipeline stages
+- Admin-only pipeline stage management (dropdown menu on column headers)
+- Pipeline stage CRUD modal (create, rename, delete)
+- Stage reordering (move left/right buttons)
+- Commission generation from sales
+- Sales filtering by customer, property, broker, and pipeline stage
+
+**Pipeline Stage Management UI**:
+- Three-dot menu on each column header (admin only)
+- Menu options: Move left/right, Rename/alter color, Delete
+- Delete disabled for mandatory stages
+- Move disabled at first/last positions
+- Success/error alerts for all operations
+- Optimistic UI updates for reordering
+
+**Validation Rules**:
+- Sale: LeadId, CustomerId, PropertyId required; PipelineStageId required
+- Pipeline Stage: Name required (max 60 chars), PipelineType required
+- Stage deletion prevented if sales exist in that stage
+- Stage name must be unique within organization and pipeline type
+- Mandatory stages cannot be deleted
+
+**DTOs**:
+- `PublicSaleDTO`: Sale output with pipeline stage information
+- `PrivateSaleDTO`: Sale input with PipelineStageId (replaces Status)
+- `PipelineStageDTO`: Pipeline stage output with PipelineType field
+- `CreatePipelineStageDTO`: Pipeline stage input with PipelineType (int)
+- `ReorderPipelineStagesDTO`: Reorder input with OrderedStageIds and PipelineType
+
+**Database Migration**:
+- Added PipelineType column to PipelineStages table (integer, default 0)
+- Updated existing lead stages to PipelineType.Lead (0)
+- Added indexes for PipelineType filtering
+- Added PipelineStageId column to Sales table (uuid, NOT NULL)
+- Added foreign key constraint Sales -> PipelineStages
+- Removed Status column from Sales table (after migration verification)
+- Migration: `20260808000000_AddPipelineTypeToPipelineStagesAndSalesPipeline`
+
+**Implementation Notes**:
+- SaleStatus enum completely removed (no backward compatibility)
+- PipelineType enum makes system extensible for future pipeline types (Commission, Property, etc.)
+- Sales pipeline stages seeded automatically for new organizations
+- Existing sales need manual migration to correct PipelineStageId values
+- Dashboard metrics temporarily disabled for sales status filtering (TODO for PipelineStageId implementation)
 
 ### Property Management
 
