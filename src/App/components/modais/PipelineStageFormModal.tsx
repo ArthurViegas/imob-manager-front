@@ -2,18 +2,20 @@ import React, { useEffect } from 'react'
 import { Modal, Form, Input, Button, ColorPicker } from 'antd'
 import type { Color } from 'antd/es/color-picker'
 import { PipelineStage } from '../../../types/pipelineStage'
+import { PipelineType } from '../../../types/pipelineType'
 
 interface PipelineStageFormModalProps {
   open: boolean
   stage?: PipelineStage | null
   submitting?: boolean
+  pipelineType?: PipelineType
   onCancel: () => void
   onSubmit: (name: string, color: string) => void
 }
 
 const DEFAULT_COLOR = '#1890ff'
 
-const PipelineStageFormModal: React.FC<PipelineStageFormModalProps> = ({ open, stage, submitting, onCancel, onSubmit }) => {
+const PipelineStageFormModal: React.FC<PipelineStageFormModalProps> = ({ open, stage, submitting, pipelineType, onCancel, onSubmit }) => {
   const [form] = Form.useForm()
 
   useEffect(() => {
