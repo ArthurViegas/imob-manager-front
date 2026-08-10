@@ -10,6 +10,9 @@ export enum MandatoryPipelineStage {
   /** Em Análise - Stage where lead analysis is performed, requires modal confirmation before moving leads */
   EmAnalise = 4,
 
+  /** Financiamento Aprovado - Stage where financing is approved, allows sale generation */
+  FinanciamentoAprovado = 6,
+
   /** Em Processo de Venda - Final stage where sales process is active */
   EmProcessoDeVenda = 7
 }
