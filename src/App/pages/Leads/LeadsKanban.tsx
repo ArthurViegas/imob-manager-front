@@ -8,7 +8,8 @@ import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS } 
 import { PipelineStage } from '../../../types/pipelineStage'
 import { MandatoryPipelineStage } from '../../../constants/pipelineConstants'
 import { getLeads, moveLeadToStage, convertLeadToCustomer, generateSaleFromLead, updateLead, acceptLead, rejectLead, type GenerateSaleDTO } from '../../../services/leadService'
-import { getPipelineStages, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
+import { getPipelineStagesByType, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
+import { PipelineType } from '../../../types/pipelineType'
 import { getUsers } from '../../../services/userService'
 import { getCompanies, Company } from '../../../services/companyService'
 import { getProperties, Property } from '../../../services/propertyService'
@@ -202,7 +203,7 @@ const LeadsKanban: React.FC = () => {
 
   const loadStages = async () => {
     try {
-      const data = await getPipelineStages()
+      const data = await getPipelineStagesByType(PipelineType.Lead)
       setStages([...data].sort((a, b) => a.order - b.order))
     } catch (error) {
       ui.error('Erro ao carregar etapas do funil')
@@ -390,7 +391,7 @@ const LeadsKanban: React.FC = () => {
         await updatePipelineStage(editingStage.id, name, color)
         ui.success('Etapa atualizada com sucesso')
       } else {
-        await createPipelineStage(name, color)
+        await createPipelineStage(name, color, PipelineType.Lead)
         ui.success('Etapa criada com sucesso')
       }
       setStageModalOpen(false)
@@ -433,7 +434,8 @@ const LeadsKanban: React.FC = () => {
 
     setStages(reordered)
     try {
-      await reorderPipelineStages(reordered.map((s) => s.id))
+      await reorderPipelineStages(reordered.map((s) => s.id), PipelineType.Lead)
+      ui.success('Etapa movida com sucesso')
     } catch (error) {
       ui.error('Erro ao reordenar etapas')
       await loadStages()
@@ -952,6 +954,7 @@ const LeadsKanban: React.FC = () => {
         open={stageModalOpen}
         stage={editingStage}
         submitting={savingStage}
+        pipelineType={PipelineType.Lead}
         onCancel={() => {
           setStageModalOpen(false)
           setEditingStage(null)
