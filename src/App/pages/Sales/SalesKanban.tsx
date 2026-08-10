@@ -1,38 +1,35 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors, useDroppable } from '@dnd-kit/core'
 import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { Input, Select, Button, Modal, Descriptions, Tag, Spin, theme } from 'antd'
-import { MagnifyingGlass, Funnel } from '@phosphor-icons/react'
+import { Input, Select, Button, Modal, Descriptions, Tag, Spin, theme, Dropdown, type MenuProps } from 'antd'
+import { MagnifyingGlass, Funnel, Plus, DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight } from '@phosphor-icons/react'
 import { Sale, SaleStatus, SALE_STATUS_LABELS, SALE_STATUS_COLORS } from '../../../types/sale'
+import { PipelineStage } from '../../../types/pipelineStage'
 import { getSales, updateSaleStatus } from '../../../services/saleService'
+import { getPipelineStagesByType, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
+import { PipelineType } from '../../../types/pipelineType'
 import CommissionForm, { SaleContext } from '../../components/modais/CommissionForm'
 import SaleCard from '../../components/SaleCard/SaleCard'
+import PipelineStageFormModal from '../../components/modais/PipelineStageFormModal'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
+import { useAuth } from '../../../contexts/AuthContext'
+import { ProfileType } from '../../../types/auth'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import dayjs from 'dayjs'
 import 'dayjs/locale/pt-br'
 
 dayjs.locale('pt-br')
 
-const STATUS_ORDER: SaleStatus[] = [
-  SaleStatus.Created,
-  SaleStatus.ContractPreparation,
-  SaleStatus.ContractSigned,
-  SaleStatus.AwaitingCommission,
-  SaleStatus.Completed,
-  SaleStatus.Cancelled,
-]
-
 interface SalesKanbanColumnContentProps {
-  status: SaleStatus
+  stageId: string
   sales: Sale[]
   onViewDetails: (sale: Sale) => void
   onGenerateCommission: (sale: Sale) => void
   generatingCommissionId: string | null
 }
 
-const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ status, sales, onViewDetails, onGenerateCommission, generatingCommissionId }) => {
-  const { setNodeRef } = useDroppable({ id: status })
+const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ stageId, sales, onViewDetails, onGenerateCommission, generatingCommissionId }) => {
+  const { setNodeRef } = useDroppable({ id: stageId })
 
   return (
     <div
@@ -64,10 +61,12 @@ const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ sta
 
 const SalesKanban: React.FC = () => {
   const ui = useUiFeedback()
+  const { user } = useAuth()
   const { token } = theme.useToken()
   const { mode } = useThemeMode()
   const isDark = mode === 'dark'
   const [sales, setSales] = useState<Sale[]>([])
+  const [stages, setStages] = useState<PipelineStage[]>([])
   const [loading, setLoading] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [customerFilter, setCustomerFilter] = useState<string>('')
@@ -80,6 +79,9 @@ const SalesKanban: React.FC = () => {
   const [commissionModalOpen, setCommissionModalOpen] = useState(false)
   const [commissionSaleContext, setCommissionSaleContext] = useState<SaleContext | null>(null)
   const [generatingCommissionCardId, setGeneratingCommissionCardId] = useState<string | null>(null)
+  const [stageModalOpen, setStageModalOpen] = useState(false)
+  const [editingStage, setEditingStage] = useState<PipelineStage | null>(null)
+  const [savingStage, setSavingStage] = useState(false)
 
   // Configure sensors to prevent micro-drags from clicks
   const sensors = useSensors(
@@ -119,24 +121,18 @@ const SalesKanban: React.FC = () => {
     })
   }, [sales, searchTerm, customerFilter, propertyFilter, brokerFilter, statusFilter])
 
-  const salesByStatus = useMemo(() => {
-    const grouped: Record<SaleStatus, Sale[]> = {
-      [SaleStatus.Created]: [],
-      [SaleStatus.ContractPreparation]: [],
-      [SaleStatus.ContractSigned]: [],
-      [SaleStatus.AwaitingCommission]: [],
-      [SaleStatus.Completed]: [],
-      [SaleStatus.Cancelled]: [],
-    }
+  const salesByStage = useMemo(() => {
+    const grouped: Record<string, Sale[]> = {}
+    stages.forEach((stage) => { grouped[stage.id] = [] })
 
     filteredSales.forEach((sale) => {
-      if (grouped[sale.status]) {
-        grouped[sale.status].push(sale)
+      if (grouped[sale.pipelineStageId]) {
+        grouped[sale.pipelineStageId].push(sale)
       }
     })
 
     return grouped
-  }, [filteredSales])
+  }, [filteredSales, stages])
 
   const loadSales = async () => {
     setLoading(true)
@@ -150,8 +146,18 @@ const SalesKanban: React.FC = () => {
     }
   }
 
+  const loadStages = async () => {
+    try {
+      const data = await getPipelineStagesByType(PipelineType.Sale)
+      setStages([...data].sort((a, b) => a.order - b.order))
+    } catch (error) {
+      ui.error('Erro ao carregar etapas do funil')
+    }
+  }
+
   useEffect(() => {
     loadSales()
+    loadStages()
   }, [])
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -178,22 +184,16 @@ const SalesKanban: React.FC = () => {
     }
 
     const overSale = sales.find((s) => s.id === overId)
+    const currentStageId = activeSale.pipelineStageId
+    const targetStageId = overSale ? overSale.pipelineStageId : overId
+    const targetStage = stages.find((s) => s.id === targetStageId)
 
-    const targetStatus = overSale
-      ? overSale.status
-      : (Number(overId) as SaleStatus)
-
-    if (Number.isNaN(targetStatus)) return
-
-    // Prevent moving to Cancelled via drag
-    if (targetStatus === SaleStatus.Cancelled) {
-      return
-    }
+    if (!targetStage) return
 
     const activeIndex = sales.findIndex((s) => s.id === activeId)
     const overIndex = sales.findIndex((s) => s.id === overId)
 
-    const isSameColumnMove = activeSale.status === targetStatus
+    const isSameColumnMove = currentStageId === targetStageId
 
     if (isSameColumnMove) {
       if (overIndex === -1 || activeIndex === -1 || activeIndex === overIndex) return
@@ -201,22 +201,20 @@ const SalesKanban: React.FC = () => {
       return
     }
 
-    const newStatus = targetStatus
-
     const previousSales = [...sales]
 
     setSales((prev) =>
       prev.map((sale) =>
-        sale.id === activeId ? { ...sale, status: newStatus } : sale
+        sale.id === activeId ? { ...sale, pipelineStageId: targetStageId } : sale
       )
     )
 
     try {
-      await updateSaleStatus(activeId, newStatus)
-      ui.success('Status atualizado com sucesso')
+      await updateSaleStatus(activeId, activeSale.status)
+      ui.success('Venda movida com sucesso')
     } catch (error) {
       setSales(previousSales)
-      ui.error('Erro ao atualizar status')
+      ui.error('Erro ao mover venda')
     }
   }
 
@@ -275,6 +273,74 @@ const SalesKanban: React.FC = () => {
     setGeneratingCommissionCardId(null)
     setDetailsModalOpen(false)
     await loadSales()
+  }
+
+  const handleOpenCreateStage = () => {
+    setEditingStage(null)
+    setStageModalOpen(true)
+  }
+
+  const handleRenameStage = (stage: PipelineStage) => {
+    setEditingStage(stage)
+    setStageModalOpen(true)
+  }
+
+  const handleStageFormSubmit = async (name: string, color: string) => {
+    setSavingStage(true)
+    try {
+      if (editingStage) {
+        await updatePipelineStage(editingStage.id, name, color)
+        ui.success('Etapa atualizada com sucesso')
+      } else {
+        await createPipelineStage(name, color, PipelineType.Sale)
+        ui.success('Etapa criada com sucesso')
+      }
+      setStageModalOpen(false)
+      setEditingStage(null)
+      await loadStages()
+    } catch (error) {
+      ui.error('Erro ao salvar etapa')
+    } finally {
+      setSavingStage(false)
+    }
+  }
+
+  const handleDeleteStage = (stage: PipelineStage) => {
+    ui.confirm({
+      title: `Excluir a etapa "${stage.name}"?`,
+      content: 'Esta ação não pode ser desfeita. Mova as vendas desta etapa antes de excluí-la.',
+      okText: 'Excluir',
+      cancelText: 'Cancelar',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        try {
+          await deletePipelineStage(stage.id)
+          ui.success('Etapa excluída com sucesso')
+          await loadStages()
+        } catch (error) {
+          ui.error('Não foi possível excluir esta etapa. Mova as vendas para outra coluna primeiro.')
+        }
+      },
+    })
+  }
+
+  const handleMoveStage = async (stage: PipelineStage, direction: -1 | 1) => {
+    const index = stages.findIndex((s) => s.id === stage.id)
+    const targetIndex = index + direction
+    if (index === -1 || targetIndex < 0 || targetIndex >= stages.length) return
+
+    const reordered = [...stages]
+    const [moved] = reordered.splice(index, 1)
+    reordered.splice(targetIndex, 0, moved)
+
+    setStages(reordered)
+    try {
+      await reorderPipelineStages(reordered.map((s) => s.id), PipelineType.Sale)
+      ui.success('Etapa movida com sucesso')
+    } catch (error) {
+      ui.error('Erro ao reordenar etapas')
+      await loadStages()
+    }
   }
 
   const activeSale = sales.find((s) => s.id === activeId)
@@ -358,6 +424,12 @@ const SalesKanban: React.FC = () => {
     display: 'flex',
     alignItems: 'center',
     gap: '10px',
+  }
+
+  const columnHeaderRightStyle: React.CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
   }
 
   const statusDotStyle = (color: string): React.CSSProperties => ({
@@ -456,6 +528,16 @@ const SalesKanban: React.FC = () => {
           >
             Limpar Filtros
           </Button>
+
+          {user?.profileType === ProfileType.ADMIN && (
+            <Button
+              type="primary"
+              icon={<Plus size={18} weight="regular" />}
+              onClick={handleOpenCreateStage}
+            >
+              Nova Etapa
+            </Button>
+          )}
         </div>
       </div>
 
@@ -466,29 +548,82 @@ const SalesKanban: React.FC = () => {
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
         >
-          {STATUS_ORDER.map((status) => (
-            <div key={status} style={columnStyle}>
-              <div style={columnHeaderStyle}>
-                <div style={columnHeaderLeftStyle}>
-                  <div style={statusDotStyle(SALE_STATUS_COLORS[status])} />
-                  <h3 style={columnTitleStyle}>
-                    {SALE_STATUS_LABELS[status]}
-                  </h3>
-                </div>
-                <div style={countBadgeStyle}>
-                  {salesByStatus[status].length}
-                </div>
-              </div>
+          {stages.map((stage, index) => {
+            const menuItems: MenuProps['items'] = [
+              {
+                key: 'move-left',
+                label: 'Mover para a esquerda',
+                icon: <ArrowLeft size={14} />,
+                disabled: index === 0,
+              },
+              {
+                key: 'move-right',
+                label: 'Mover para a direita',
+                icon: <ArrowRight size={14} />,
+                disabled: index === stages.length - 1,
+              },
+              {
+                key: 'rename',
+                label: 'Renomear / Alterar cor',
+                icon: <PencilSimple size={14} />,
+              },
+              {
+                key: 'delete',
+                label: 'Excluir etapa',
+                icon: <Trash size={14} />,
+                danger: true,
+                disabled: stage.isMandatory,
+              },
+            ]
 
-              <SalesKanbanColumnContent
-                status={status}
-                sales={salesByStatus[status]}
-                onViewDetails={handleViewDetails}
-                onGenerateCommission={handleOpenCommissionModal}
-                generatingCommissionId={generatingCommissionCardId}
-              />
-            </div>
-          ))}
+            const handleMenuClick: MenuProps['onClick'] = ({ key, domEvent }) => {
+              domEvent.stopPropagation()
+              if (key === 'move-left') handleMoveStage(stage, -1)
+              if (key === 'move-right') handleMoveStage(stage, 1)
+              if (key === 'rename') handleRenameStage(stage)
+              if (key === 'delete') handleDeleteStage(stage)
+            }
+
+            return (
+              <div key={stage.id} style={columnStyle}>
+                <div style={columnHeaderStyle}>
+                  <div style={columnHeaderLeftStyle}>
+                    <div style={statusDotStyle(stage.color)} />
+                    <h3 style={columnTitleStyle}>
+                      {stage.name}
+                    </h3>
+                  </div>
+                  <div style={columnHeaderRightStyle}>
+                    <div style={countBadgeStyle}>
+                      {salesByStage[stage.id]?.length ?? 0}
+                    </div>
+                    {user?.profileType === ProfileType.ADMIN && (
+                      <Dropdown
+                        menu={{ items: menuItems, onClick: handleMenuClick }}
+                        trigger={['click']}
+                        placement="bottomRight"
+                      >
+                        <Button
+                          type="text"
+                          icon={<DotsThreeVertical size={20} />}
+                          style={{ padding: '4px 8px', color: isDark ? token.colorTextSecondary : token.colorText }}
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                      </Dropdown>
+                    )}
+                  </div>
+                </div>
+
+                <SalesKanbanColumnContent
+                  stageId={stage.id}
+                  sales={salesByStage[stage.id] ?? []}
+                  onViewDetails={handleViewDetails}
+                  onGenerateCommission={handleOpenCommissionModal}
+                  generatingCommissionId={generatingCommissionCardId}
+                />
+              </div>
+            )
+          })}
 
           <DragOverlay>
             {activeId && activeSale ? (
@@ -579,6 +714,18 @@ const SalesKanban: React.FC = () => {
         currentUser={null}
         onOpenCustomerModal={() => {}}
         saleContext={commissionSaleContext ?? undefined}
+      />
+
+      <PipelineStageFormModal
+        open={stageModalOpen}
+        stage={editingStage}
+        submitting={savingStage}
+        pipelineType={PipelineType.Sale}
+        onCancel={() => {
+          setStageModalOpen(false)
+          setEditingStage(null)
+        }}
+        onSubmit={handleStageFormSubmit}
       />
     </div>
   )

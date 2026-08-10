@@ -30,9 +30,10 @@ interface LeadCardProps {
   onRejectLead?: (lead: Lead) => void
   canRejectLead?: boolean
   isRejectingLead?: boolean
+  isAwaitingAcceptance?: boolean
 }
 
-const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false }) => {
+const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false }) => {
   const { token } = theme.useToken()
   const {
     attributes,
@@ -41,7 +42,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: lead.id, disabled: lead.saleId !== null })
+  } = useSortable({ id: lead.id, disabled: lead.saleId !== null || isAwaitingAcceptance })
 
   const dndStyle = {
     transform: CSS.Transform.toString(transform),
