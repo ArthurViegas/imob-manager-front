@@ -303,7 +303,16 @@ const LeadsKanban: React.FC = () => {
     setLeads((prev) =>
       prev.map((lead) =>
         lead.id === activeId
-          ? { ...lead, pipelineStageId: targetStage.id }
+          ? { 
+              ...lead, 
+              pipelineStageId: targetStage.id,
+              pipelineStage: {
+                id: targetStage.id,
+                name: targetStage.name,
+                order: targetStage.order,
+                isMandatory: targetStage.isMandatory
+              }
+            }
           : lead
       )
     )
@@ -915,11 +924,21 @@ const LeadsKanban: React.FC = () => {
           // Handle pending stage change to "Em Análise"
           if (pendingStageChange) {
             const previousLeads = [...leads]
+            const targetStage = stages.find((s) => s.id === pendingStageChange.targetStageId)
             try {
               setLeads((prev) =>
                 prev.map((lead) =>
                   lead.id === pendingStageChange.leadId
-                    ? { ...lead, pipelineStageId: pendingStageChange.targetStageId }
+                    ? { 
+                        ...lead, 
+                        pipelineStageId: pendingStageChange.targetStageId,
+                        pipelineStage: targetStage ? {
+                          id: targetStage.id,
+                          name: targetStage.name,
+                          order: targetStage.order,
+                          isMandatory: targetStage.isMandatory
+                        } : lead.pipelineStage
+                      }
                     : lead
                 )
               )
