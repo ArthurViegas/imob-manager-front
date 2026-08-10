@@ -1,3 +1,5 @@
+import type { PipelineStage } from './pipelineStage'
+
 export enum SaleStatus {
   Created = 0,
   ContractPreparation = 1,
@@ -15,6 +17,8 @@ export interface Sale {
   brokerId?: string
   saleValue: number
   status: SaleStatus
+  pipelineStageId: string
+  pipelineStage: PipelineStage
   notes?: string
   organizationId: string
   customerName?: string
