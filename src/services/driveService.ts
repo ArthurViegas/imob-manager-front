@@ -65,6 +65,11 @@ export const downloadDriveFile = async (fileId: string): Promise<Blob> => {
   return data
 }
 
+export const getDriveFileThumbnail = async (fileId: string): Promise<Blob> => {
+  const { data } = await api.get(`/drive/files/${fileId}/thumbnail`, { responseType: 'blob' })
+  return data
+}
+
 export const uploadDriveFile = async (organizationId: string, file: File, folderId?: string): Promise<DriveFile> => {
   const formData = new FormData()
   formData.append('file', file)
