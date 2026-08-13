@@ -13,12 +13,19 @@ interface FilePreviewModalProps {
   onDownload: (file: DriveFile) => void
 }
 
-type PreviewKind = 'image' | 'pdf' | 'spreadsheet' | 'document' | 'text' | 'unsupported'
+type PreviewKind = 'image' | 'pdf' | 'spreadsheet' | 'document' | 'text' | 'google-native' | 'unsupported'
 
 const getPreviewKind = (contentType: string, name: string): PreviewKind => {
   const lowerName = name.toLowerCase()
   const type = (contentType || '').toLowerCase()
 
+  // Google native types
+  if (type === 'application/vnd.google-apps.spreadsheet') return 'google-native'
+  if (type === 'application/vnd.google-apps.document') return 'google-native'
+  if (type === 'application/vnd.google-apps.presentation') return 'google-native'
+  if (type === 'application/vnd.google-apps.map') return 'google-native'
+
+  // Regular file types
   if (type.startsWith('image/')) return 'image'
   if (type === 'application/pdf' || lowerName.endsWith('.pdf')) return 'pdf'
   if (lowerName.endsWith('.docx') || type.includes('wordprocessingml')) return 'document'
@@ -193,6 +200,27 @@ const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClose, onDo
             // eslint-disable-next-line react/no-danger
             dangerouslySetInnerHTML={{ __html: docHtml || '' }}
           />
+        )
+      case 'google-native':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px', textAlign: 'center' }}>
+            <div style={{ fontSize: '48px', marginBottom: '16px' }}>📄</div>
+            <div style={{ fontSize: '16px', color: textColor, marginBottom: '8px' }}>
+              Este é um arquivo nativo do Google
+            </div>
+            <div style={{ fontSize: '13px', color: mutedColor, marginBottom: '24px' }}>
+              Abra no editor nativo do Google Drive para editar e colaborar.
+            </div>
+            {file.webViewLink && (
+              <Button
+                type="primary"
+                icon={<ArrowSquareOut size={16} />}
+                onClick={() => window.open(file.webViewLink, '_blank')}
+              >
+                Abrir no Google Drive
+              </Button>
+            )}
+          </div>
         )
       default:
         return (
