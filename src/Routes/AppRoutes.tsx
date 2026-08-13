@@ -11,6 +11,7 @@ import Commissions from "../App/pages/Commissions/Commissions";
 import LeadsKanban from "../App/pages/Leads/LeadsKanban";
 import LeadsManagement from "../App/pages/Management/Leads";
 import SalesKanban from "../App/pages/Sales/SalesKanban";
+import Drive from "../App/pages/Drive/Drive";
 
 
 const AppRoutes: RouteType[] = [
@@ -108,6 +109,25 @@ const AppRoutes: RouteType[] = [
                 sidebarProps: {
                     displayText: "Pipeline de Vendas",
                     icon: <CheckCircle size={20} weight="regular" />,
+                },
+            },
+        ],
+    },
+
+    // ── Drive (routing parent, no sidebar entry) ──────────────────────────
+    {
+        path: "/drive",
+        state: "drive",
+        element: <Outlet />,
+        child: [
+            {
+                path: "/drive/files",
+                state: "drive.files",
+                element: <Drive />,
+                group: "DOCUMENTOS",
+                sidebarProps: {
+                    displayText: "Drive",
+                    icon: <FolderOpen size={20} weight="regular" />,
                 },
             },
         ],

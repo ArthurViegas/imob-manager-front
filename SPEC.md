@@ -1,7 +1,7 @@
 # IMOB Manager - Project Specification (SPEC.md)
 
-**Last Updated**: 2026-08-08T23:45:00Z
-**Version**: 1.0.0
+**Last Updated**: 2026-08-13T10:55:00Z
+**Version**: 1.1.0
 **Status**: Active
 
 ---
@@ -19,7 +19,7 @@
 4. Agent updates "Last Synced" timestamp in all files
 5. Agent commits changes in both repositories
 
-**Last Synced**: 2026-08-08T23:45:00Z
+**Last Synced**: 2026-08-13T10:55:00Z
 
 ---
 
@@ -816,6 +816,127 @@ public enum PipelineType
 - Input DTO: Contains all fields except Id and timestamps
 - Output DTO: Contains all fields including navigation properties if needed
 
+### Drive Management
+
+**Overview**: Google Drive-native file management system with organization-scoped isolation, replacing the previous database-backed model. Google Drive is the single source of truth for folder/file operations, ensuring the app and drive.google.com are always synchronized.
+
+**Business Rules**:
+- Google Drive is the authoritative source for all Drive feature data (no local mirror tables)
+- Folders and files are queried directly from Google Drive API
+- Organization isolation is enforced via Drive custom properties (`imobOrgId`)
+- All Drive items created by the app are stamped with organization metadata
+- Deleting/renaming/moving items directly on drive.google.com is immediately reflected in the app
+- Download uses authenticated proxy streaming (no public links for security)
+- Personal Google account authentication via OAuth user credentials with refresh token
+- Multi-tenant isolation within a single Google Drive account using property-based filtering
+- Duplicate-name auto-rename on upload (appends timestamp to filename)
+- Folder deletion blocked if non-empty (no cascade delete)
+- Circular-move prevention for folders (cannot move folder into its own descendants)
+
+**Entities**:
+- No database entities for Drive (Google Drive API is the source of truth)
+- Legacy `DriveFolders`/`DriveFiles` tables left in place but unused (safe to drop in future cleanup)
+
+**Google Drive Data Model**:
+- Folders = Drive `File` resources with `mimeType = "application/vnd.google-apps.folder"`
+- Files = Drive `File` resources with any other `mimeType`
+- Every folder/file created by the app has `Properties["imobOrgId"] = organizationId.ToString()`
+- Files additionally have `Properties["imobUploadedBy"] = userId.ToString()`
+- Shared container is `GoogleDriveSettings.RootFolderId` (configured in appsettings)
+- Root-level items for an org are those whose Drive `parents` contains `RootFolderId` AND whose `imobOrgId` property matches
+
+**Services**:
+- `IGoogleDriveFileSystemClient`: Google Drive API wrapper with folder/file primitives
+- `GoogleDriveFileSystemClient`: Implementation using `Google.Apis.Drive.v3.DriveService`
+- `GoogleDriveServiceFactory`: Factory for creating authenticated DriveService instances
+- `IDriveFolderService`/`DriveFolderService`: Folder management business logic
+- `IDriveFileService`/`DriveFileService`: File management business logic
+
+**API Endpoints**:
+- `GET /api/drive/folders` - List folders (ADMIN, BROKER)
+- `GET /api/drive/folders/{id}` - Get folder by ID (ADMIN, BROKER)
+- `POST /api/drive/folders` - Create folder (ADMIN, BROKER)
+- `PUT /api/drive/folders/{id}` - Update folder (ADMIN, BROKER)
+- `DELETE /api/drive/folders/{id}` - Delete folder (ADMIN, BROKER)
+- `GET /api/drive/folders/search` - Search folders by name (ADMIN, BROKER)
+- `GET /api/drive/files` - List files (ADMIN, BROKER)
+- `GET /api/drive/files/{id}` - Get file by ID (ADMIN, BROKER)
+- `POST /api/drive/files` - Upload file (ADMIN, BROKER)
+- `PUT /api/drive/files/{id}` - Update file (ADMIN, BROKER)
+- `DELETE /api/drive/files/{id}` - Delete file (ADMIN, BROKER)
+- `GET /api/drive/files/download/{id}` - Download file (authenticated proxy, ADMIN, BROKER)
+- `GET /api/drive/files/search` - Search files by name (ADMIN, BROKER)
+- `GET /api/drive/files/filter` - Filter files by content type (ADMIN, BROKER)
+- `GET /api/drive/files/provider` - Get storage provider (always returns `{ provider: "GoogleDrive" }`)
+
+**Access Control**:
+- **Drive Operations**: ADMIN and BROKER (both roles have full access)
+- **Organization Isolation**: Users only see items tagged with their organization's `imobOrgId`
+
+**Authentication Model**:
+- Backend uses a single OAuth user credential (owner's personal Google account)
+- Brokers/admins authenticate with IMOB Manager JWT (not Google OAuth)
+- Google refresh token stored securely in environment-specific secret stores
+- Access tokens refreshed automatically by Google SDK
+- Brokers never see Google login screens or need Gmail accounts
+
+**DTOs**:
+- `DriveFolderDTO`: Folder output with string id (Google Drive file id)
+- `CreateDriveFolderDTO`: Folder input with string parentFolderId
+- `UpdateDriveFolderDTO`: Folder update with string parentFolderId
+- `DriveFileDTO`: File output with string id and folderId
+- `UpdateDriveFileDTO`: File update with string folderId
+
+**ID Type Change**:
+- All Drive IDs are now strings (Google Drive file ids) instead of GUIDs
+- Frontend already treated IDs as opaque strings, so no frontend changes required
+- Legacy GUID-based database tables left in place but unused
+
+**Configuration** (appsettings.json/User Secrets):
+```json
+{
+  "GoogleDrive": {
+    "AuthMode": "OAuthUser",
+    "ClientId": "google-oauth-client-id",
+    "ClientSecret": "google-oauth-client-secret",
+    "RefreshToken": "oauth-refresh-token",
+    "RootFolderId": "google-drive-root-folder-id"
+  }
+}
+```
+
+**Secret Management**:
+- Development: `dotnet user-secrets` stores secrets in `%APPDATA%\Microsoft\UserSecrets\<UserSecretsId>\secrets.json`
+- Production: Render environment variables (e.g., `GoogleDrive__ClientId`)
+- UserSecretsId in `.csproj`: `6d0e2634-a74f-42c7-ba9d-e5959e118b34`
+- Secrets are not encrypted (protected by filesystem permissions)
+- Never commit secrets to Git repository
+
+**Frontend Components**:
+- Drive page with folder/file browsing (Drive.tsx)
+- Folder creation, rename, move, delete
+- File upload with duplicate-name handling
+- File download via authenticated endpoint
+- Search functionality for folders and files
+- Content type filtering for files
+- Breadcrumb navigation
+- No changes required after native rewrite (ids already treated as strings)
+
+**Validation Rules**:
+- Folder name required
+- File upload: validated file type and size (max 10MB)
+- Folder deletion blocked if non-empty
+- Circular-move prevention for folders
+- Organization ID required for all operations
+
+**Implementation History**:
+- **2026-08-12**: Google Drive Native Rewrite - Replaced database-backed model with Google Drive-native implementation; added `IGoogleDriveFileSystemClient`; rewrote services to use Drive API directly; switched IDs from GUID to string; implemented authenticated proxy downloads; added organization isolation via Drive properties; verified end-to-end with smoke test (Spec: `2026-08-12-google-drive-native-rewrite`)
+- **2026-08-13**: User Secrets Configuration - Configured User Secrets for local development; removed secrets from `appsettings.Development.json`; documented secrets pattern for production deployment via Render environment variables
+
+*Reference: See archived specs in `D:\projects\specs/archive/google-drive/` for detailed implementation history:*
+- `2026-08-12-google-drive-native-rewrite.md` - Native Google Drive implementation
+- `2026-08-10-google-drive-integration.md` - Original integration spec (superseded by native rewrite)
+
 ### User Management
 
 **Overview**: User and broker management with JWT authentication and security tracking.
@@ -910,7 +1031,97 @@ public enum ProfileType
 
 ---
 
-## Section 10: Integration Points
+## Section 10: Configuration & Secret Management
+
+### User Secrets Pattern
+
+**Purpose**: Keep sensitive configuration values (connection strings, API keys, OAuth tokens) out of Git repository while maintaining local development workflow.
+
+**Setup**:
+1. Initialize User Secrets in project: `dotnet user-secrets init`
+2. This adds `<UserSecretsId>` to `.csproj` file
+3. Example UserSecretsId: `6d0e2634-a74f-42c7-ba9d-e5959e118b34`
+
+**Local Storage Location**:
+- Windows: `%APPDATA%\Microsoft\UserSecrets\<UserSecretsId>\secrets.json`
+- Linux/Mac: `~/.microsoft/usersecrets/<UserSecretsId>/secrets.json`
+- Example path: `C:\Users\arthur\AppData\Roaming\Microsoft\UserSecrets\6d0e2634-a74f-42c7-ba9d-e5959e118b34\secrets.json`
+
+**Setting Secrets**:
+```bash
+dotnet user-secrets set "ConnectionStrings:portalhub_connection_string" "your-connection-string"
+dotnet user-secrets set "GoogleDrive:ClientId" "your-client-id"
+dotnet user-secrets set "GoogleDrive:ClientSecret" "your-client-secret"
+```
+
+**Secrets File Format** (secrets.json):
+```json
+{
+  "ConnectionStrings:portalhub_connection_string": "Host=...",
+  "GoogleDrive:ClientId": "...",
+  "GoogleDrive:ClientSecret": "...",
+  "GoogleDrive:RefreshToken": "...",
+  "GoogleDrive:RootFolderId": "..."
+}
+```
+
+**Configuration Loading Order** (ASP.NET Core):
+1. appsettings.json
+2. appsettings.Development.json (if ASPNETCORE_ENVIRONMENT=Development)
+3. User Secrets (if Development and UserSecretsId exists)
+4. Environment variables
+5. Command-line arguments
+
+Later providers override earlier providers.
+
+**Production Configuration (Render)**:
+- User Secrets are local-only (not deployed)
+- Production uses environment variables
+- Nested configuration uses double underscore: `GoogleDrive__ClientId`
+- Render environment variables:
+  - `ConnectionStrings__portalhub_connection_string`
+  - `GoogleDrive__AuthMode`
+  - `GoogleDrive__ClientId`
+  - `GoogleDrive__ClientSecret`
+  - `GoogleDrive__RefreshToken`
+  - `GoogleDrive__RootFolderId`
+  - `R2__AccountId`
+  - `R2__AccessKeyId`
+  - `R2__SecretAccessKey`
+  - `R2__BucketName`
+  - `R2__PublicBaseUrl`
+
+**Security Considerations**:
+- User Secrets are NOT encrypted (protected by filesystem permissions)
+- Never commit secrets to Git repository
+- Rotate credentials if accidentally committed
+- For production, consider dedicated secret manager (Azure Key Vault, AWS Secrets Manager)
+- Historical Git commits may contain exposed secrets (rotate credentials)
+
+**Code Integration**:
+```csharp
+// Program.cs - automatic configuration loading
+var builder = WebApplication.CreateBuilder(args);
+
+// ServiceExtensions.cs - bind configuration section
+services.Configure<GoogleDriveSettings>(
+    configuration.GetSection("GoogleDrive"));
+
+// Service constructor - inject IOptions
+public GoogleDriveFileSystemClient(IOptions<GoogleDriveSettings> settings)
+{
+    _settings = settings.Value;
+}
+```
+
+**Current Secret Keys**:
+- ConnectionStrings:portalhub_connection_string (PostgreSQL/Neon)
+- R2:AccountId, R2:AccessKeyId, R2:SecretAccessKey, R2:BucketName, R2:PublicBaseUrl (Cloudflare R2)
+- GoogleDrive:AuthMode, GoogleDrive:ClientId, GoogleDrive:ClientSecret, GoogleDrive:RefreshToken, GoogleDrive:RootFolderId (Google Drive OAuth)
+
+---
+
+## Section 11: Integration Points
 
 ### Frontend-Backend Communication
 

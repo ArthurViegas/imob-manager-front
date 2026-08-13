@@ -64,6 +64,9 @@ const Sidebar: React.FC<SidebarProps> = ({ open, toggleDrawer, isMobile = false 
     (r) => !r.adminOnly || isAdmin,
   );
 
+  // Debug: log routes to console
+  console.log('Sidebar routes:', flatRoutes.map(r => ({ path: r.path, displayText: r.sidebarProps?.displayText, adminOnly: r.adminOnly })));
+
   return (
     <>
       <Drawer

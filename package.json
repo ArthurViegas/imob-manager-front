@@ -24,6 +24,7 @@
     "axios": "^1.9.0",
     "dayjs": "^1.11.20",
     "dotenv": "^16.5.0",
+    "mammoth": "^1.9.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-hot-toast": "^2.6.0",
@@ -31,7 +32,8 @@
     "react-router-dom": "^7.6.3",
     "react-toastify": "^11.0.5",
     "recharts": "^3.2.1",
-    "styled-components": "^6.1.19"
+    "styled-components": "^6.1.19",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@eslint/js": "^9.25.0",

@@ -4,6 +4,7 @@ export interface User {
   email: string
   profileType: ProfileType
   status: boolean
+  organizationId?: string
 }
 
 export enum ProfileType {
