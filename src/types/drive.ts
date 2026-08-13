@@ -20,6 +20,8 @@ export interface DriveFile {
   uploadedByUserId?: string
   uploadedByUserName?: string
   webViewLink?: string
+  thumbnailLink?: string
+  iconLink?: string
   createdAt: string
   updatedAt?: string
   status: boolean
