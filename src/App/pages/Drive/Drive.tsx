@@ -484,7 +484,7 @@ const Drive: React.FC = () => {
                     {files.map((file) => (
                       <div
                         key={file.id}
-                        onClick={() => setPreviewFile(file)}
+                        onDoubleClick={() => setPreviewFile(file)}
                         style={cardStyle}
                         onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#FF7A18' }}
                         onMouseLeave={(e) => { e.currentTarget.style.borderColor = borderColor }}

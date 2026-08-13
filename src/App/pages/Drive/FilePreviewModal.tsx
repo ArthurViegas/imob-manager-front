@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Modal, Spin, Empty, Button, Tabs } from 'antd'
-import { DownloadSimple } from '@phosphor-icons/react'
+import { DownloadSimple, ArrowSquareOut } from '@phosphor-icons/react'
 import * as XLSX from 'xlsx'
 import * as mammoth from 'mammoth'
 import type { DriveFile } from '../../../types/drive'
@@ -210,6 +210,15 @@ const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClose, onDo
       title={<span style={{ color: textColor }}>{file.name}</span>}
       width={840}
       footer={[
+        file.webViewLink && (
+          <Button
+            key="open-drive"
+            icon={<ArrowSquareOut size={16} />}
+            onClick={() => window.open(file.webViewLink, '_blank')}
+          >
+            Abrir no Google Drive
+          </Button>
+        ),
         <Button key="download" icon={<DownloadSimple size={16} />} onClick={() => onDownload(file)}>
           Baixar
         </Button>,

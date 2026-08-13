@@ -19,6 +19,7 @@ export interface DriveFile {
   contentType: string
   uploadedByUserId?: string
   uploadedByUserName?: string
+  webViewLink?: string
   createdAt: string
   updatedAt?: string
   status: boolean
