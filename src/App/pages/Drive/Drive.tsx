@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react'
-import { Layout, Button, Empty, Spin, Breadcrumb, Input, Select, Dropdown, Upload } from 'antd'
+import { Button, Empty, Spin, Breadcrumb, Input, Select, Dropdown, Upload } from 'antd'
 import type { MenuProps, UploadProps } from 'antd'
 import {
   FolderSimple, FolderPlus, UploadSimple, DownloadSimple,
@@ -13,13 +13,11 @@ import type { DriveFolder, DriveFile } from '../../../types/drive'
 import {
   getDriveFolders, getDriveFiles, createDriveFolder, uploadDriveFile, downloadDriveFile,
   updateDriveFolder, deleteDriveFolder, updateDriveFile, deleteDriveFile,
-  searchDriveFolders, searchDriveFiles, filterDriveFilesByContentType
+  filterDriveFilesByContentType, getDriveFileThumbnail
 } from '../../../services/driveService'
 import NameModal from './NameModal'
 import FolderPickerModal from './FolderPickerModal'
 import FilePreviewModal from './FilePreviewModal'
-
-const { Sider, Content } = Layout
 
 type RenameTarget = { kind: 'folder' | 'file'; id: string; name: string; folderId?: string }
 type MoveTarget = { kind: 'folder' | 'file'; id: string; name: string }
@@ -35,8 +33,15 @@ const TYPE_FILTERS: Array<{ label: string; value: string }> = [
 const getFileIcon = (contentType: string, name: string) => {
   const type = (contentType || '').toLowerCase()
   const lowerName = name.toLowerCase()
-  const size = 32
+  const size = 20
 
+  // Google native types
+  if (type === 'application/vnd.google-apps.spreadsheet') return <FileXls size={size} color="#34A853" />
+  if (type === 'application/vnd.google-apps.document') return <FileDoc size={size} color="#4285F4" />
+  if (type === 'application/vnd.google-apps.presentation') return <FileDoc size={size} color="#EA4335" />
+  if (type === 'application/vnd.google-apps.map') return <FileText size={size} color="#FBBC05" />
+
+  // Regular file types
   if (type.startsWith('image/')) return <FileImage size={size} color="#4C9AFF" />
   if (type === 'application/pdf' || lowerName.endsWith('.pdf')) return <FilePdf size={size} color="#F5484B" />
   if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls') || lowerName.endsWith('.csv') || type.includes('sheet') || type === 'application/vnd.ms-excel') {
@@ -49,16 +54,79 @@ const getFileIcon = (contentType: string, name: string) => {
   return <FileIcon size={size} color="#9AA5C0" />
 }
 
-const formatBytes = (bytes: number) => {
-  if (!bytes) return '0 KB'
-  const units = ['B', 'KB', 'MB', 'GB']
-  let value = bytes
-  let unitIndex = 0
-  while (value >= 1024 && unitIndex < units.length - 1) {
-    value /= 1024
-    unitIndex++
+const isGoogleNative = (contentType: string): boolean => {
+  const type = (contentType || '').toLowerCase()
+  return (
+    type === 'application/vnd.google-apps.spreadsheet' ||
+    type === 'application/vnd.google-apps.document' ||
+    type === 'application/vnd.google-apps.presentation' ||
+    type === 'application/vnd.google-apps.map'
+  )
+}
+
+interface FileThumbnailProps {
+  file: DriveFile
+}
+
+// Mirrors the Google Drive UI: shows a real content preview when Google has
+// generated one, falling back to the generic type icon otherwise. Drive's
+// thumbnailLink is only viewable by a browser that's logged into the same
+// Google account, so it can't be used directly as an <img src> here - it's
+// fetched through our own authenticated proxy endpoint instead (same pattern
+// as file download) and turned into a local blob URL.
+const FileThumbnail: React.FC<FileThumbnailProps> = ({ file }) => {
+  const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null)
+  const [thumbnailFailed, setThumbnailFailed] = useState(false)
+
+  useEffect(() => {
+    setThumbnailFailed(false)
+    setThumbnailUrl(null)
+
+    if (!file.thumbnailLink) {
+      return
+    }
+
+    let objectUrl: string | null = null
+    let cancelled = false
+
+    getDriveFileThumbnail(file.id)
+      .then((blob) => {
+        if (cancelled) return
+        objectUrl = window.URL.createObjectURL(blob)
+        setThumbnailUrl(objectUrl)
+      })
+      .catch(() => {
+        if (!cancelled) setThumbnailFailed(true)
+      })
+
+    return () => {
+      cancelled = true
+      if (objectUrl) window.URL.revokeObjectURL(objectUrl)
+    }
+  }, [file.id, file.thumbnailLink])
+
+  if (thumbnailUrl && !thumbnailFailed) {
+    return (
+      <img
+        src={thumbnailUrl}
+        alt={file.name}
+        onError={() => setThumbnailFailed(true)}
+        style={{
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          borderRadius: '6px',
+          border: '1px solid rgba(0,0,0,0.06)'
+        }}
+      />
+    )
   }
-  return `${value.toFixed(unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%' }}>
+      {getFileIcon(file.contentType, file.name)}
+    </div>
+  )
 }
 
 const getErrorMessage = (error: unknown, fallback: string) => {
@@ -74,12 +142,13 @@ const Drive: React.FC = () => {
 
   const [folders, setFolders] = useState<DriveFolder[]>([])
   const [files, setFiles] = useState<DriveFile[]>([])
+  const [allFolders, setAllFolders] = useState<DriveFolder[]>([])
+  const [allFiles, setAllFiles] = useState<DriveFile[]>([])
   const [loading, setLoading] = useState(false)
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null)
   const [breadcrumbs, setBreadcrumbs] = useState<Array<{ id: string | null; name: string }>>([{ id: null, name: 'Raiz' }])
 
   const [searchInput, setSearchInput] = useState('')
-  const [activeSearch, setActiveSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
 
   const [createFolderOpen, setCreateFolderOpen] = useState(false)
@@ -88,7 +157,7 @@ const Drive: React.FC = () => {
   const [previewFile, setPreviewFile] = useState<DriveFile | null>(null)
   const [uploading, setUploading] = useState(false)
 
-  const isBrowsingMode = !activeSearch && !typeFilter
+  const isBrowsingMode = !typeFilter
 
   const getOrganizationId = useCallback(() => {
     if (user?.organizationId) return user.organizationId
@@ -121,18 +190,10 @@ const Drive: React.FC = () => {
 
     setLoading(true)
     try {
-      if (activeSearch) {
-        const [folderResults, fileResults] = await Promise.all([
-          searchDriveFolders(effectiveOrgId, activeSearch),
-          searchDriveFiles(effectiveOrgId, activeSearch)
-        ])
-        setFolders(folderResults)
-        setFiles(typeFilter ? fileResults.filter((f) => f.contentType.toLowerCase().includes(typeFilter)) : fileResults)
-        return
-      }
-
       if (typeFilter) {
         const fileResults = await filterDriveFilesByContentType(effectiveOrgId, typeFilter)
+        setAllFolders([])
+        setAllFiles(fileResults)
         setFolders([])
         setFiles(fileResults)
         return
@@ -142,6 +203,8 @@ const Drive: React.FC = () => {
         getDriveFolders(effectiveOrgId, folderId),
         getDriveFiles(effectiveOrgId, folderId)
       ])
+      setAllFolders(folderResults)
+      setAllFiles(fileResults)
       setFolders(folderResults)
       setFiles(fileResults)
     } catch {
@@ -150,26 +213,32 @@ const Drive: React.FC = () => {
       setLoading(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeSearch, typeFilter])
+  }, [typeFilter])
 
   useEffect(() => {
     if (!authLoading) {
       void loadContents(currentFolderId || undefined)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, tenant, activeSearch, typeFilter])
+  }, [authLoading, tenant, typeFilter])
 
-  // Debounce search input -> activeSearch
+  // Local filter based on search input (no API call)
   useEffect(() => {
-    const handle = setTimeout(() => {
-      setActiveSearch(searchInput.trim())
-    }, 400)
-    return () => clearTimeout(handle)
-  }, [searchInput])
+    const searchTerm = searchInput.trim().toLowerCase()
+    if (!searchTerm) {
+      setFolders(allFolders)
+      setFiles(allFiles)
+      return
+    }
+
+    const filteredFolders = allFolders.filter(f => f.name.toLowerCase().includes(searchTerm))
+    const filteredFiles = allFiles.filter(f => f.name.toLowerCase().includes(searchTerm))
+    setFolders(filteredFolders)
+    setFiles(filteredFiles)
+  }, [searchInput, allFolders, allFiles])
 
   const clearSearchAndFilter = () => {
     setSearchInput('')
-    setActiveSearch('')
     setTypeFilter('')
   }
 
@@ -242,6 +311,14 @@ const Drive: React.FC = () => {
       document.body.removeChild(a)
     } catch {
       ui.error('Erro ao baixar arquivo')
+    }
+  }
+
+  const handleFileDoubleClick = (file: DriveFile) => {
+    if (isGoogleNative(file.contentType) && file.webViewLink) {
+      window.open(file.webViewLink, '_blank')
+    } else {
+      setPreviewFile(file)
     }
   }
 
@@ -338,55 +415,35 @@ const Drive: React.FC = () => {
   const baseBg = isDark ? '#080C1A' : '#F7F7F7'
 
   const cardStyle: React.CSSProperties = {
-    padding: '16px 12px',
+    padding: '10px',
     background: surfaceColor,
     border: `1px solid ${borderColor}`,
-    borderRadius: '10px',
+    borderRadius: '8px',
     cursor: 'pointer',
     transition: 'border-color 0.2s, transform 0.15s',
-    textAlign: 'center',
-    position: 'relative'
+    position: 'relative',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
+    height: '200px'
+  }
+
+  const folderCardStyle: React.CSSProperties = {
+    padding: '10px',
+    background: surfaceColor,
+    border: `1px solid ${borderColor}`,
+    borderRadius: '8px',
+    cursor: 'pointer',
+    transition: 'border-color 0.2s, transform 0.15s',
+    position: 'relative',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px'
   }
 
   return (
-    <Layout style={{ minHeight: '100vh', background: baseBg }}>
-      <Sider width={230} style={{ background: surfaceColor, borderRight: `1px solid ${borderColor}` }}>
-        <div style={{ padding: '20px 20px 12px' }}>
-          <h3 style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: mutedColor, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Pastas
-          </h3>
-        </div>
-        <div style={{ padding: '0 12px' }}>
-          <div
-            onClick={() => handleBreadcrumbClick(null)}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', marginBottom: 4,
-              borderRadius: '6px', cursor: 'pointer', color: textColor,
-              background: currentFolderId === null && isBrowsingMode ? (isDark ? 'rgba(255,122,24,0.12)' : 'rgba(255,122,24,0.08)') : 'transparent'
-            }}
-          >
-            <House size={16} />
-            <span style={{ fontSize: '13px' }}>Raiz</span>
-          </div>
-          {isBrowsingMode && folders.map((folder) => (
-            <div
-              key={folder.id}
-              onClick={() => handleFolderClick(folder)}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', marginBottom: 2,
-                color: textColor, cursor: 'pointer', borderRadius: '6px', fontSize: '13px',
-                background: currentFolderId === folder.id ? (isDark ? 'rgba(255,122,24,0.12)' : 'rgba(255,122,24,0.08)') : 'transparent'
-              }}
-            >
-              <FolderSimple size={16} weight="fill" color="#FF7A18" />
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{folder.name}</span>
-            </div>
-          ))}
-        </div>
-      </Sider>
-
-      <Layout>
-        <Content style={{ padding: '24px' }}>
+    <>
+      <div style={{ minHeight: '100vh', background: baseBg, padding: '24px' }}>
           <div style={{ marginBottom: '16px', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
             {isBrowsingMode ? (
               <Breadcrumb
@@ -401,7 +458,7 @@ const Drive: React.FC = () => {
               />
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: mutedColor, fontSize: 13 }}>
-                Resultados {activeSearch ? `para "${activeSearch}"` : 'filtrados'}
+                {searchInput ? `Resultados para "${searchInput}"` : 'Filtrados'}
                 <Button size="small" type="link" onClick={clearSearchAndFilter}>Limpar</Button>
               </div>
             )}
@@ -456,18 +513,24 @@ const Drive: React.FC = () => {
                       <div
                         key={folder.id}
                         onClick={() => handleFolderClick(folder)}
-                        style={cardStyle}
+                        style={folderCardStyle}
                         onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#FF7A18' }}
                         onMouseLeave={(e) => { e.currentTarget.style.borderColor = borderColor }}
                       >
-                        <div style={{ position: 'absolute', top: 6, right: 6 }} onClick={(e) => e.stopPropagation()}>
-                          <Dropdown menu={{ items: folderMenuItems(folder) }} trigger={['click']}>
-                            <Button type="text" size="small" icon={<DotsThreeVertical size={18} color={mutedColor} />} />
-                          </Dropdown>
-                        </div>
-                        <FolderSimple size={36} weight="fill" color="#FF7A18" />
-                        <div style={{ fontSize: '13px', color: textColor, marginTop: 8, wordBreak: 'break-word' }}>
-                          {folder.name}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'space-between' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0 }}>
+                            <div style={{ flexShrink: 0 }}>
+                              <FolderSimple size={24} weight="fill" color="#FF7A18" />
+                            </div>
+                            <div style={{ fontSize: '13px', color: textColor, wordBreak: 'break-word', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {folder.name}
+                            </div>
+                          </div>
+                          <div onClick={(e) => e.stopPropagation()}>
+                            <Dropdown menu={{ items: folderMenuItems(folder) }} trigger={['click']}>
+                              <Button type="text" size="small" icon={<DotsThreeVertical size={18} color={mutedColor} />} />
+                            </Dropdown>
+                          </div>
                         </div>
                       </div>
                     ))}
@@ -480,26 +543,32 @@ const Drive: React.FC = () => {
                   <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: mutedColor, marginBottom: 12 }}>
                     Arquivos
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '14px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '14px' }}>
                     {files.map((file) => (
                       <div
                         key={file.id}
-                        onDoubleClick={() => setPreviewFile(file)}
+                        onDoubleClick={() => handleFileDoubleClick(file)}
                         style={cardStyle}
                         onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#FF7A18' }}
                         onMouseLeave={(e) => { e.currentTarget.style.borderColor = borderColor }}
                       >
-                        <div style={{ position: 'absolute', top: 6, right: 6 }} onClick={(e) => e.stopPropagation()}>
-                          <Dropdown menu={{ items: fileMenuItems(file) }} trigger={['click']}>
-                            <Button type="text" size="small" icon={<DotsThreeVertical size={18} color={mutedColor} />} />
-                          </Dropdown>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'space-between' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0 }}>
+                            <div style={{ flexShrink: 0 }}>
+                              {getFileIcon(file.contentType, file.name)}
+                            </div>
+                            <div style={{ fontSize: '13px', color: textColor, wordBreak: 'break-word', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {file.name}
+                            </div>
+                          </div>
+                          <div onClick={(e) => e.stopPropagation()}>
+                            <Dropdown menu={{ items: fileMenuItems(file) }} trigger={['click']}>
+                              <Button type="text" size="small" icon={<DotsThreeVertical size={18} color={mutedColor} />} />
+                            </Dropdown>
+                          </div>
                         </div>
-                        {getFileIcon(file.contentType, file.name)}
-                        <div style={{ fontSize: '13px', color: textColor, marginTop: 8, wordBreak: 'break-word' }}>
-                          {file.name}
-                        </div>
-                        <div style={{ fontSize: '11px', color: mutedColor, marginTop: 4 }}>
-                          {formatBytes(file.fileSize)}
+                        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                          <FileThumbnail file={file} />
                         </div>
                       </div>
                     ))}
@@ -508,8 +577,8 @@ const Drive: React.FC = () => {
               )}
             </div>
           )}
-        </Content>
-      </Layout>
+
+        </div>
 
       <NameModal
         open={createFolderOpen}
@@ -541,7 +610,7 @@ const Drive: React.FC = () => {
         onClose={() => setPreviewFile(null)}
         onDownload={handleDownload}
       />
-    </Layout>
+    </>
   )
 }
 
