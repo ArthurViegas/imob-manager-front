@@ -932,6 +932,7 @@ public enum PipelineType
 **Implementation History**:
 - **2026-08-12**: Google Drive Native Rewrite - Replaced database-backed model with Google Drive-native implementation; added `IGoogleDriveFileSystemClient`; rewrote services to use Drive API directly; switched IDs from GUID to string; implemented authenticated proxy downloads; added organization isolation via Drive properties; verified end-to-end with smoke test (Spec: `2026-08-12-google-drive-native-rewrite`)
 - **2026-08-13**: User Secrets Configuration - Configured User Secrets for local development; removed secrets from `appsettings.Development.json`; documented secrets pattern for production deployment via Render environment variables
+- **2026-08-13**: Drive UI Redesign - Removed sidebar navigation; implemented local filename filtering (no API calls); redesigned file cards with header layout (icon + name + options); added thumbnail preview via authenticated proxy; cards now square (200px height) with centered image; removed file size and extension display; removed Google native type badges; added double-click to open native Google files in new tab
 
 *Reference: See archived specs in `D:\projects\specs/archive/google-drive/` for detailed implementation history:*
 - `2026-08-12-google-drive-native-rewrite.md` - Native Google Drive implementation
