@@ -20,13 +20,14 @@ export interface Commission {
   property: Property
   customerId: string
   customer: Customer
-  vgv: number
-  brokerCommissionPercent: number
-  propertyCommissionPercent: number
+  // Commission data from Sale entity (for display purposes)
+  vgv?: number
+  brokerCommissionPercent?: number
+  propertyCommissionPercent?: number
+  bonus?: number
   saleCommission: number
   brokerCommission: number
   realStateCommission: number
-  bonus?: number
   status: boolean
   createdAt: string
   paymentStatus: PaymentStatus
@@ -67,10 +68,6 @@ export const deleteCommission = async (id: string): Promise<void> => {
 
 export interface GenerateCommissionFromSalePayload {
   userId?: string
-  vgv?: number
-  propertyCommissionPercent: number
-  brokerCommissionPercent: number
-  bonus?: number
 }
 
 export const generateCommissionFromSale = async (
