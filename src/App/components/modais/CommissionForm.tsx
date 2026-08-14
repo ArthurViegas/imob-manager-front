@@ -22,6 +22,9 @@ export interface SaleContext {
   propertyName?: string
   brokerName?: string
   companyName?: string
+  propertyCommissionPercent?: number
+  brokerCommissionPercent?: number
+  bonus?: number
 }
 
 interface Props {
@@ -80,10 +83,8 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
   useEffect(() => {
     if (open) {
       if (saleContext) {
-        form.setFieldsValue({
-          vgv: saleContext.saleValue,
-          bonus: 0,
-        })
+        // When generating from sale, commission data comes from Sale entity
+        // No need to pre-populate form fields
       } else {
         fetchSelectData()
         if (initialValues) {
@@ -94,10 +95,10 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
             companyId: initialValues.property?.companyId,
             propertyId: initialValues.propertyId,
             customerId: initialValues.customerId,
-            vgv: initialValues.vgv,
-            brokerCommissionPercent: initialValues.brokerCommissionPercent?.toString().replace('.', ','),
-            propertyCommissionPercent: initialValues.propertyCommissionPercent?.toString().replace('.', ','),
-            bonus: initialValues.bonus != null ? initialValues.bonus.toString().replace('.', ',') : undefined,
+            vgv: initialValues.vgv ?? 0,
+            brokerCommissionPercent: initialValues.brokerCommissionPercent?.toString().replace('.', ',') || '',
+            propertyCommissionPercent: initialValues.propertyCommissionPercent?.toString().replace('.', ',') || '',
+            bonus: initialValues.bonus != null ? initialValues.bonus.toString().replace('.', ',') : '0',
             status: initialValues.status,
           })
         } else {
@@ -156,18 +157,9 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
         return parseFloat(cleaned.replace(',', '.'))
       }
 
-      const brokerCommissionPercent = parseBrazilianNumber(values.brokerCommissionPercent)
-      const propertyCommissionPercent = parseBrazilianNumber(values.propertyCommissionPercent)
-      const vgv = typeof values.vgv === 'string' ? parseBrazilianNumber(values.vgv) : values.vgv
-      const bonus = values.bonus != null && values.bonus !== '' ? parseBrazilianNumber(values.bonus) : 0
-
       if (saleContext) {
         const payload = {
           userId: saleContext.brokerId,
-          vgv,
-          propertyCommissionPercent,
-          brokerCommissionPercent,
-          bonus,
         }
         const created = await generateCommissionFromSale(saleContext.saleId, payload)
         ui.success('Comissão gerada com sucesso!')
@@ -176,6 +168,11 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
         form.resetFields()
         return
       }
+
+      const brokerCommissionPercent = parseBrazilianNumber(values.brokerCommissionPercent)
+      const propertyCommissionPercent = parseBrazilianNumber(values.propertyCommissionPercent)
+      const vgv = typeof values.vgv === 'string' ? parseBrazilianNumber(values.vgv) : values.vgv
+      const bonus = values.bonus != null && values.bonus !== '' ? parseBrazilianNumber(values.bonus) : 0
 
       const formattedValues = {
         ...values,
@@ -227,12 +224,8 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
         onCancel()
         form.resetFields()
       }}
-      onOk={() => form.submit()}
-      okText={okText}
-      cancelText="Cancelar"
-      width={500}
-      confirmLoading={loading}
-      destroyOnClose={false}
+      footer={null}
+      destroyOnHidden
     >
       <Form form={form} layout="vertical" onFinish={handleFinish}>
         {saleContext ? (
@@ -250,11 +243,16 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
               <Descriptions.Item label="Corretor">{saleContext.brokerName ?? '-'}</Descriptions.Item>
               <Descriptions.Item label="Cliente">{saleContext.customerName ?? '-'}</Descriptions.Item>
               <Descriptions.Item label="VGV">{formatBRL(saleContext.saleValue)}</Descriptions.Item>
+              {saleContext.propertyCommissionPercent && (
+                <Descriptions.Item label="% Comissão Imóvel">{saleContext.propertyCommissionPercent}%</Descriptions.Item>
+              )}
+              {saleContext.brokerCommissionPercent && (
+                <Descriptions.Item label="% Comissão Corretor">{saleContext.brokerCommissionPercent}%</Descriptions.Item>
+              )}
+              {saleContext.bonus && (
+                <Descriptions.Item label="Bônus">{formatBRL(saleContext.bonus)}</Descriptions.Item>
+              )}
             </Descriptions>
-
-            <Form.Item name="vgv" hidden>
-              <Input />
-            </Form.Item>
           </>
         ) : (
           <>
@@ -317,57 +315,70 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
           </>
         )}
 
-        <Row gutter={16}>
-          <Col span={12}>
-            <Form.Item
-              name="propertyCommissionPercent"
-              label="% Comissão Imóvel"
-              rules={[
-                { required: true, message: 'Informe a comissão' },
-                {
-                  pattern: /^\d{1,3}([.,]\d{1,2})?$/,
-                  message: 'Valor deve ser entre 0 e 100, com até 2 casas decimais'
-                }
-              ]}
-            >
-              <Input
-                placeholder="Ex: 5,00 ou 5.5"
-                onChange={(e) => form.setFieldValue('propertyCommissionPercent', e.target.value)}
-              />
-            </Form.Item>
-          </Col>
-          <Col span={12}>
-            <Form.Item
-              name="brokerCommissionPercent"
-              label="% Comissão Corretor"
-              rules={[
-                { required: true, message: 'Informe a comissão' },
-                {
-                  pattern: /^\d{1,3}([.,]\d{1,2})?$/,
-                  message: 'Valor deve ser entre 0 e 100, com até 2 casas decimais'
-                }
-              ]}
-            >
-              <Input
-                placeholder="Ex: 50,00 ou 50.5"
-                onChange={(e) => form.setFieldValue('brokerCommissionPercent', e.target.value)}
-              />
-            </Form.Item>
-          </Col>
-        </Row>
+        {!saleContext && (
+          <>
+            <Row gutter={16}>
+              <Col span={12}>
+                <Form.Item
+                  name="propertyCommissionPercent"
+                  label="% Comissão Imóvel"
+                  rules={[
+                    { required: true, message: 'Informe a comissão' },
+                    {
+                      pattern: /^\d{1,3}([.,]\d{1,2})?$/,
+                      message: 'Valor deve ser entre 0 e 100, com até 2 casas decimais'
+                    }
+                  ]}
+                >
+                  <Input
+                    placeholder="Ex: 5,00 ou 5.5"
+                    onChange={(e) => form.setFieldValue('propertyCommissionPercent', e.target.value)}
+                  />
+                </Form.Item>
+              </Col>
+              <Col span={12}>
+                <Form.Item
+                  name="brokerCommissionPercent"
+                  label="% Comissão Corretor"
+                  rules={[
+                    { required: true, message: 'Informe a comissão' },
+                    {
+                      pattern: /^\d{1,3}([.,]\d{1,2})?$/,
+                      message: 'Valor deve ser entre 0 e 100, com até 2 casas decimais'
+                    }
+                  ]}
+                >
+                  <Input
+                    placeholder="Ex: 50,00 ou 50.5"
+                    onChange={(e) => form.setFieldValue('brokerCommissionPercent', e.target.value)}
+                  />
+                </Form.Item>
+              </Col>
+            </Row>
 
-        <Form.Item name="bonus" label="Bônus (opcional)">
-          <InputMoney
-            value={form.getFieldValue('bonus') ?? 0}
-            onChange={val => form.setFieldValue('bonus', val)}
-          />
-        </Form.Item>
+            <Form.Item name="bonus" label="Bônus (opcional)">
+              <InputMoney
+                value={form.getFieldValue('bonus') ?? 0}
+                onChange={val => form.setFieldValue('bonus', val)}
+              />
+            </Form.Item>
+          </>
+        )}
 
         {!saleContext && (
           <Form.Item name="status" label="Status" valuePropName="checked">
             <Switch defaultChecked={true} />
           </Form.Item>
         )}
+
+        <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+          <Button onClick={onCancel} style={{ marginRight: 8 }}>
+            Cancelar
+          </Button>
+          <Button type="primary" htmlType="submit" loading={loading}>
+            {okText}
+          </Button>
+        </Form.Item>
       </Form>
     </Modal>
   )
