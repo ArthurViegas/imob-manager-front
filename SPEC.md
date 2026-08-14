@@ -1,6 +1,6 @@
 # IMOB Manager - Project Specification (SPEC.md)
 
-**Last Updated**: 2026-08-13T10:55:00Z
+**Last Updated**: 2026-08-13T18:00:00Z
 **Version**: 1.1.0
 **Status**: Active
 
@@ -19,7 +19,7 @@
 4. Agent updates "Last Synced" timestamp in all files
 5. Agent commits changes in both repositories
 
-**Last Synced**: 2026-08-13T10:55:00Z
+**Last Synced**: 2026-08-13T18:00:00Z
 
 ---
 
@@ -507,12 +507,17 @@ When implementing special behaviors for pipeline stages (like modals, buttons, o
 - `POST /api/leads/{id}/generate-sale` - Generate sale from lead (ADMIN, BROKER)
 
 **Sale Generation from Lead**:
-- **Trigger**: Clicking "GERAR VENDA" button on lead card when lead is in Financiamento Aprovado stage
+- **Trigger**: Clicking "GERAR VENDA" button on lead card when lead is in Financiamento Aprovado stage (PipelineStage Order = 6)
 - **Endpoint**: `POST /api/leads/{id}/generate-sale`
-- **Request Body**: `GenerateSaleDTO` containing sale value, property ID, and customer information
-- **Response**: Creates both a Customer and a Sale in a single operation
-- **Frontend Modal**: `LeadConversionModal` with 4-step form (Property, Basic Info, Personal Profile, Financial Profile)
-- **Post-Generation**: Lead is marked with `saleId` and "GERAR VENDA" button disappears
+- **Request Body**: `GenerateSaleDTO` containing sale value, property ID, commission data (propertyCommissionPercent, brokerCommissionPercent, bonus), and optional notes
+- **Response**: Creates Customer (using basic lead data: Name, Email, PhoneNumber), Sale, and optionally Commission in a single operation
+- **Frontend Modal**: `LeadConversionModal` with single-step form containing:
+  - Sale data: Sale value, Company, Property, Notes
+  - Commission data: Property commission %, Broker commission %, Bonus
+  - Pre-fill: Company, Property, and VGV are auto-filled from lead data (builderName, projectName, vgv) if available
+- **Validation**: Lead must be in Financiamento Aprovado pipeline stage (Order = 6), not status-based validation
+- **Post-Generation**: Lead is marked with `saleId`, moved to "Em Processo de Venda" stage (Order = 7), and "GERAR VENDA" button disappears
+- **Commission Creation**: If commission data is provided, a Commission entity is automatically created with the sale
 
 **Access Control**:
 - **Stage Read**: ADMIN and BROKER
@@ -532,7 +537,7 @@ When implementing special behaviors for pipeline stages (like modals, buttons, o
 **DTOs**:
 - `PrivateLeadDTO`: Lead output with `PipelineStageInfo` (id, name, order, isMandatory) to support frontend conditional logic
 - `PipelineStageInfoDTO`: Nested DTO containing pipeline stage details
-- `GenerateSaleDTO`: Sale generation input with sale value, property ID, and customer profile information
+- `GenerateSaleDTO`: Sale generation input with sale value, property ID, commission data (propertyCommissionPercent, brokerCommissionPercent, bonus), and optional notes. Customer profile fields removed - Customer is created using basic lead data (Name, Email, PhoneNumber)
 - `CreatePipelineStageDTO`: Pipeline stage input with name, color, and pipelineType (int)
 - `ReorderPipelineStagesDTO`: Reorder input with orderedStageIds and pipelineType (int)
 
@@ -556,6 +561,7 @@ When implementing special behaviors for pipeline stages (like modals, buttons, o
 - **2026-08-08**: Sales Pipeline Customization - Implemented customizable sales pipeline system using unified PipelineStages table with PipelineType flag; removed SaleStatus enum; added mandatory sales stages (Assinado Caixa, Em Processo, Concluído); updated SalesKanban to use dynamic pipeline stages with admin-only stage management (Spec: `2026-08-08-sales-pipeline-customization`)
 - **2026-08-08**: Em Análise Modal Requirement - Added mandatory stage enum and special modal behavior for "Em Análise" stage (Spec: `2026-08-08-em-analise-modal-requirement`)
 - **2026-08-08**: Pipeline Stage Settings Access Control - Restricted pipeline stage settings button (delete, rename, move) visibility to admin users only; brokers can no longer see or access stage management controls
+- **2026-08-13**: GERAR VENDA Refactor - Simplified sale generation process by removing customer profile data collection; added commission fields (propertyCommissionPercent, brokerCommissionPercent, bonus); implemented auto-fill of company, property, and VGV from lead data; updated validation to use pipeline stage instead of status; Sale now created with valid PipelineStageId from first sales stage (Spec: `2026-08-13-refactor-gerar-venda`)
 
 *Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
 
