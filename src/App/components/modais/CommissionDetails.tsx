@@ -212,7 +212,7 @@ const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit
             <Text strong>Empresa: </Text><Text>{commission.property?.company?.name ?? '-'}</Text><br />
             <Text strong>Imóvel: </Text><Text>{commission.property?.name ?? '-'}</Text><br />
             <Text strong>CNPJ: </Text><Text>{commission.property?.cnpj ?? '-'}</Text><br />
-            <Text strong>VGV: </Text><Text>{formatBRL(commission.vgv)}</Text><br />
+            <Text strong>VGV: </Text><Text>{formatBRL(commission.vgv ?? 0)}</Text><br />
           </Col>
 
           <Col span={6}>
