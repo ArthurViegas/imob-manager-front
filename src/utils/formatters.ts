@@ -33,3 +33,18 @@ export const unformatCPF = (value: string): string => {
   if (!value) return ''
   return value.replace(/\D/g, '')
 }
+
+/**
+ * Format number as Brazilian Real currency (R$)
+ * @param value - Numeric value to format
+ * @returns Formatted currency string (e.g., "R$ 1.234,56")
+ */
+export const formatCurrency = (value: number | null | undefined): string => {
+  if (value === null || value === undefined || isNaN(value)) {
+    return 'R$ 0,00'
+  }
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(value)
+}
