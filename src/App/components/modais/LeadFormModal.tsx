@@ -149,7 +149,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
   const loadBrokers = async () => {
     try {
       const users = await getUsers()
-      const brokerUsers = users.filter(u => u.profileType === ProfileType.BROKER)
+      const brokerUsers = users.filter(u => u.profileType === ProfileType.BROKER || u.profileType === ProfileType.ADMIN)
       setBrokers(brokerUsers)
     } catch (error) {
       console.error('Error loading brokers:', error)
