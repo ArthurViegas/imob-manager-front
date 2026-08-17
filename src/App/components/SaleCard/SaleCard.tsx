@@ -2,7 +2,8 @@ import React, { memo } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Calendar, User, Building, CheckCircle } from '@phosphor-icons/react'
-import { Sale, SaleStatus } from '../../../types/sale'
+import { Sale } from '../../../types/sale'
+import { isStageNamed, SALE_STAGE_ASSINADO_CAIXA, SALE_STAGE_CONCLUIDO } from '../../../utils/pipelineStageHelpers'
 import { Spin, theme } from 'antd'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
@@ -47,9 +48,11 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
     }).format(value)
   }
 
-  const isCompleted = sale.status === SaleStatus.Completed
-  const isCancelled = sale.status === SaleStatus.Cancelled
-  const canGenerateCommission = sale.status === SaleStatus.AwaitingCommission
+  // Determine stage by name rather than `order`, since admins can freely
+  // reorder/insert pipeline columns, which would otherwise shift the
+  // numeric order away from these mandatory stages.
+  const isCompleted = isStageNamed(sale.pipelineStage, SALE_STAGE_CONCLUIDO)
+  const canGenerateCommission = isStageNamed(sale.pipelineStage, SALE_STAGE_ASSINADO_CAIXA)
   const isGeneratingCommission = generatingCommissionId === sale.id
 
   const cardStyle: React.CSSProperties = {
@@ -57,9 +60,7 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
     background: token.colorBgContainer,
     border: isCompleted
       ? '1px solid rgba(82, 196, 26, 0.3)'
-      : isCancelled
-        ? '1px solid rgba(245, 34, 45, 0.3)'
-        : `1px solid ${token.colorBorderSecondary}`,
+      : `1px solid ${token.colorBorderSecondary}`,
     borderRadius: '12px',
     padding: '16px',
     marginBottom: '12px',
