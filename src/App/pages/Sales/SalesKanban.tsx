@@ -1,13 +1,14 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors, useDroppable } from '@dnd-kit/core'
 import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { Input, Select, Button, Modal, Descriptions, Tag, Spin, theme, Dropdown, type MenuProps } from 'antd'
-import { MagnifyingGlass, Funnel, Plus, DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight } from '@phosphor-icons/react'
-import { Sale, SaleStatus, SALE_STATUS_LABELS, SALE_STATUS_COLORS } from '../../../types/sale'
+import { Input, Select, Button, Modal, Descriptions, Tag, Spin, theme, Dropdown, type MenuProps, Row, Col, Typography } from 'antd'
+import { MagnifyingGlass, Funnel, Plus, DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, User, Building, Calculator, FileText } from '@phosphor-icons/react'
+import { Sale } from '../../../types/sale'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { getSales, updateSaleStatus } from '../../../services/saleService'
 import { getPipelineStagesByType, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
+import { findStageByName, SALE_STAGE_CONCLUIDO } from '../../../utils/pipelineStageHelpers'
 import CommissionForm, { SaleContext } from '../../components/modais/CommissionForm'
 import SaleCard from '../../components/SaleCard/SaleCard'
 import PipelineStageFormModal from '../../components/modais/PipelineStageFormModal'
@@ -15,6 +16,9 @@ import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
 import { useThemeMode } from '../../../contexts/ThemeContext'
+import { formatCurrency } from '../../../utils/formatters'
+import { CommissionCalculator } from '../../../utils/commissionCalculator'
+import FormSectionCard from '../../components/forms/FormSectionCard'
 import dayjs from 'dayjs'
 import 'dayjs/locale/pt-br'
 
@@ -49,7 +53,6 @@ const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ sta
             key={sale.id}
             sale={sale}
             onClick={onViewDetails}
-            disabled={sale.status === SaleStatus.Completed || sale.status === SaleStatus.Cancelled}
             onGenerateCommission={onGenerateCommission}
             generatingCommissionId={generatingCommissionId}
           />
@@ -72,7 +75,7 @@ const SalesKanban: React.FC = () => {
   const [customerFilter, setCustomerFilter] = useState<string>('')
   const [propertyFilter, setPropertyFilter] = useState<string>('')
   const [brokerFilter, setBrokerFilter] = useState<string>('')
-  const [statusFilter, setStatusFilter] = useState<SaleStatus | null>(null)
+  const [statusFilter, setStatusFilter] = useState<string | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null)
@@ -115,7 +118,7 @@ const SalesKanban: React.FC = () => {
         return false
       }
 
-      if (statusFilter !== null && sale.status !== statusFilter) return false
+      if (statusFilter !== null && sale.pipelineStageId !== statusFilter) return false
 
       return true
     })
@@ -178,8 +181,9 @@ const SalesKanban: React.FC = () => {
     const activeSale = sales.find((s) => s.id === activeId)
     if (!activeSale) return
 
-    // Prevent dragging completed or cancelled sales
-    if (activeSale.status === SaleStatus.Completed || activeSale.status === SaleStatus.Cancelled) {
+    // Prevent dragging completed sales (Concluído stage)
+    const completedStage = findStageByName(stages, SALE_STAGE_CONCLUIDO)
+    if (completedStage && activeSale.pipelineStageId === completedStage.id) {
       return
     }
 
@@ -189,6 +193,13 @@ const SalesKanban: React.FC = () => {
     const targetStage = stages.find((s) => s.id === targetStageId)
 
     if (!targetStage) return
+
+    // "Concluído" can only be reached automatically after a commission is
+    // generated (see handleCommissionSaved) - block manual drops into it.
+    if (completedStage && targetStageId === completedStage.id && currentStageId !== completedStage.id) {
+      ui.warning('Não é possível mover uma venda para "Concluído" manualmente. Gere a comissão para concluir a venda.')
+      return
+    }
 
     const activeIndex = sales.findIndex((s) => s.id === activeId)
     const overIndex = sales.findIndex((s) => s.id === overId)
@@ -205,12 +216,12 @@ const SalesKanban: React.FC = () => {
 
     setSales((prev) =>
       prev.map((sale) =>
-        sale.id === activeId ? { ...sale, pipelineStageId: targetStageId } : sale
+        sale.id === activeId ? { ...sale, pipelineStageId: targetStageId, pipelineStage: targetStage } : sale
       )
     )
 
     try {
-      await updateSaleStatus(activeId, activeSale.status)
+      await updateSaleStatus(activeId, targetStageId)
       ui.success('Venda movida com sucesso')
     } catch (error) {
       setSales(previousSales)
@@ -221,33 +232,6 @@ const SalesKanban: React.FC = () => {
   const handleViewDetails = (sale: Sale) => {
     setSelectedSale(sale)
     setDetailsModalOpen(true)
-  }
-
-  const handleStatusChange = async (newStatus: SaleStatus) => {
-    if (!selectedSale) return
-
-    // Prevent moving completed sales backwards
-    if (selectedSale.status === SaleStatus.Completed && newStatus !== SaleStatus.Completed) {
-      ui.warning('Vendas finalizadas não podem ter o status alterado')
-      return
-    }
-
-    const previousSales = [...sales]
-
-    setSales((prev) =>
-      prev.map((sale) =>
-        sale.id === selectedSale.id ? { ...sale, status: newStatus } : sale
-      )
-    )
-
-    try {
-      await updateSaleStatus(selectedSale.id, newStatus)
-      setSelectedSale({ ...selectedSale, status: newStatus })
-      ui.success('Status atualizado com sucesso')
-    } catch (error) {
-      setSales(previousSales)
-      ui.error('Erro ao atualizar status')
-    }
   }
 
   const handleOpenCommissionModal = (sale: Sale) => {
@@ -261,6 +245,9 @@ const SalesKanban: React.FC = () => {
       propertyName: sale.propertyName,
       brokerName: sale.brokerName,
       companyName: sale.companyName,
+      propertyCommissionPercent: sale.propertyCommissionPercent,
+      brokerCommissionPercent: sale.brokerCommissionPercent,
+      bonus: sale.bonus,
     }
     setGeneratingCommissionCardId(sale.id)
     setCommissionSaleContext(ctx)
@@ -272,6 +259,21 @@ const SalesKanban: React.FC = () => {
     setCommissionSaleContext(null)
     setGeneratingCommissionCardId(null)
     setDetailsModalOpen(false)
+
+    // Move sale to "Concluído" stage after commission is generated
+    if (commissionSaleContext) {
+      try {
+        const completedStage = findStageByName(stages, SALE_STAGE_CONCLUIDO)
+        if (completedStage) {
+          await updateSaleStatus(commissionSaleContext.saleId, completedStage.id)
+          ui.success('Venda movida para Concluído')
+        }
+      } catch (error) {
+        console.error('Erro ao mover venda para Concluído:', error)
+        ui.error('Erro ao mover venda para Concluído')
+      }
+    }
+
     await loadSales()
   }
 
@@ -502,15 +504,15 @@ const SalesKanban: React.FC = () => {
           />
 
           <Select
-            placeholder="Filtrar por status"
+            placeholder="Filtrar por etapa"
             value={statusFilter}
-            onChange={(value) => setStatusFilter(value as SaleStatus | null)}
+            onChange={(value) => setStatusFilter(value as string | null)}
             allowClear
             style={selectStyle}
           >
-            {Object.entries(SALE_STATUS_LABELS).map(([value, label]) => (
-              <Select.Option key={value} value={parseInt(value)}>
-                {label}
+            {stages.map((stage) => (
+              <Select.Option key={stage.id} value={stage.id}>
+                {stage.name}
               </Select.Option>
             ))}
           </Select>
@@ -640,64 +642,279 @@ const SalesKanban: React.FC = () => {
       <Modal
         open={detailsModalOpen}
         onCancel={() => setDetailsModalOpen(false)}
-        footer={null}
-        width={700}
+        footer={[
+          <Button key="cancel" onClick={() => setDetailsModalOpen(false)}>
+            Fechar
+          </Button>,
+        ]}
+        width={800}
         title="Detalhes da Venda"
+        style={{ maxHeight: '90vh' }}
+        styles={{ body: { maxHeight: 'calc(90vh - 120px)', overflowY: 'auto' } }}
       >
         {selectedSale && (
           <>
-            <Descriptions column={1} bordered>
-              <Descriptions.Item label="Cliente">{selectedSale.customerName ?? 'Não informado'}</Descriptions.Item>
-              <Descriptions.Item label="Imóvel">{selectedSale.propertyName ?? 'Não informado'}</Descriptions.Item>
-              {selectedSale.companyName && (
-                <Descriptions.Item label="Construtora">{selectedSale.companyName}</Descriptions.Item>
-              )}
-              <Descriptions.Item label="Corretor">{selectedSale.brokerName ?? 'Não informado'}</Descriptions.Item>
-              <Descriptions.Item label="Valor da Venda">
-                {new Intl.NumberFormat('pt-BR', {
-                  style: 'currency',
-                  currency: 'BRL',
-                }).format(selectedSale.saleValue)}
-              </Descriptions.Item>
-              <Descriptions.Item label="Status">
-                <Tag color={SALE_STATUS_COLORS[selectedSale.status]}>
-                  {SALE_STATUS_LABELS[selectedSale.status]}
-                </Tag>
-              </Descriptions.Item>
-              {selectedSale.notes && (
-                <Descriptions.Item label="Observações">{selectedSale.notes}</Descriptions.Item>
-              )}
-              {selectedSale.leadName && (
-                <Descriptions.Item label="Lead Vinculado">{selectedSale.leadName}</Descriptions.Item>
-              )}
-              <Descriptions.Item label="Data de Criação">
-                {dayjs(selectedSale.createdAt).format('DD/MM/YYYY HH:mm')}
-              </Descriptions.Item>
-              <Descriptions.Item label="Data de Atualização">
-                {selectedSale.updatedAt ? dayjs(selectedSale.updatedAt).format('DD/MM/YYYY HH:mm') : 'Não atualizado'}
-              </Descriptions.Item>
-            </Descriptions>
+            <FormSectionCard
+              icon={<User size={16} />}
+              title="Informações do Cliente"
+              color="#FF7A18"
+            >
+              <Row gutter={16}>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Nome</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
+                      {selectedSale.customerName || selectedSale.leadName || '-'}
+                    </div>
+                  </div>
+                </Col>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Corretor</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
+                      {selectedSale.brokerName || '-'}
+                    </div>
+                  </div>
+                </Col>
+              </Row>
+            </FormSectionCard>
 
-            <div style={{ marginTop: '24px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div>
-                <label style={{ color: token.colorTextSecondary, fontSize: '13px', marginBottom: '8px', display: 'block' }}>
-                  Alterar Status
-                </label>
-                <Select
-                  value={selectedSale.status}
-                  onChange={handleStatusChange}
-                  disabled={selectedSale.status === SaleStatus.Completed}
-                  style={{ width: '100%', background: 'var(--app-surface)' }}
-                >
-                  {Object.entries(SALE_STATUS_LABELS).map(([value, label]) => (
-                    <Select.Option key={value} value={parseInt(value)}>
-                      {label}
-                    </Select.Option>
-                  ))}
-                </Select>
-              </div>
+            <FormSectionCard
+              icon={<Building size={16} />}
+              title="Informações da Venda"
+              color="#1890ff"
+            >
+              <Row gutter={16}>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>VGV (Valor Geral de Venda)</Typography.Text>
+                    <div style={{ fontSize: '18px', fontWeight: 600, marginTop: '4px', color: '#52c41a' }}>
+                      {formatCurrency(selectedSale.saleValue)}
+                    </div>
+                  </div>
+                </Col>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Imóvel</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
+                      {selectedSale.propertyName || '-'}
+                    </div>
+                  </div>
+                </Col>
+              </Row>
+              <Row gutter={16} style={{ marginTop: '16px' }}>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Empresa</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
+                      {selectedSale.companyName || '-'}
+                    </div>
+                  </div>
+                </Col>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Data de Criação</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
+                      {dayjs(selectedSale.createdAt).format('DD/MM/YYYY HH:mm')}
+                    </div>
+                  </div>
+                </Col>
+              </Row>
+            </FormSectionCard>
 
-            </div>
+            {!selectedSale.commission && (
+              <FormSectionCard
+                icon={<Calculator size={16} />}
+                title="Comissão"
+                color="#fa8c16"
+              >
+                <Row gutter={16}>
+                  <Col xs={24} md={12}>
+                    <div>
+                      <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
+                        % Comissão Imóvel
+                      </Typography.Text>
+                      <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
+                        {selectedSale.propertyCommissionPercent ?? 6}%
+                      </div>
+                    </div>
+                  </Col>
+                  <Col xs={24} md={12}>
+                    <div>
+                      <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
+                        % Comissão Corretor
+                      </Typography.Text>
+                      <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
+                        {selectedSale.brokerCommissionPercent ?? 50}%
+                      </div>
+                    </div>
+                  </Col>
+                </Row>
+                <Row gutter={16} style={{ marginTop: '16px' }}>
+                  <Col xs={24} md={12}>
+                    <div>
+                      <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
+                        Comissão de Venda
+                      </Typography.Text>
+                      <div style={{ fontSize: '16px', fontWeight: 600, marginTop: '4px' }}>
+                        {formatCurrency(
+                          selectedSale.saleValue * ((selectedSale.propertyCommissionPercent ?? 6) / 100)
+                        )}
+                      </div>
+                    </div>
+                  </Col>
+                  {user?.profileType === ProfileType.ADMIN && (
+                    <Col xs={24} md={12}>
+                      <div>
+                        <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
+                          Impostos (13%)
+                        </Typography.Text>
+                        <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
+                          {formatCurrency(
+                            selectedSale.saleValue * ((selectedSale.propertyCommissionPercent ?? 6) / 100) * 0.13
+                          )}
+                        </div>
+                      </div>
+                    </Col>
+                  )}
+                </Row>
+                <Row gutter={16} style={{ marginTop: '16px' }}>
+                  <Col xs={24} md={12}>
+                    <div>
+                      <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
+                        Comissão Corretor
+                      </Typography.Text>
+                      <div style={{ fontSize: '18px', fontWeight: 700, marginTop: '4px', color: '#1890ff' }}>
+                        {formatCurrency(
+                          selectedSale.saleValue * ((selectedSale.propertyCommissionPercent ?? 6) / 100) *
+                          ((selectedSale.brokerCommissionPercent ?? 50) / 100) * 0.87
+                        )}
+                      </div>
+                    </div>
+                  </Col>
+                  {user?.profileType === ProfileType.ADMIN && (
+                    <Col xs={24} md={12}>
+                      <div>
+                        <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
+                          Comissão Imobiliária
+                        </Typography.Text>
+                        <div style={{ fontSize: '16px', fontWeight: 600, marginTop: '4px' }}>
+                          {formatCurrency(
+                            selectedSale.saleValue * ((selectedSale.propertyCommissionPercent ?? 6) / 100) *
+                            (1 - (selectedSale.brokerCommissionPercent ?? 50) / 100) * 0.87
+                          )}
+                        </div>
+                      </div>
+                    </Col>
+                  )}
+                </Row>
+              </FormSectionCard>
+            )}
+
+            {selectedSale.commission && (
+              <FormSectionCard
+                icon={<Calculator size={16} />}
+                title="Detalhes da Comissão"
+                color="#52C41A"
+              >
+                <Row gutter={16}>
+                  <Col xs={24} md={12}>
+                    <div>
+                      <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
+                        % Comissão Imóvel
+                      </Typography.Text>
+                      <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
+                        {selectedSale.commission.propertyCommissionPercent ?? '-'}%
+                      </div>
+                    </div>
+                  </Col>
+                  <Col xs={24} md={12}>
+                    <div>
+                      <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
+                        % Comissão Corretor
+                      </Typography.Text>
+                      <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
+                        {selectedSale.commission.brokerCommissionPercent ?? '-'}%
+                      </div>
+                    </div>
+                  </Col>
+                </Row>
+                <Row gutter={16} style={{ marginTop: '16px' }}>
+                  <Col xs={24} md={12}>
+                    <div>
+                      <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
+                        Comissão de Venda
+                      </Typography.Text>
+                      <div style={{ fontSize: '16px', fontWeight: 600, marginTop: '4px' }}>
+                        {formatCurrency(selectedSale.commission.saleCommission)}
+                      </div>
+                    </div>
+                  </Col>
+                  {user?.profileType === ProfileType.ADMIN && (
+                    <Col xs={24} md={12}>
+                      <div>
+                        <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
+                          Impostos (13%)
+                        </Typography.Text>
+                        <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
+                          {formatCurrency(selectedSale.commission.saleCommission * 0.13)}
+                        </div>
+                      </div>
+                    </Col>
+                  )}
+                </Row>
+                <Row gutter={16} style={{ marginTop: '16px' }}>
+                  <Col xs={24} md={12}>
+                    <div>
+                      <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
+                        Comissão Corretor
+                      </Typography.Text>
+                      <div style={{ fontSize: '18px', fontWeight: 700, marginTop: '4px', color: '#1890ff' }}>
+                        {formatCurrency(selectedSale.commission.brokerCommission)}
+                      </div>
+                    </div>
+                  </Col>
+                  {user?.profileType === ProfileType.ADMIN && (
+                    <Col xs={24} md={12}>
+                      <div>
+                        <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
+                          Comissão Imobiliária
+                        </Typography.Text>
+                        <div style={{ fontSize: '16px', fontWeight: 600, marginTop: '4px' }}>
+                          {formatCurrency(selectedSale.commission.realStateCommission)}
+                        </div>
+                      </div>
+                    </Col>
+                  )}
+                </Row>
+                {selectedSale.commission.bonus && selectedSale.commission.bonus > 0 && (
+                  <Row gutter={16} style={{ marginTop: '16px' }}>
+                    <Col xs={24}>
+                      <div>
+                        <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
+                          Bônus
+                        </Typography.Text>
+                        <div style={{ fontSize: '16px', fontWeight: 600, marginTop: '4px', color: '#fa8c16' }}>
+                          {formatCurrency(selectedSale.commission.bonus)}
+                        </div>
+                      </div>
+                    </Col>
+                  </Row>
+                )}
+              </FormSectionCard>
+            )}
+
+            {selectedSale.notes && (
+              <FormSectionCard
+                icon={<FileText size={16} />}
+                title="Observações"
+                color="#722ED1"
+              >
+                <div style={{ fontSize: '14px', lineHeight: '1.6' }}>
+                  {selectedSale.notes}
+                </div>
+              </FormSectionCard>
+            )}
           </>
         )}
       </Modal>
