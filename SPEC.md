@@ -1,8 +1,9 @@
 # IMOB Manager - Project Specification (SPEC.md)
 
-**Last Updated**: 2026-08-13T18:00:00Z
-**Version**: 1.1.0
+**Last Updated**: 2026-08-17T00:00:00Z
+**Version**: 1.2.0
 **Status**: Active
+**Last Synced**: 2026-08-17T00:00:00Z
 
 ---
 
@@ -19,7 +20,7 @@
 4. Agent updates "Last Synced" timestamp in all files
 5. Agent commits changes in both repositories
 
-**Last Synced**: 2026-08-13T18:00:00Z
+**Last Synced**: 2026-08-17T00:00:00Z
 
 ---
 
@@ -338,7 +339,8 @@ This section contains comprehensive documentation of all implemented features.
 **Overview**: Real estate commission tracking and payment processing system with automatic calculations and payment tracking.
 
 **Business Rules**:
-- Commissions have VGV (Valor Geral de Venda) - total sale value
+- Commission-related data (VGV, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) is stored in the Sale entity
+- Commissions are created separately from sales - not automatically generated during sale creation
 - Property commission percentage applies to VGV
 - Broker commission percentage applies to property commission
 - Tax is deducted from commissions (currently 13%, configured in appsettings.json)
@@ -350,10 +352,12 @@ This section contains comprehensive documentation of all implemented features.
 - Soft delete used for both commissions and payments
 
 **Entities**:
-- `Commission`: Main commission record with calculated properties
+- `Sale`: Contains commission-related properties (VGV, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) - source of truth for commission data
+- `Commission`: Main commission record with calculated properties (reads commission data from related Sale via navigation property)
 - `CommissionPayment`: Individual payment records with payment method tracking
 
 **Key Formulas**:
+- Commission data (VGV, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) is read from Sale entity
 - `SaleCommission` = VGV × (PropertyCommissionPercent / 100)
 - `BrokerCommission` = SaleCommission × (BrokerCommissionPercent / 100) × (1 - TaxPercent)
 - `RealStateCommission` = SaleCommission × (1 - BrokerCommissionPercent / 100) × (1 - TaxPercent)
@@ -370,7 +374,7 @@ This section contains comprehensive documentation of all implemented features.
 
 **API Endpoints**:
 - `GET /api/commissions` - List commissions (with filtering: page, pageSize, orderBy, customerName, brokerName, brokerId, companyName, propertyName)
-- `POST /api/commissions` - Create commission
+- `POST /api/commissions` - Create commission (separate action from sale creation)
 - `PUT /api/commissions` - Update commission
 - `DELETE /api/commissions/{id}` - Delete commission (ADMIN only)
 - `GET /api/commissionpayments?commissionId={id}` - List payments for a commission
@@ -384,18 +388,19 @@ This section contains comprehensive documentation of all implemented features.
 
 **Frontend Components**:
 - Commission list with advanced filtering and search
-- Commission form for create/edit with validation
+- Commission form for create/edit with validation (reads commission data from Sale entity)
 - Payment management interface with history
 - Dashboard with commission metrics and summaries
 - Payment status indicators and progress bars
 
 **Validation Rules**:
-- VGV must be > 0
-- PropertyCommissionPercent must be 0-100
-- BrokerCommissionPercent must be 0-100
+- VGV must be > 0 (stored in Sale entity)
+- PropertyCommissionPercent must be 0-100 (stored in Sale entity)
+- BrokerCommissionPercent must be 0-100 (stored in Sale entity)
 - Payment amount must be > 0
-- Bonus amount must be >= 0
+- Bonus amount must be >= 0 (stored in Sale entity)
 - PaymentDate defaults to UTC now if not provided
+- Commission data is stored in Sale entity during sale generation, not in Commission entity
 
 *Reference: See `D:\projects\COMMISSION_FLOW_SPEC.md` for detailed specification*
 
@@ -475,10 +480,13 @@ export enum MandatoryPipelineStage {
 
 When implementing special behaviors for pipeline stages (like modals, buttons, or conditional logic), follow these patterns to avoid issues:
 
-1. **Use Order Values, Not Names**: Always use the `MandatoryPipelineStage` enum with stable order values instead of hardcoded stage names. Stage names can be renamed by admins via the UI, but order values remain constant.
+1. **Use Order Values, Not Names — ⚠️ only if reordering that stage is actually restricted.** The original guidance here was to always match on `MandatoryPipelineStage` order values instead of names, on the assumption that "order values remain constant" for mandatory stages. **This assumption does not hold in this codebase**: the pipeline stage "move left/right" (Leads) and "move left/right" (Sales) actions only disable at the first/last column position - they do **not** exclude `isMandatory` stages. An admin can freely reorder a mandatory stage, which rewrites `Order` for every stage in that pipeline (`POST /api/pipeline-stages/reorder`). This caused the Sales "GERAR COMISSÃO" button (gated on `order === 2` for "Assinado Caixa") to silently stop working after a reorder - see "Commission Generation Trigger & Stage Locking" under Sales Management for the full incident and fix.
 
-   ❌ **Wrong**: `lead.pipelineStageName === 'Financiamento Aprovado'`
-   ✅ **Correct**: `lead.pipelineStage?.order === MandatoryPipelineStage.FinanciamentoAprovado`
+   - If you actually enforce that a stage can never be reordered (e.g., by disabling move buttons for it), matching on order is safe and preferred (renames are more common than intentionally-blocked reorders).
+   - Otherwise, prefer matching by normalized stage **name** (see `src/utils/pipelineStageHelpers.ts` - `isStageNamed`/`findStageByName`, which normalize case/accents/whitespace), or add a dedicated stable key on the entity if the name can also be freely renamed.
+
+   ❌ **Fragile if the stage can be reordered**: `lead.pipelineStage?.order === MandatoryPipelineStage.FinanciamentoAprovado`
+   ✅ **Safer general case**: `isStageNamed(lead.pipelineStage, 'Financiamento Aprovado')`
 
 2. **Update Full Pipeline Stage Object on Movement**: When optimistically updating lead state after drag-and-drop, always update the entire `pipelineStage` object, not just `pipelineStageId`. This ensures that conditional logic based on stage properties (order, isMandatory) works correctly.
 
@@ -510,14 +518,15 @@ When implementing special behaviors for pipeline stages (like modals, buttons, o
 - **Trigger**: Clicking "GERAR VENDA" button on lead card when lead is in Financiamento Aprovado stage (PipelineStage Order = 6)
 - **Endpoint**: `POST /api/leads/{id}/generate-sale`
 - **Request Body**: `GenerateSaleDTO` containing sale value, property ID, commission data (propertyCommissionPercent, brokerCommissionPercent, bonus), and optional notes
-- **Response**: Creates Customer (using basic lead data: Name, Email, PhoneNumber), Sale, and optionally Commission in a single operation
+- **Response**: Creates Customer (using basic lead data: Name, Email, PhoneNumber) and Sale in a single operation
 - **Frontend Modal**: `LeadConversionModal` with single-step form containing:
   - Sale data: Sale value, Company, Property, Notes
   - Commission data: Property commission %, Broker commission %, Bonus
   - Pre-fill: Company, Property, and VGV are auto-filled from lead data (builderName, projectName, vgv) if available
 - **Validation**: Lead must be in Financiamento Aprovado pipeline stage (Order = 6), not status-based validation
 - **Post-Generation**: Lead is marked with `saleId`, moved to "Em Processo de Venda" stage (Order = 7), and "GERAR VENDA" button disappears
-- **Commission Creation**: If commission data is provided, a Commission entity is automatically created with the sale
+- **Commission Data Storage**: Commission data (VGV, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) is stored in the Sale entity, not in a separate Commission entity
+- **Commission Creation**: Commissions are NOT automatically created during sale generation. They must be created separately when needed
 
 **Access Control**:
 - **Stage Read**: ADMIN and BROKER
@@ -537,7 +546,7 @@ When implementing special behaviors for pipeline stages (like modals, buttons, o
 **DTOs**:
 - `PrivateLeadDTO`: Lead output with `PipelineStageInfo` (id, name, order, isMandatory) to support frontend conditional logic
 - `PipelineStageInfoDTO`: Nested DTO containing pipeline stage details
-- `GenerateSaleDTO`: Sale generation input with sale value, property ID, commission data (propertyCommissionPercent, brokerCommissionPercent, bonus), and optional notes. Customer profile fields removed - Customer is created using basic lead data (Name, Email, PhoneNumber)
+- `GenerateSaleDTO`: Sale generation input with sale value, property ID, commission data (propertyCommissionPercent, brokerCommissionPercent, bonus), and optional notes. Commission data is stored in the Sale entity. Customer profile fields removed - Customer is created using basic lead data (Name, Email, PhoneNumber)
 - `CreatePipelineStageDTO`: Pipeline stage input with name, color, and pipelineType (int)
 - `ReorderPipelineStagesDTO`: Reorder input with orderedStageIds and pipelineType (int)
 
@@ -553,7 +562,8 @@ When implementing special behaviors for pipeline stages (like modals, buttons, o
 - `PipelineStages` table with indexes on (OrganizationId, Order, PipelineType)
 - `PipelineType` enum: Lead (0), Sale (1) - extensible for future pipeline types
 - `Leads` table with PipelineStageId as required field (NOT NULL)
-- `Sales` table with PipelineStageId as required field (NOT NULL)
+- `Sales` table with PipelineStageId as required field (NOT NULL) and commission-related columns (Vgv, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) as nullable double precision
+- `Commissions` table with obsolete commission-related columns (Vgv, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) marked as nullable for backward compatibility
 - Foreign key constraint: ON DELETE RESTRICT (prevents stage deletion if leads/sales exist)
 - Default stages seeded per pipeline type for new organizations
 
@@ -562,6 +572,7 @@ When implementing special behaviors for pipeline stages (like modals, buttons, o
 - **2026-08-08**: Em Análise Modal Requirement - Added mandatory stage enum and special modal behavior for "Em Análise" stage (Spec: `2026-08-08-em-analise-modal-requirement`)
 - **2026-08-08**: Pipeline Stage Settings Access Control - Restricted pipeline stage settings button (delete, rename, move) visibility to admin users only; brokers can no longer see or access stage management controls
 - **2026-08-13**: GERAR VENDA Refactor - Simplified sale generation process by removing customer profile data collection; added commission fields (propertyCommissionPercent, brokerCommissionPercent, bonus); implemented auto-fill of company, property, and VGV from lead data; updated validation to use pipeline stage instead of status; Sale now created with valid PipelineStageId from first sales stage (Spec: `2026-08-13-refactor-gerar-venda`)
+- **2026-08-13**: Commission Data Migration to Sale Entity - Moved commission-related properties (VGV, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) from Commission entity to Sale entity; removed automatic commission generation during sale creation; commissions must now be created separately; Commission entity properties marked as obsolete for backward compatibility; updated all DTOs and services to handle nullable commission properties with fallback to Sale entity data
 
 *Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
 
@@ -591,6 +602,10 @@ When implementing special behaviors for pipeline stages (like modals, buttons, o
 - `PipelineStageId`: Required foreign key to PipelineStage (replaces Status enum)
 - `Notes`: Optional notes
 - `OrganizationId`: Organization scope
+- `Vgv`: Optional VGV (Valor Geral de Venda) - commission data stored in Sale
+- `PropertyCommissionPercent`: Optional property commission percentage - commission data stored in Sale
+- `BrokerCommissionPercent`: Optional broker commission percentage - commission data stored in Sale
+- `Bonus`: Optional bonus amount - commission data stored in Sale
 - `PipelineStage`: Navigation property to PipelineStage
 - `CreatedAt`, `UpdatedAt`: Audit timestamps
 
@@ -603,10 +618,13 @@ public enum PipelineType
 }
 ```
 
-**Mandatory Sales Pipeline Stages**:
-- **Assinado Caixa** (Order 0): First stage where sales are initiated
-- **Em Processo** (Order 1): Stage where sales are being processed
-- **Concluído** (Order 2): Final stage where sales are completed
+**Mandatory Sales Pipeline Stages** (default seed order - see caveat below, `order` is NOT a stable identifier for these stages):
+- **Assinado Construtora** (seeded at Order 0): First stage, set automatically when a sale is generated from a lead
+- **Em Processo** (seeded at Order 1): Stage where sales are being processed
+- **Assinado Caixa** (seeded at Order 2): Stage where the "GERAR COMISSÃO" button becomes available on the sale card
+- **Concluído** (seeded at Order 3): Final, locked stage - only reachable automatically after a commission is generated
+
+⚠️ **Order is not a reliable identifier for these stages.** Admins can freely reorder *any* pipeline column (mandatory or not) via the column's "Mover para a esquerda/direita" menu (`handleMoveStage` → `POST /api/pipeline-stages/reorder`), which rewrites `Order` for every stage in the pipeline based on its new position. Adding a custom column, deleting a non-mandatory one, or simply reordering columns shifts the mandatory stages away from their seeded `Order` values. See "Commission Generation Trigger & Stage Locking" below for the incident this caused and the fix (name-based matching).
 
 **API Endpoints**:
 - `GET /api/sales` - List sales (ADMIN, BROKER)
@@ -631,16 +649,32 @@ public enum PipelineType
 - Admin-only pipeline stage management (dropdown menu on column headers)
 - Pipeline stage CRUD modal (create, rename, delete)
 - Stage reordering (move left/right buttons)
-- Commission generation from sales
+- Commission generation from sales (separate action, not automatic)
 - Sales filtering by customer, property, broker, and pipeline stage
+- Sale details modal displaying commission data from Sale entity
 
 **Pipeline Stage Management UI**:
 - Three-dot menu on each column header (admin only)
 - Menu options: Move left/right, Rename/alter color, Delete
 - Delete disabled for mandatory stages
-- Move disabled at first/last positions
+- Move disabled at first/last positions (**not** disabled for mandatory stages - see caveat above)
 - Success/error alerts for all operations
 - Optimistic UI updates for reordering
+
+**Commission Generation Trigger & Stage Locking (GERAR COMISSÃO)**:
+
+- **Business rule**: The "GERAR COMISSÃO" button only appears on a sale card while the sale is in the **"Assinado Caixa"** stage. Once a commission is generated (`CommissionForm` → `POST /api/commissions`), the sale is automatically moved to **"Concluído"** and the card shows the "✓ Comissão Gerada" / "✓ Venda Encerrada" badges instead of the button.
+- **"Concluído" is a locked, terminal stage**:
+  - It cannot be reached by manually dragging a card into it - `SalesKanban.handleDragEnd` explicitly blocks any drop where the target stage is "Concluído" and the sale isn't already there, showing a warning toast ("Gere a comissão para concluir a venda."). It is only ever set programmatically, from `handleCommissionSaved`, after `POST /api/commissions` succeeds.
+  - Once a sale is in "Concluído", it cannot be dragged out to any other stage (protects sales that were legitimately completed via commission generation from being moved back by mistake).
+- **Incident / root cause (2026-08-17)**: This gating logic originally used `sale.pipelineStage?.order === 2` (Assinado Caixa) / `=== 3` (Concluído). Because pipeline column order is fully admin-reorderable (see caveat under "Mandatory Sales Pipeline Stages"), a reorder shifted "Assinado Caixa" away from `order === 2`, and the "GERAR COMISSÃO" button silently stopped appearing after moving a sale there. Additionally:
+  - The drag-and-drop optimistic update in `handleDragEnd` only patched `sale.pipelineStageId`, not the full `sale.pipelineStage` object, so button visibility (keyed off `pipelineStage.name`/`order`) stayed stale after a move until the next full reload.
+  - There was no guard preventing a sale from being dropped directly into "Concluído" by mistake, which incorrectly flipped the "commission generated" badges without a real `Commission` record ever being created.
+- **Fix applied**:
+  1. Added `src/utils/pipelineStageHelpers.ts` (`normalizeStageName`, `isStageNamed`, `findStageByName`) which compares stage names case/accent/whitespace-insensitively instead of relying on `order`. `SaleCard.tsx` and `SalesKanban.tsx` now use this helper to detect "Assinado Caixa" and "Concluído".
+  2. `handleDragEnd`'s optimistic update now sets both `pipelineStageId` **and** `pipelineStage` (the full target stage object) on the moved sale, so stage-dependent UI (button, badges) updates immediately and correctly.
+  3. `handleDragEnd` now rejects manual drops where the target stage is "Concluído" (unless the sale is already there), so "Concluído" can only be reached via the commission-generation flow.
+- **Lesson for future stage-gated behaviors** (see also the corrected guidance under "Implementation Best Practices for Special Stage Behaviors" in Lead Pipeline Management): do **not** assume `PipelineStage.order` is a stable identifier for a specific stage in any pipeline where reordering is exposed to admins for mandatory stages (currently true for both Lead and Sale pipelines - move buttons are only disabled at the first/last position, not for `isMandatory` stages). Prefer matching by normalized stage `name`, or introduce a stable backend key (e.g., a `MandatoryStageKey` enum column on `PipelineStage`) if stage names can also be renamed by admins.
 
 **Validation Rules**:
 - Sale: LeadId, CustomerId, PropertyId required; PipelineStageId required
@@ -650,8 +684,8 @@ public enum PipelineType
 - Mandatory stages cannot be deleted
 
 **DTOs**:
-- `PublicSaleDTO`: Sale output with pipeline stage information
-- `PrivateSaleDTO`: Sale input with PipelineStageId (replaces Status)
+- `PublicSaleDTO`: Sale output with pipeline stage information and commission-related properties (Vgv, PropertyCommissionPercent, BrokerCommissionPercent, Bonus)
+- `PrivateSaleDTO`: Sale input with PipelineStageId (replaces Status) and commission-related properties (Vgv, PropertyCommissionPercent, BrokerCommissionPercent, Bonus)
 - `PipelineStageDTO`: Pipeline stage output with PipelineType field
 - `CreatePipelineStageDTO`: Pipeline stage input with PipelineType (int)
 - `ReorderPipelineStagesDTO`: Reorder input with OrderedStageIds and PipelineType
@@ -663,7 +697,10 @@ public enum PipelineType
 - Added PipelineStageId column to Sales table (uuid, NOT NULL)
 - Added foreign key constraint Sales -> PipelineStages
 - Removed Status column from Sales table (after migration verification)
+- Added commission-related columns to Sales table (Vgv, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) as nullable double precision
+- Made commission-related columns in Commissions table nullable for backward compatibility
 - Migration: `20260808000000_AddPipelineTypeToPipelineStagesAndSalesPipeline`
+- Commission data migration: SQL script at `D:\projects\database_update_move_commission_to_sale.sql`
 
 **Implementation Notes**:
 - SaleStatus enum completely removed (no backward compatibility)
@@ -671,6 +708,11 @@ public enum PipelineType
 - Sales pipeline stages seeded automatically for new organizations
 - Existing sales need manual migration to correct PipelineStageId values
 - Dashboard metrics temporarily disabled for sales status filtering (TODO for PipelineStageId implementation)
+- Commission data migration requires executing SQL script to move data from Commissions table to Sales table
+- Commission entity properties marked as obsolete but kept for backward compatibility during transition period
+
+**Implementation History**:
+- **2026-08-17**: Fixed "GERAR COMISSÃO" Button Not Appearing / Stale Stage After Drag - Replaced hardcoded `pipelineStage.order` checks with name-based matching (`src/utils/pipelineStageHelpers.ts`) for "Assinado Caixa"/"Concluído" detection, since admins can reorder mandatory Sales stages (shifting `order`); fixed `handleDragEnd` optimistic update to also refresh the full `pipelineStage` object (not just `pipelineStageId`) so stage-dependent UI updates immediately after a drag; added a guard in `handleDragEnd` preventing sales from being dropped directly into "Concluído" (only reachable via the commission-generation flow). See "Commission Generation Trigger & Stage Locking" above for details.
 
 ### Property Management
 
@@ -779,7 +821,7 @@ public enum PipelineType
 - Email format validation when provided
 - Phone number validation required
 - Soft delete for customer records (Status field)
-- Customers can be associated with commissions
+- Customers can be associated with commissions (commission data read from Sale entity)
 
 **Entities**:
 - `Customer`: Customer records with contact information
@@ -809,7 +851,7 @@ public enum PipelineType
 - Customer form for create/edit with validation
 - CPF input with formatting
 - Email and phone number validation
-- Customer selection in commission forms
+- Customer selection in commission forms (commission data read from Sale entity)
 
 **Validation Rules**:
 - Name: Required
