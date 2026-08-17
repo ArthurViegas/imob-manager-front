@@ -1,13 +1,5 @@
 import type { PipelineStage } from './pipelineStage'
-
-export enum SaleStatus {
-  Created = 0,
-  ContractPreparation = 1,
-  ContractSigned = 2,
-  AwaitingCommission = 3,
-  Completed = 4,
-  Cancelled = 5,
-}
+import type { Commission } from '../services/commissionService'
 
 export interface Sale {
   id: string
@@ -16,9 +8,8 @@ export interface Sale {
   propertyId: string
   brokerId?: string
   saleValue: number
-  status: SaleStatus
   pipelineStageId: string
-  pipelineStage: PipelineStage
+  pipelineStage: PipelineStage | null
   notes?: string
   organizationId: string
   customerName?: string
@@ -26,24 +17,12 @@ export interface Sale {
   brokerName?: string
   companyName?: string
   leadName?: string
+  commission?: Commission
+  // Commission-related properties (moved from Commission entity)
+  vgv?: number
+  propertyCommissionPercent?: number
+  brokerCommissionPercent?: number
+  bonus?: number
   createdAt: string
   updatedAt?: string
-}
-
-export const SALE_STATUS_LABELS: Record<SaleStatus, string> = {
-  [SaleStatus.Created]: 'VENDA INICIADA',
-  [SaleStatus.ContractPreparation]: 'CONTRATO EM ELABORAÇÃO',
-  [SaleStatus.ContractSigned]: 'CONTRATO ASSINADO',
-  [SaleStatus.AwaitingCommission]: 'AGUARDANDO COMISSÃO',
-  [SaleStatus.Completed]: 'FINALIZADA',
-  [SaleStatus.Cancelled]: 'CANCELADA',
-}
-
-export const SALE_STATUS_COLORS: Record<SaleStatus, string> = {
-  [SaleStatus.Created]: '#1890ff',
-  [SaleStatus.ContractPreparation]: '#fa8c16',
-  [SaleStatus.ContractSigned]: '#52c41a',
-  [SaleStatus.AwaitingCommission]: '#722ed1',
-  [SaleStatus.Completed]: '#096dd9',
-  [SaleStatus.Cancelled]: '#f5222d',
 }

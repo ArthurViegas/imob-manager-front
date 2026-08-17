@@ -1,8 +1,8 @@
 import api from './api'
-import { Sale, SaleStatus } from '../types/sale'
+import { Sale } from '../types/sale'
 
 export interface UpdateSaleStatusDTO {
-  status: SaleStatus
+  pipelineStageId: string
 }
 
 export const getSales = async (): Promise<Sale[]> => {
@@ -15,8 +15,8 @@ export const getSaleById = async (id: string): Promise<Sale> => {
   return response.data
 }
 
-export const updateSaleStatus = async (id: string, status: SaleStatus): Promise<Sale> => {
-  const response = await api.patch(`/Sales/${id}/status`, { status })
+export const updateSaleStatus = async (id: string, pipelineStageId: string): Promise<Sale> => {
+  const response = await api.patch(`/Sales/${id}/status`, { pipelineStageId })
   return response.data
 }
 
