@@ -288,10 +288,22 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
           </div>
         )}
 
-        <div style={{ ...metaRowStyle, marginTop: '4px' }}>
+        <div style={{ ...metaRowStyle, marginTop: '4px', gap: '6px', flexWrap: 'wrap' }}>
           <span style={sourceBadgeStyle}>
             {LEAD_SOURCE_LABELS[lead.source]}
           </span>
+          {lead.leadRouletteName && (
+            <span style={{
+              background: 'rgba(255, 122, 24, 0.2)',
+              color: '#FF7A18',
+              padding: '2px 8px',
+              borderRadius: '4px',
+              fontSize: '11px',
+              fontWeight: 500,
+            }}>
+              🎡 {lead.leadRouletteName}
+            </span>
+          )}
         </div>
 
         <div style={brokerSectionStyle}>

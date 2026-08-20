@@ -163,15 +163,40 @@ const LeadsKanban: React.FC = () => {
     })
   }
 
+  const [orphanStage] = useState<PipelineStage>({
+    id: '__orphan__',
+    name: 'Etapas desconhecidas',
+    order: -1,
+    isMandatory: false,
+    color: '#FF4D4F',
+    pipelineType: PipelineType.Lead,
+    createdAt: new Date().toISOString(),
+  })
+
   const leadsByStage = useMemo(() => {
     const grouped: Record<string, Lead[]> = {}
     stages.forEach((stage) => { grouped[stage.id] = [] })
+    grouped[orphanStage.id] = []
+
+    const stageMap = new Map(stages.map(s => [s.id, s]))
+    const debugInfo: Record<string, number> = {}
 
     filteredLeads.forEach((lead) => {
       if (grouped[lead.pipelineStageId]) {
         grouped[lead.pipelineStageId].push(lead)
+        debugInfo[lead.pipelineStageId] = (debugInfo[lead.pipelineStageId] || 0) + 1
+      } else {
+        // Lead belongs to a stage that was deleted/renamed or not loaded
+        grouped[orphanStage.id].push(lead)
+        debugInfo['__orphan__'] = (debugInfo['__orphan__'] || 0) + 1
+        console.warn(`[LeadsKanban] Lead ${lead.id} (${lead.name}) has unknown stage: ${lead.pipelineStageId}`)
       }
     })
+
+    // Log debug info
+    console.log('[LeadsKanban] Leads by stage:', debugInfo)
+    console.log('[LeadsKanban] Available stages:', stages.map(s => ({ id: s.id, name: s.name })))
+    console.log('[LeadsKanban] Filtered leads:', filteredLeads.map(l => ({ id: l.id, name: l.name, stageId: l.pipelineStageId, stageName: l.pipelineStageName })))
 
     // Apply broker prioritization for the first stage (Aguardando Aceite)
     const firstStage = stages[0]
@@ -187,7 +212,7 @@ const LeadsKanban: React.FC = () => {
     }
 
     return grouped
-  }, [filteredLeads, stages, user])
+  }, [filteredLeads, stages, user, orphanStage])
 
   const loadLeads = async () => {
     setLoading(true)
@@ -522,6 +547,9 @@ const LeadsKanban: React.FC = () => {
     <div style={containerStyle}>
       <div style={headerStyle}>
         <h1 style={titleStyle}>Funil de Leads</h1>
+        <div style={{ marginBottom: '12px', fontSize: '12px', color: token.colorTextSecondary }}>
+          Total carregado: {leads.length} | Filtrados: {filteredLeads.length} | Filtro corretor: {brokerFilter ?? '(nenhum)'} | Filtro origem: {sourceFilter ?? '(nenhum)'}
+        </div>
         <div style={filtersStyle}>
           <Input
             placeholder="Buscar por nome, e-mail ou telefone..."
@@ -617,6 +645,24 @@ const LeadsKanban: React.FC = () => {
               canManageStages={user?.profileType === ProfileType.ADMIN}
             />
           ))}
+
+          {leadsByStage[orphanStage.id]?.length > 0 && (
+            <KanbanColumn
+              key={orphanStage.id}
+              stage={orphanStage}
+              leads={leadsByStage[orphanStage.id]}
+              onEdit={handleEdit}
+              onConvert={handleConvert}
+              onViewDetails={handleViewDetails}
+              canConvert={canConvert}
+              onClick={handleViewDetails}
+              onGenerateSale={handleGenerateSale}
+              generatingSaleId={generatingSaleCardId}
+              resolveBrokerName={resolveBrokerName}
+              currentUserId={user?.id}
+              canManageStages={false}
+            />
+          )}
 
           <DragOverlay>
             {activeId && activeLead ? (

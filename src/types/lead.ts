@@ -76,6 +76,9 @@ export interface Lead {
     order: number
     isMandatory: boolean
   }
+  // Lead roulette information
+  leadRouletteId?: string
+  leadRouletteName?: string
 }
 
 export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
