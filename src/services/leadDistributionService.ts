@@ -11,15 +11,18 @@ export const updateLeadDistributionSettings = async (payload: { acceptTimeoutMin
   return data
 }
 
-export const listLeadRouletteParticipants = async (search?: string): Promise<LeadRouletteParticipantRow[]> => {
+export const listLeadRouletteParticipants = async (leadRouletteId: string, search?: string): Promise<LeadRouletteParticipantRow[]> => {
   const { data } = await api.get<LeadRouletteParticipantRow[]>('/lead-distribution/participants', {
-    params: search ? { search } : undefined,
+    params: {
+      leadRouletteId,
+      ...(search ? { search } : {}),
+    },
   })
   return data
 }
 
-export const addLeadRouletteParticipant = async (brokerId: string): Promise<LeadRouletteParticipantRow> => {
-  const { data } = await api.post<LeadRouletteParticipantRow>('/lead-distribution/participants', { brokerId })
+export const addLeadRouletteParticipant = async (brokerId: string, leadRouletteId: string): Promise<LeadRouletteParticipantRow> => {
+  const { data } = await api.post<LeadRouletteParticipantRow>('/lead-distribution/participants', { brokerId, leadRouletteId })
   return data
 }
 
