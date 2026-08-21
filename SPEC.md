@@ -1,24 +1,25 @@
-# IMOB Manager - Project Specification (SPEC.md)
+# IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
 **Last Updated**: 2026-08-17T00:00:00Z
 **Version**: 1.2.0
 **Status**: Active
 **Last Synced**: 2026-08-17T00:00:00Z
+**Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
 
 ## SYNC INSTRUCTIONS
 
-GÜán+Å **IMPORTANT**: This file is automatically synced by the agent (Devin) to both repositories after each implementation:
+âš ï¸ **IMPORTANT**: This is the main specification file located at the project root. It is synced to both repositories after each implementation:
 
-**Sync Process** (automated by agent):
-1. Agent updates main SPEC.md with new feature documentation
-2. Agent moves completed implementation spec to archive
-3. Agent copies updated SPEC.md to both repositories:
-   - `D:\projects\imob-manager-front\SPEC.md`
-   - `D:\projects\imob-manager\SPEC.md`
-4. Agent updates "Last Synced" timestamp in all files
-5. Agent commits changes in both repositories
+**Sync Process**:
+1. Main spec is updated at `D:\projects\MAIN_SPEC.md`
+2. Completed implementation specs are moved to `D:\projects\specs\archive/`
+3. Main spec is copied to both repositories:
+   - `D:\projects\imob-manager\SPEC.md` (backend copy)
+   - `D:\projects\imob-manager-front\SPEC.md` (frontend copy)
+4. "Last Synced" timestamp is updated in all files
+5. Changes are committed in both repositories
 
 **Last Synced**: 2026-08-17T00:00:00Z
 
@@ -48,7 +49,7 @@ For detailed workflow information, see `D:\projects\specs\SDD_PROCESS.md`
 ### Backend Rules (C# .NET)
 
 **DO:**
-- Follow layered architecture: Controllers GåÆ Services GåÆ Repositories GåÆ Data
+- Follow layered architecture: Controllers â†’ Services â†’ Repositories â†’ Data
 - Use async/await for all database operations
 - Implement proper error handling with custom exceptions
 - Use DTO separation: Private DTOs for input, Public DTOs for output
@@ -130,11 +131,11 @@ When requesting commits, follow this strategy:
 
 ```
 Controllers (API Endpoints)
-    Gåô
+    â†“
 Services (Business Logic)
-    Gåô
+    â†“
 Repositories (Data Access)
-    Gåô
+    â†“
 Data (Entity Framework + PostgreSQL)
 ```
 
@@ -149,11 +150,11 @@ Data (Entity Framework + PostgreSQL)
 
 ```
 Pages (Route-level components)
-    Gåô
+    â†“
 Components (Reusable UI components)
-    Gåô
+    â†“
 Services (API calls)
-    Gåô
+    â†“
 Types (TypeScript interfaces)
 ```
 
@@ -166,10 +167,10 @@ Types (TypeScript interfaces)
 
 ### Data Flow
 
-1. **Frontend**: User interaction GåÆ Component event GåÆ Service call GåÆ API request
-2. **Backend**: API request GåÆ Controller GåÆ Service GåÆ Repository GåÆ Database
-3. **Response**: Database GåÆ Repository GåÆ Service GåÆ Controller GåÆ API response GåÆ Frontend
-4. **Frontend**: API response GåÆ Service GåÆ Component state update GåÆ UI re-render
+1. **Frontend**: User interaction â†’ Component event â†’ Service call â†’ API request
+2. **Backend**: API request â†’ Controller â†’ Service â†’ Repository â†’ Database
+3. **Response**: Database â†’ Repository â†’ Service â†’ Controller â†’ API response â†’ Frontend
+4. **Frontend**: API response â†’ Service â†’ Component state update â†’ UI re-render
 
 ---
 
@@ -358,10 +359,10 @@ This section contains comprehensive documentation of all implemented features.
 
 **Key Formulas**:
 - Commission data (VGV, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) is read from Sale entity
-- `SaleCommission` = VGV +ù (PropertyCommissionPercent / 100)
-- `BrokerCommission` = SaleCommission +ù (BrokerCommissionPercent / 100) +ù (1 - TaxPercent)
-- `RealStateCommission` = SaleCommission +ù (1 - BrokerCommissionPercent / 100) +ù (1 - TaxPercent)
-- `Tax` = SaleCommission +ù TaxPercent
+- `SaleCommission` = VGV Ã— (PropertyCommissionPercent / 100)
+- `BrokerCommission` = SaleCommission Ã— (BrokerCommissionPercent / 100) Ã— (1 - TaxPercent)
+- `RealStateCommission` = SaleCommission Ã— (1 - BrokerCommissionPercent / 100) Ã— (1 - TaxPercent)
+- `Tax` = SaleCommission Ã— TaxPercent
 
 **Payment Status Lifecycle**:
 - `Pending` (0): No payments made yet
@@ -428,12 +429,12 @@ This section contains comprehensive documentation of all implemented features.
 2. Lead Aceito (Order 1)
 3. Contatado (Order 2)
 4. Visita Agendada (Order 3)
-5. Em An+ílise (mandatory, Order 4)
+5. Em AnÃ¡lise (mandatory, Order 4)
 6. Proposta Enviada (Order 5)
 7. Financiamento Aprovado (mandatory, Order 6)
 8. Em Processo de Venda (mandatory, Order 7)
 9. Perdido (Order 8)
-10. Aguardando Revis+úo do Gerente (Order 9)
+10. Aguardando RevisÃ£o do Gerente (Order 9)
 
 **Mandatory Pipeline Stages Enum**:
 ```csharp
@@ -457,7 +458,7 @@ export enum MandatoryPipelineStage {
 }
 ```
 
-**Purpose**: Single source of truth for mandatory pipeline stages used across backend and frontend. These stages cannot be deleted and have special behaviors (e.g., "Em An+ílise" requires modal confirmation before moving leads).
+**Purpose**: Single source of truth for mandatory pipeline stages used across backend and frontend. These stages cannot be deleted and have special behaviors (e.g., "Em AnÃ¡lise" requires modal confirmation before moving leads).
 
 **Stage Properties**:
 - `Id`: Unique identifier
@@ -473,25 +474,25 @@ export enum MandatoryPipelineStage {
 - New leads default to first stage (Order = 0)
 - Leads with sales cannot be moved
 - Stage deletion requires moving leads first
-- **Em An+ílise Stage Special Behavior**: When a lead is dragged to the "Em An+ílise" stage (MandatoryPipelineStage.EmAnalise), the lead update modal must open first. The lead is only moved to "Em An+ílise" after the form is successfully saved and all data is updated. If the user cancels the modal or the save fails, the lead remains in its original stage.
+- **Em AnÃ¡lise Stage Special Behavior**: When a lead is dragged to the "Em AnÃ¡lise" stage (MandatoryPipelineStage.EmAnalise), the lead update modal must open first. The lead is only moved to "Em AnÃ¡lise" after the form is successfully saved and all data is updated. If the user cancels the modal or the save fails, the lead remains in its original stage.
 - **Financiamento Aprovado Stage Special Behavior**: When a lead is in the "Financiamento Aprovado" stage (MandatoryPipelineStage.FinanciamentoAprovado), a "GERAR VENDA" button appears on the lead card. This button opens the LeadConversionModal to generate a sale from the lead. The button is hidden if the lead already has an associated sale (saleId is set).
 
 **Implementation Best Practices for Special Stage Behaviors**:
 
 When implementing special behaviors for pipeline stages (like modals, buttons, or conditional logic), follow these patterns to avoid issues:
 
-1. **Use Order Values, Not Names GÇö GÜán+Å only if reordering that stage is actually restricted.** The original guidance here was to always match on `MandatoryPipelineStage` order values instead of names, on the assumption that "order values remain constant" for mandatory stages. **This assumption does not hold in this codebase**: the pipeline stage "move left/right" (Leads) and "move left/right" (Sales) actions only disable at the first/last column position - they do **not** exclude `isMandatory` stages. An admin can freely reorder a mandatory stage, which rewrites `Order` for every stage in that pipeline (`POST /api/pipeline-stages/reorder`). This caused the Sales "GERAR COMISS+âO" button (gated on `order === 2` for "Assinado Caixa") to silently stop working after a reorder - see "Commission Generation Trigger & Stage Locking" under Sales Management for the full incident and fix.
+1. **Use Order Values, Not Names â€” âš ï¸ only if reordering that stage is actually restricted.** The original guidance here was to always match on `MandatoryPipelineStage` order values instead of names, on the assumption that "order values remain constant" for mandatory stages. **This assumption does not hold in this codebase**: the pipeline stage "move left/right" (Leads) and "move left/right" (Sales) actions only disable at the first/last column position - they do **not** exclude `isMandatory` stages. An admin can freely reorder a mandatory stage, which rewrites `Order` for every stage in that pipeline (`POST /api/pipeline-stages/reorder`). This caused the Sales "GERAR COMISSÃƒO" button (gated on `order === 2` for "Assinado Caixa") to silently stop working after a reorder - see "Commission Generation Trigger & Stage Locking" under Sales Management for the full incident and fix.
 
    - If you actually enforce that a stage can never be reordered (e.g., by disabling move buttons for it), matching on order is safe and preferred (renames are more common than intentionally-blocked reorders).
    - Otherwise, prefer matching by normalized stage **name** (see `src/utils/pipelineStageHelpers.ts` - `isStageNamed`/`findStageByName`, which normalize case/accents/whitespace), or add a dedicated stable key on the entity if the name can also be freely renamed.
 
-   G¥î **Fragile if the stage can be reordered**: `lead.pipelineStage?.order === MandatoryPipelineStage.FinanciamentoAprovado`
-   G£à **Safer general case**: `isStageNamed(lead.pipelineStage, 'Financiamento Aprovado')`
+   âŒ **Fragile if the stage can be reordered**: `lead.pipelineStage?.order === MandatoryPipelineStage.FinanciamentoAprovado`
+   âœ… **Safer general case**: `isStageNamed(lead.pipelineStage, 'Financiamento Aprovado')`
 
 2. **Update Full Pipeline Stage Object on Movement**: When optimistically updating lead state after drag-and-drop, always update the entire `pipelineStage` object, not just `pipelineStageId`. This ensures that conditional logic based on stage properties (order, isMandatory) works correctly.
 
-   G¥î **Wrong**: `{ ...lead, pipelineStageId: targetStage.id }`
-   G£à **Correct**: `{ ...lead, pipelineStageId: targetStage.id, pipelineStage: { id: targetStage.id, name: targetStage.name, order: targetStage.order, isMandatory: targetStage.isMandatory } }`
+   âŒ **Wrong**: `{ ...lead, pipelineStageId: targetStage.id }`
+   âœ… **Correct**: `{ ...lead, pipelineStageId: targetStage.id, pipelineStage: { id: targetStage.id, name: targetStage.name, order: targetStage.order, isMandatory: targetStage.isMandatory } }`
 
 3. **Include PipelineStage in Backend Queries**: Ensure backend repository queries include the `PipelineStage` navigation property when fetching leads so the frontend receives complete stage information.
 
@@ -568,8 +569,8 @@ When implementing special behaviors for pipeline stages (like modals, buttons, o
 - Default stages seeded per pipeline type for new organizations
 
 **Implementation History**:
-- **2026-08-08**: Sales Pipeline Customization - Implemented customizable sales pipeline system using unified PipelineStages table with PipelineType flag; removed SaleStatus enum; added mandatory sales stages (Assinado Caixa, Em Processo, Conclu+¡do); updated SalesKanban to use dynamic pipeline stages with admin-only stage management (Spec: `2026-08-08-sales-pipeline-customization`)
-- **2026-08-08**: Em An+ílise Modal Requirement - Added mandatory stage enum and special modal behavior for "Em An+ílise" stage (Spec: `2026-08-08-em-analise-modal-requirement`)
+- **2026-08-08**: Sales Pipeline Customization - Implemented customizable sales pipeline system using unified PipelineStages table with PipelineType flag; removed SaleStatus enum; added mandatory sales stages (Assinado Caixa, Em Processo, ConcluÃ­do); updated SalesKanban to use dynamic pipeline stages with admin-only stage management (Spec: `2026-08-08-sales-pipeline-customization`)
+- **2026-08-08**: Em AnÃ¡lise Modal Requirement - Added mandatory stage enum and special modal behavior for "Em AnÃ¡lise" stage (Spec: `2026-08-08-em-analise-modal-requirement`)
 - **2026-08-08**: Pipeline Stage Settings Access Control - Restricted pipeline stage settings button (delete, rename, move) visibility to admin users only; brokers can no longer see or access stage management controls
 - **2026-08-13**: GERAR VENDA Refactor - Simplified sale generation process by removing customer profile data collection; added commission fields (propertyCommissionPercent, brokerCommissionPercent, bonus); implemented auto-fill of company, property, and VGV from lead data; updated validation to use pipeline stage instead of status; Sale now created with valid PipelineStageId from first sales stage (Spec: `2026-08-13-refactor-gerar-venda`)
 - **2026-08-13**: Commission Data Migration to Sale Entity - Moved commission-related properties (VGV, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) from Commission entity to Sale entity; removed automatic commission generation during sale creation; commissions must now be created separately; Commission entity properties marked as obsolete for backward compatibility; updated all DTOs and services to handle nullable commission properties with fallback to Sale entity data
@@ -583,7 +584,7 @@ When implementing special behaviors for pipeline stages (like modals, buttons, o
 **Business Rules**:
 - Sales use customizable pipeline stages (not hardcoded status enums)
 - Sales pipeline stages are organization-scoped (multi-tenant isolation)
-- Mandatory sales stages cannot be deleted: "Assinado Caixa", "Em Processo", "Conclu+¡do"
+- Mandatory sales stages cannot be deleted: "Assinado Caixa", "Em Processo", "ConcluÃ­do"
 - Admin users can create, rename, reorder, and delete custom sales pipeline stages
 - Broker users can only view and move sales between stages (no stage management)
 - First sales stage is "Assinado Caixa" (not "Venda Iniciada")
@@ -621,10 +622,10 @@ public enum PipelineType
 **Mandatory Sales Pipeline Stages** (default seed order - see caveat below, `order` is NOT a stable identifier for these stages):
 - **Assinado Construtora** (seeded at Order 0): First stage, set automatically when a sale is generated from a lead
 - **Em Processo** (seeded at Order 1): Stage where sales are being processed
-- **Assinado Caixa** (seeded at Order 2): Stage where the "GERAR COMISS+âO" button becomes available on the sale card
-- **Conclu+¡do** (seeded at Order 3): Final, locked stage - only reachable automatically after a commission is generated
+- **Assinado Caixa** (seeded at Order 2): Stage where the "GERAR COMISSÃƒO" button becomes available on the sale card
+- **ConcluÃ­do** (seeded at Order 3): Final, locked stage - only reachable automatically after a commission is generated
 
-GÜán+Å **Order is not a reliable identifier for these stages.** Admins can freely reorder *any* pipeline column (mandatory or not) via the column's "Mover para a esquerda/direita" menu (`handleMoveStage` GåÆ `POST /api/pipeline-stages/reorder`), which rewrites `Order` for every stage in the pipeline based on its new position. Adding a custom column, deleting a non-mandatory one, or simply reordering columns shifts the mandatory stages away from their seeded `Order` values. See "Commission Generation Trigger & Stage Locking" below for the incident this caused and the fix (name-based matching).
+âš ï¸ **Order is not a reliable identifier for these stages.** Admins can freely reorder *any* pipeline column (mandatory or not) via the column's "Mover para a esquerda/direita" menu (`handleMoveStage` â†’ `POST /api/pipeline-stages/reorder`), which rewrites `Order` for every stage in the pipeline based on its new position. Adding a custom column, deleting a non-mandatory one, or simply reordering columns shifts the mandatory stages away from their seeded `Order` values. See "Commission Generation Trigger & Stage Locking" below for the incident this caused and the fix (name-based matching).
 
 **API Endpoints**:
 - `GET /api/sales` - List sales (ADMIN, BROKER)
@@ -661,19 +662,19 @@ GÜán+Å **Order is not a reliable identifier for these stages.** Admins can freel
 - Success/error alerts for all operations
 - Optimistic UI updates for reordering
 
-**Commission Generation Trigger & Stage Locking (GERAR COMISS+âO)**:
+**Commission Generation Trigger & Stage Locking (GERAR COMISSÃƒO)**:
 
-- **Business rule**: The "GERAR COMISS+âO" button only appears on a sale card while the sale is in the **"Assinado Caixa"** stage. Once a commission is generated (`CommissionForm` GåÆ `POST /api/commissions`), the sale is automatically moved to **"Conclu+¡do"** and the card shows the "G£ô Comiss+úo Gerada" / "G£ô Venda Encerrada" badges instead of the button.
-- **"Conclu+¡do" is a locked, terminal stage**:
-  - It cannot be reached by manually dragging a card into it - `SalesKanban.handleDragEnd` explicitly blocks any drop where the target stage is "Conclu+¡do" and the sale isn't already there, showing a warning toast ("Gere a comiss+úo para concluir a venda."). It is only ever set programmatically, from `handleCommissionSaved`, after `POST /api/commissions` succeeds.
-  - Once a sale is in "Conclu+¡do", it cannot be dragged out to any other stage (protects sales that were legitimately completed via commission generation from being moved back by mistake).
-- **Incident / root cause (2026-08-17)**: This gating logic originally used `sale.pipelineStage?.order === 2` (Assinado Caixa) / `=== 3` (Conclu+¡do). Because pipeline column order is fully admin-reorderable (see caveat under "Mandatory Sales Pipeline Stages"), a reorder shifted "Assinado Caixa" away from `order === 2`, and the "GERAR COMISS+âO" button silently stopped appearing after moving a sale there. Additionally:
+- **Business rule**: The "GERAR COMISSÃƒO" button only appears on a sale card while the sale is in the **"Assinado Caixa"** stage. Once a commission is generated (`CommissionForm` â†’ `POST /api/commissions`), the sale is automatically moved to **"ConcluÃ­do"** and the card shows the "âœ“ ComissÃ£o Gerada" / "âœ“ Venda Encerrada" badges instead of the button.
+- **"ConcluÃ­do" is a locked, terminal stage**:
+  - It cannot be reached by manually dragging a card into it - `SalesKanban.handleDragEnd` explicitly blocks any drop where the target stage is "ConcluÃ­do" and the sale isn't already there, showing a warning toast ("Gere a comissÃ£o para concluir a venda."). It is only ever set programmatically, from `handleCommissionSaved`, after `POST /api/commissions` succeeds.
+  - Once a sale is in "ConcluÃ­do", it cannot be dragged out to any other stage (protects sales that were legitimately completed via commission generation from being moved back by mistake).
+- **Incident / root cause (2026-08-17)**: This gating logic originally used `sale.pipelineStage?.order === 2` (Assinado Caixa) / `=== 3` (ConcluÃ­do). Because pipeline column order is fully admin-reorderable (see caveat under "Mandatory Sales Pipeline Stages"), a reorder shifted "Assinado Caixa" away from `order === 2`, and the "GERAR COMISSÃƒO" button silently stopped appearing after moving a sale there. Additionally:
   - The drag-and-drop optimistic update in `handleDragEnd` only patched `sale.pipelineStageId`, not the full `sale.pipelineStage` object, so button visibility (keyed off `pipelineStage.name`/`order`) stayed stale after a move until the next full reload.
-  - There was no guard preventing a sale from being dropped directly into "Conclu+¡do" by mistake, which incorrectly flipped the "commission generated" badges without a real `Commission` record ever being created.
+  - There was no guard preventing a sale from being dropped directly into "ConcluÃ­do" by mistake, which incorrectly flipped the "commission generated" badges without a real `Commission` record ever being created.
 - **Fix applied**:
-  1. Added `src/utils/pipelineStageHelpers.ts` (`normalizeStageName`, `isStageNamed`, `findStageByName`) which compares stage names case/accent/whitespace-insensitively instead of relying on `order`. `SaleCard.tsx` and `SalesKanban.tsx` now use this helper to detect "Assinado Caixa" and "Conclu+¡do".
+  1. Added `src/utils/pipelineStageHelpers.ts` (`normalizeStageName`, `isStageNamed`, `findStageByName`) which compares stage names case/accent/whitespace-insensitively instead of relying on `order`. `SaleCard.tsx` and `SalesKanban.tsx` now use this helper to detect "Assinado Caixa" and "ConcluÃ­do".
   2. `handleDragEnd`'s optimistic update now sets both `pipelineStageId` **and** `pipelineStage` (the full target stage object) on the moved sale, so stage-dependent UI (button, badges) updates immediately and correctly.
-  3. `handleDragEnd` now rejects manual drops where the target stage is "Conclu+¡do" (unless the sale is already there), so "Conclu+¡do" can only be reached via the commission-generation flow.
+  3. `handleDragEnd` now rejects manual drops where the target stage is "ConcluÃ­do" (unless the sale is already there), so "ConcluÃ­do" can only be reached via the commission-generation flow.
 - **Lesson for future stage-gated behaviors** (see also the corrected guidance under "Implementation Best Practices for Special Stage Behaviors" in Lead Pipeline Management): do **not** assume `PipelineStage.order` is a stable identifier for a specific stage in any pipeline where reordering is exposed to admins for mandatory stages (currently true for both Lead and Sale pipelines - move buttons are only disabled at the first/last position, not for `isMandatory` stages). Prefer matching by normalized stage `name`, or introduce a stable backend key (e.g., a `MandatoryStageKey` enum column on `PipelineStage`) if stage names can also be renamed by admins.
 
 **Validation Rules**:
@@ -712,7 +713,7 @@ GÜán+Å **Order is not a reliable identifier for these stages.** Admins can freel
 - Commission entity properties marked as obsolete but kept for backward compatibility during transition period
 
 **Implementation History**:
-- **2026-08-17**: Fixed "GERAR COMISS+âO" Button Not Appearing / Stale Stage After Drag - Replaced hardcoded `pipelineStage.order` checks with name-based matching (`src/utils/pipelineStageHelpers.ts`) for "Assinado Caixa"/"Conclu+¡do" detection, since admins can reorder mandatory Sales stages (shifting `order`); fixed `handleDragEnd` optimistic update to also refresh the full `pipelineStage` object (not just `pipelineStageId`) so stage-dependent UI updates immediately after a drag; added a guard in `handleDragEnd` preventing sales from being dropped directly into "Conclu+¡do" (only reachable via the commission-generation flow). See "Commission Generation Trigger & Stage Locking" above for details.
+- **2026-08-17**: Fixed "GERAR COMISSÃƒO" Button Not Appearing / Stale Stage After Drag - Replaced hardcoded `pipelineStage.order` checks with name-based matching (`src/utils/pipelineStageHelpers.ts`) for "Assinado Caixa"/"ConcluÃ­do" detection, since admins can reorder mandatory Sales stages (shifting `order`); fixed `handleDragEnd` optimistic update to also refresh the full `pipelineStage` object (not just `pipelineStageId`) so stage-dependent UI updates immediately after a drag; added a guard in `handleDragEnd` preventing sales from being dropped directly into "ConcluÃ­do" (only reachable via the commission-generation flow). See "Commission Generation Trigger & Stage Locking" above for details.
 
 
 ### Multiple Lead Roulettes
@@ -749,7 +750,8 @@ GÜán+Å **Order is not a reliable identifier for these stages.** Admins can freel
 - UQ_LeadRoulettes_OneDefaultPerOrganization: Unique constraint on (OrganizationId, IsDefault) where IsDefault = true
 
 **Roulette Resolution Strategy** (webhook integration):
-1. If ouletteIdentifier is a valid GUID, search by LeadRouletteId
+1. If 
+ouletteIdentifier is a valid GUID, search by LeadRouletteId
 2. If not GUID, search by name (case-insensitive)
 3. If not found and identifier is not empty, return 400 Bad Request
 4. If identifier is empty/null, use default roulette for organization
@@ -1330,28 +1332,28 @@ public GoogleDriveFileSystemClient(IOptions<GoogleDriveSettings> settings)
 ### Backend Structure
 ```
 imob-manager/
-Gö£GöÇGöÇ Controllers/          # API endpoints
-Gö£GöÇGöÇ Services/            # Business logic
-Gö£GöÇGöÇ Repository/          # Data access interfaces
-Gö£GöÇGöÇ Data/                # Database entities
-Gö£GöÇGöÇ DTO/                 # Data transfer objects
-Gö£GöÇGöÇ Enumerator/          # Enums
-Gö£GöÇGöÇ Middleware/          # Request/response processing
-Gö£GöÇGöÇ Extensions/          # Service configuration
-Gö£GöÇGöÇ Persistence/         # Database context
-GööGöÇGöÇ Utils/               # Helper utilities
+â”œâ”€â”€ Controllers/          # API endpoints
+â”œâ”€â”€ Services/            # Business logic
+â”œâ”€â”€ Repository/          # Data access interfaces
+â”œâ”€â”€ Data/                # Database entities
+â”œâ”€â”€ DTO/                 # Data transfer objects
+â”œâ”€â”€ Enumerator/          # Enums
+â”œâ”€â”€ Middleware/          # Request/response processing
+â”œâ”€â”€ Extensions/          # Service configuration
+â”œâ”€â”€ Persistence/         # Database context
+â””â”€â”€ Utils/               # Helper utilities
 ```
 
 ### Frontend Structure
 ```
 imob-manager-front/
-Gö£GöÇGöÇ src/
-Göé   Gö£GöÇGöÇ App/
-Göé   Göé   Gö£GöÇGöÇ components/  # Reusable components
-Göé   Göé   Gö£GöÇGöÇ pages/       # Route-level pages
-Göé   Göé   Gö£GöÇGöÇ services/    # API services
-Göé   Göé   GööGöÇGöÇ types/       # TypeScript types
-Göé   GööGöÇGöÇ ...
+â”œâ”€â”€ src/
+â”‚   â”œâ”€â”€ App/
+â”‚   â”‚   â”œâ”€â”€ components/  # Reusable components
+â”‚   â”‚   â”œâ”€â”€ pages/       # Route-level pages
+â”‚   â”‚   â”œâ”€â”€ services/    # API services
+â”‚   â”‚   â””â”€â”€ types/       # TypeScript types
+â”‚   â””â”€â”€ ...
 ```
 
 ---
@@ -1413,4 +1415,3 @@ public class EntitiesController : ControllerBase
 
 For implementation spec templates, see `D:\projects\specs/templates/`
 For SDD workflow details, see `D:\projects\specs/SDD_PROCESS.md`
-
