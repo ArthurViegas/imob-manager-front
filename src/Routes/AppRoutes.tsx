@@ -12,6 +12,7 @@ import LeadsKanban from "../App/pages/Leads/LeadsKanban";
 import LeadsManagement from "../App/pages/Management/Leads";
 import SalesKanban from "../App/pages/Sales/SalesKanban";
 import Drive from "../App/pages/Drive/Drive";
+import SalesDashboardPage from "../App/pages/SalesDashboardPage";
 
 
 const AppRoutes: RouteType[] = [
@@ -101,6 +102,16 @@ const AppRoutes: RouteType[] = [
         state: "vendas",
         element: <Outlet />,
         child: [
+            {
+                path: "/vendas/dashboard",
+                state: "vendas.dashboard",
+                element: <SalesDashboardPage />,
+                group: "IMÓVEIS & VENDAS",
+                sidebarProps: {
+                    displayText: "Dashboard de Vendas",
+                    icon: <ChartLine size={20} weight="regular" />,
+                },
+            },
             {
                 path: "/vendas/kanban",
                 state: "vendas.kanban",

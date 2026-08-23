@@ -499,6 +499,14 @@ Core reusable components:
 - `ImageCarousel`
 - `InputMoney`
 - `LeadAcceptanceCountdown`
+- `ChartTitle`
+
+### ChartTitle
+- Purpose: render a section/chart title with an info icon tooltip for contextual help.
+- Location: `src/App/components/dashboards/SalesDashboard/ChartTitle.tsx`.
+- Behavior: theme-aware flex title; the tooltip text comes from the backend (`chartDescriptions` / `description`) and is triggered by an `Info` icon from `@phosphor-icons/react`.
+- When to use: any dashboard section or chart that benefits from a short explanation shown on hover.
+- When not to use: plain static titles where no contextual help is needed.
 
 ### LeadAcceptanceCountdown
 - Purpose: render the acceptance SLA countdown inside Kanban lead cards using backend-provided `expiresAt` timestamps.
