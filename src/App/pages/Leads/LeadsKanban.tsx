@@ -346,12 +346,7 @@ const LeadsKanban: React.FC = () => {
           ? { 
               ...lead, 
               pipelineStageId: targetStage.id,
-              pipelineStage: {
-                id: targetStage.id,
-                name: targetStage.name,
-                order: targetStage.order,
-                isMandatory: targetStage.isMandatory
-              }
+              pipelineStage: targetStage
             }
           : lead
       )
@@ -1033,12 +1028,7 @@ const LeadsKanban: React.FC = () => {
                     ? { 
                         ...lead, 
                         pipelineStageId: pendingStageChange.targetStageId,
-                        pipelineStage: targetStage ? {
-                          id: targetStage.id,
-                          name: targetStage.name,
-                          order: targetStage.order,
-                          isMandatory: targetStage.isMandatory
-                        } : lead.pipelineStage
+                        pipelineStage: targetStage ?? lead.pipelineStage
                       }
                     : lead
                 )
