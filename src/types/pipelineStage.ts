@@ -1,3 +1,5 @@
+import type { RequiredStageType } from './requiredStageType'
+
 export interface PipelineStage {
   id: string
   name: string
@@ -5,6 +7,7 @@ export interface PipelineStage {
   order: number
   isMandatory: boolean
   pipelineType: string
+  requiredStageType?: RequiredStageType | null
   createdAt: string
   updatedAt?: string
 }

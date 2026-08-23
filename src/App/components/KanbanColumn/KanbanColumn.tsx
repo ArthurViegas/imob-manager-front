@@ -61,7 +61,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
     },
     {
       key: 'rename',
-      label: 'Renomear / Alterar cor',
+      label: 'Editar etapa',
       icon: <PencilSimple size={14} />,
     },
     {

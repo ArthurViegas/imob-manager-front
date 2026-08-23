@@ -1,14 +1,15 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
-import { Input, Select, Button, Modal, Tag, Spin, theme, Row, Col, Typography } from 'antd'
-import { MagnifyingGlass, Funnel, Plus, User as UserIcon, Briefcase, CurrencyDollar, Building, House, ArrowRight } from '@phosphor-icons/react'
+import { Input, Select, Button, Modal, Tag, Spin, theme, Row, Col, Typography, Dropdown, Tooltip, type MenuProps } from 'antd'
+import { MagnifyingGlass, Funnel, Plus, User as UserIcon, Briefcase, CurrencyDollar, Building, House, ArrowRight, Tag as TagIcon } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
 import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
-import { MandatoryPipelineStage } from '../../../constants/pipelineConstants'
+import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
 import { getLeads, moveLeadToStage, convertLeadToCustomer, generateSaleFromLead, updateLead, acceptLead, rejectLead, type GenerateSaleDTO } from '../../../services/leadService'
-import { getPipelineStagesByType, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
+import type { RequiredStageType } from '../../../types/requiredStageType'
+import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages, createRequiredStageType } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
 import { getUsers } from '../../../services/userService'
 import { getCompanies, Company } from '../../../services/companyService'
@@ -20,6 +21,7 @@ import LeadCard from '../../components/LeadCard/LeadCard'
 import LeadFormModal from '../../components/modais/LeadFormModal'
 import LeadConversionModal from '../../components/modais/LeadConversionModal'
 import PipelineStageFormModal from '../../components/modais/PipelineStageFormModal'
+import RequiredStageTypeFormModal from '../../components/modais/RequiredStageTypeFormModal'
 import FormSectionCard from '../../components/forms/FormSectionCard'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useAuth } from '../../../contexts/AuthContext'
@@ -55,9 +57,12 @@ const LeadsKanban: React.FC = () => {
   const [properties, setProperties] = useState<Property[]>([])
   const [loadingSaleData, setLoadingSaleData] = useState(false)
   const [stages, setStages] = useState<PipelineStage[]>([])
+  const [requiredStageTypes, setRequiredStageTypes] = useState<RequiredStageType[]>([])
   const [stageModalOpen, setStageModalOpen] = useState(false)
   const [editingStage, setEditingStage] = useState<PipelineStage | null>(null)
   const [savingStage, setSavingStage] = useState(false)
+  const [requiredStageTypeModalOpen, setRequiredStageTypeModalOpen] = useState(false)
+  const [savingRequiredStageType, setSavingRequiredStageType] = useState(false)
   const [pendingStageChange, setPendingStageChange] = useState<{ leadId: string; targetStageId: string } | null>(null)
 
   // Configure sensors to prevent micro-drags from clicks
@@ -198,17 +203,17 @@ const LeadsKanban: React.FC = () => {
     console.log('[LeadsKanban] Available stages:', stages.map(s => ({ id: s.id, name: s.name })))
     console.log('[LeadsKanban] Filtered leads:', filteredLeads.map(l => ({ id: l.id, name: l.name, stageId: l.pipelineStageId, stageName: l.pipelineStageName })))
 
-    // Apply broker prioritization for the first stage (Aguardando Aceite)
-    const firstStage = stages[0]
-    if (firstStage && user?.profileType === ProfileType.BROKER) {
-      const stageLeads = grouped[firstStage.id] ?? []
+    // Apply broker prioritization for the LEAD_ENTRY stage
+    const entryStage = stages.find((s) => s.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)
+    if (entryStage && user?.profileType === ProfileType.BROKER) {
+      const stageLeads = grouped[entryStage.id] ?? []
       const ownLeads = stageLeads.filter(lead => lead.assignedBrokerId === user.id)
       const otherLeads = stageLeads.filter(lead => lead.assignedBrokerId !== user.id)
 
       ownLeads.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       otherLeads.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
-      grouped[firstStage.id] = [...ownLeads, ...otherLeads]
+      grouped[entryStage.id] = [...ownLeads, ...otherLeads]
     }
 
     return grouped
@@ -232,6 +237,15 @@ const LeadsKanban: React.FC = () => {
       setStages([...data].sort((a, b) => a.order - b.order))
     } catch (error) {
       ui.error('Erro ao carregar etapas do funil')
+    }
+  }
+
+  const loadRequiredStageTypes = async () => {
+    try {
+      const data = await getRequiredStageTypes()
+      setRequiredStageTypes(data)
+    } catch (error) {
+      ui.error('Erro ao carregar funções de etapa')
     }
   }
 
@@ -265,6 +279,7 @@ const LeadsKanban: React.FC = () => {
   useEffect(() => {
     loadLeads()
     loadStages()
+    loadRequiredStageTypes()
     loadBrokers()
     loadSaleData()
   }, [])
@@ -292,9 +307,9 @@ const LeadsKanban: React.FC = () => {
       return
     }
 
-    // Prevent dragging leads in "Aguardando Aceite" stage - they must be accepted first
+    // Prevent dragging leads in LEAD_ENTRY stage - they must be accepted first
     const currentStage = stages.find((s) => s.id === activeLead.pipelineStageId)
-    if (currentStage && currentStage.isMandatory && currentStage.order === MandatoryPipelineStage.AguardandoAceite && !activeLead.acceptedAt) {
+    if (currentStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry && !activeLead.acceptedAt) {
       ui.error('Este lead precisa ser aceito antes de ser movido para outra etapa')
       return
     }
@@ -306,8 +321,8 @@ const LeadsKanban: React.FC = () => {
 
     if (!targetStage) return
 
-    // Special handling for "Em Análise" stage - open modal first
-    if (targetStage.isMandatory && targetStage.order === MandatoryPipelineStage.EmAnalise) {
+    // Special handling for LEAD_REQUIRES_UPDATE stage - open modal first
+    if (targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadRequiresUpdate) {
       setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
       setEditingLead(activeLead)
       setEditModalOpen(true)
@@ -413,19 +428,60 @@ const LeadsKanban: React.FC = () => {
     setStageModalOpen(true)
   }
 
+  const handleOpenCreateRequiredStageType = () => {
+    setRequiredStageTypeModalOpen(true)
+  }
+
+  const handleRequiredStageTypeFormSubmit = async (
+    code: string,
+    name: string,
+    description: string | undefined,
+    scopedPipelineType: PipelineType | undefined,
+  ) => {
+    setSavingRequiredStageType(true)
+    try {
+      await createRequiredStageType(code, name, description, scopedPipelineType)
+      ui.success('Função criada com sucesso')
+      setRequiredStageTypeModalOpen(false)
+      await loadRequiredStageTypes()
+    } catch (error) {
+      ui.error('Erro ao criar função. Verifique se o código já está em uso.')
+    } finally {
+      setSavingRequiredStageType(false)
+    }
+  }
+
+  const addStageMenuItems: MenuProps['items'] = [
+    {
+      key: 'new-stage',
+      label: 'Nova Etapa',
+      icon: <Plus size={14} weight="bold" />,
+    },
+    {
+      key: 'new-function',
+      label: 'Nova Função',
+      icon: <TagIcon size={14} weight="bold" />,
+    },
+  ]
+
+  const handleAddStageMenuClick: MenuProps['onClick'] = ({ key }) => {
+    if (key === 'new-stage') handleOpenCreateStage()
+    if (key === 'new-function') handleOpenCreateRequiredStageType()
+  }
+
   const handleRenameStage = (stage: PipelineStage) => {
     setEditingStage(stage)
     setStageModalOpen(true)
   }
 
-  const handleStageFormSubmit = async (name: string, color: string) => {
+  const handleStageFormSubmit = async (name: string, color: string, requiredStageTypeId: number | undefined) => {
     setSavingStage(true)
     try {
       if (editingStage) {
-        await updatePipelineStage(editingStage.id, name, color)
+        await updatePipelineStage(editingStage.id, name, color, requiredStageTypeId)
         ui.success('Etapa atualizada com sucesso')
       } else {
-        await createPipelineStage(name, color, PipelineType.Lead)
+        await createPipelineStage(name, color, PipelineType.Lead, requiredStageTypeId)
         ui.success('Etapa criada com sucesso')
       }
       setStageModalOpen(false)
@@ -547,9 +603,6 @@ const LeadsKanban: React.FC = () => {
     <div style={containerStyle}>
       <div style={headerStyle}>
         <h1 style={titleStyle}>Funil de Leads</h1>
-        <div style={{ marginBottom: '12px', fontSize: '12px', color: token.colorTextSecondary }}>
-          Total carregado: {leads.length} | Filtrados: {filteredLeads.length} | Filtro corretor: {brokerFilter ?? '(nenhum)'} | Filtro origem: {sourceFilter ?? '(nenhum)'}
-        </div>
         <div style={filtersStyle}>
           <Input
             placeholder="Buscar por nome, e-mail ou telefone..."
@@ -600,13 +653,15 @@ const LeadsKanban: React.FC = () => {
           </Button>
 
           {user?.profileType === ProfileType.ADMIN && (
-            <Button
-              type="primary"
-              icon={<Plus size={18} weight="bold" />}
-              onClick={handleOpenCreateStage}
-            >
-              Nova Etapa
-            </Button>
+            <Dropdown menu={{ items: addStageMenuItems, onClick: handleAddStageMenuClick }} trigger={['click']} placement="bottomRight">
+              <Tooltip title="Adicionar">
+                <Button
+                  type="primary"
+                  icon={<Plus size={18} weight="bold" />}
+                  aria-label="Adicionar etapa ou função"
+                />
+              </Tooltip>
+            </Dropdown>
           )}
         </div>
       </div>
@@ -1020,11 +1075,20 @@ const LeadsKanban: React.FC = () => {
         stage={editingStage}
         submitting={savingStage}
         pipelineType={PipelineType.Lead}
+        requiredStageTypes={requiredStageTypes}
         onCancel={() => {
           setStageModalOpen(false)
           setEditingStage(null)
         }}
         onSubmit={handleStageFormSubmit}
+      />
+
+      <RequiredStageTypeFormModal
+        open={requiredStageTypeModalOpen}
+        submitting={savingRequiredStageType}
+        pipelineType={PipelineType.Lead}
+        onCancel={() => setRequiredStageTypeModalOpen(false)}
+        onSubmit={handleRequiredStageTypeFormSubmit}
       />
     </div>
   )

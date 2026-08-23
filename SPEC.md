@@ -1,7 +1,7 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
 **Last Updated**: 2026-08-17T00:00:00Z
-**Version**: 1.2.0
+**Version**: 1.3.0
 **Status**: Active
 **Last Synced**: 2026-08-17T00:00:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
@@ -407,58 +407,56 @@ This section contains comprehensive documentation of all implemented features.
 
 ### Lead Pipeline Management
 
-**Overview**: Dynamic Kanban pipeline stages for lead management with drag-and-drop support and custom stage creation.
+**Overview**: Dynamic Kanban pipeline stages for lead (and sale) management with drag-and-drop support, custom stage creation, and stable semantic stage flags. Stage names and order are editable by administrators, but workflow behavior (lead entry, acceptance, required update, sale generation, sale in progress) is controlled by `RequiredStageType` semantic codes, not by display names or order values.
 
 **Business Rules**:
 - Leads are organized into pipeline stages (single source of truth - no LeadStatus enum)
 - Stages can be custom or system-defined
 - Drag-and-drop lead movement between stages
-- Stage management (create/rename/delete/reorder)
+- Stage management (create/edit/delete/reorder)
 - Mandatory stages cannot be deleted or have leads moved out without proper actions
 - Leads must belong to a stage (PipelineStageId is required)
 - Stages are organization-scoped (each org has its own stages)
 - New organizations automatically get default stages seeded
 - Stage names must be unique per organization
+- **Stage names and order are presentation data**: business logic must use `RequiredStageType.Code`
+- A required stage type can only be assigned to **one** stage per (Organization, PipelineType)
 
 **Entities**:
-- `PipelineStage`: Stage definitions with color, order, and mandatory flag
+- `PipelineStage`: Stage definitions with color, order, mandatory flag, and optional `RequiredStageTypeId`
+- `RequiredStageType`: System catalog of semantic stage functions (`Code`, `Name`, `Description`, `PipelineType`)
 - `Lead`: Lead records with required PipelineStageId
 
-**Default Stages** (auto-seeded per organization):
-1. Aguardando Aceite (mandatory, Order 0)
-2. Lead Aceito (Order 1)
-3. Contatado (Order 2)
-4. Visita Agendada (Order 3)
-5. Em Análise (mandatory, Order 4)
-6. Proposta Enviada (Order 5)
-7. Financiamento Aprovado (mandatory, Order 6)
-8. Em Processo de Venda (mandatory, Order 7)
-9. Perdido (Order 8)
-10. Aguardando Revisão do Gerente (Order 9)
+**Required Stage Types** (system-level catalog, seeded in `RequiredStageTypes`):
 
-**Mandatory Pipeline Stages Enum**:
-```csharp
-// Backend: imob-manager/Enumerator/MandatoryPipelineStage.cs
-public enum MandatoryPipelineStage
-{
-    AguardandoAceite = 0,
-    EmAnalise = 4,
-    FinanciamentoAprovado = 6,
-    EmProcessoDeVenda = 7
-}
-```
+| Code | Name (default) | PipelineType | Behavior |
+|------|----------------|--------------|----------|
+| `LEAD_ENTRY` | Entrada de Lead | Lead (0) | New leads are created here; brokers must accept leads from this stage before moving them |
+| `LEAD_ACCEPTED` | Lead Aceito | Lead (0) | Lead moves here after being accepted by a broker |
+| `LEAD_REQUIRES_UPDATE` | Necessita Atualizar o Lead | Lead (0) | Dragging a lead here opens the lead edit modal; the lead only moves after a successful save |
+| `SALE_ALLOWED` | Permite Gerar Venda | any (null) | The "GERAR VENDA" button is shown when the lead is in this stage |
+| `SALE_IN_PROGRESS` | Em Processo de Venda | any (null) | Lead moves here after a sale is successfully generated |
+| `EM_PROCESSO` | Em Processo | Sale (1) | Newly generated sales land here in the Sale pipeline |
 
-```typescript
-// Frontend: src/constants/pipelineConstants.ts
-export enum MandatoryPipelineStage {
-  AguardandoAceite = 0,
-  EmAnalise = 4,
-  FinanciamentoAprovado = 6,
-  EmProcessoDeVenda = 7
-}
-```
+**Default Stages** (auto-seeded per organization for `Lead` pipeline):
+1. Aguardando Aceite → `LEAD_ENTRY` (mandatory)
+2. Em Atendimento → `LEAD_ACCEPTED` (mandatory)
+3. Contatado (optional)
+4. Visita Agendada (optional)
+5. Em Análise → `LEAD_REQUIRES_UPDATE` (mandatory)
+6. Proposta Enviada (optional)
+7. Assinado Construtora → `SALE_ALLOWED` (mandatory)
+8. Em Processo de Venda → `SALE_IN_PROGRESS` (mandatory)
+9. Perdido (optional)
+10. Aguardando Revisão do Gerente (optional)
 
-**Purpose**: Single source of truth for mandatory pipeline stages used across backend and frontend. These stages cannot be deleted and have special behaviors (e.g., "Em Análise" requires modal confirmation before moving leads).
+**Default Stages** (auto-seeded per organization for `Sale` pipeline):
+1. Assinado Construtora (optional)
+2. Em Processo → `EM_PROCESSO` (mandatory)
+3. Assinado Caixa (optional)
+4. Concluído (optional)
+
+> **Deprecation Note**: The legacy `MandatoryPipelineStage` enum (order-based) is kept only for backwards compatibility. New logic must use `RequiredStageType.Code`.
 
 **Stage Properties**:
 - `Id`: Unique identifier
@@ -466,57 +464,84 @@ export enum MandatoryPipelineStage {
 - `Name`: Stage name (max 60 chars, unique per org)
 - `Color`: Hex color code for UI display
 - `Order`: Integer for sequencing
-- `IsMandatory`: Boolean - prevents deletion
+- `IsMandatory`: Boolean - prevents deletion (automatically `true` when a `RequiredStageType` is assigned)
+- `RequiredStageTypeId`: Optional FK to `RequiredStageTypes`
 - `CreatedAt`, `UpdatedAt`: Audit timestamps
 
-**Lead Movement Rules**:
+**Required Stage Type Properties**:
+- `Id`: Unique identifier (int)
+- `Code`: Stable semantic code, used by all business logic
+- `Name`: Display name shown in the admin form
+- `Description`: Optional description
+- `PipelineType`: 0 = Lead, 1 = Sale, `null` = any pipeline
+
+**Creating Required Stage Types (Admin UI)**:
+
+Admins can create new `RequiredStageType` catalog entries directly from the Kanban screens (Leads and Sales), without leaving the board:
+
+- The former `"Nova Etapa"` text button in both Kanban headers was replaced with an **icon-only add button**. Clicking it opens a dropdown with two options: `"Nova Etapa"` (unchanged flow, opens `PipelineStageFormModal`) and `"Nova Função"` (opens `RequiredStageTypeFormModal`).
+- `"Nova Função"` creates a new row in `RequiredStageTypes` via `POST /api/pipeline-stages/required-types`, with `Code`, `Name`, `Description` (all admin-provided, Portuguese), and `PipelineType` (defaults to the pipeline of the screen it was opened from — Lead in `LeadsKanban`, Sale in `SalesKanban` — with an option to make it available to "Qualquer funil").
+- `Code` is normalized server-side to `UPPER_SNAKE_CASE` regardless of how the admin typed it, and must be unique (case-insensitive); duplicates return a controlled `BusinessException`.
+- **Important distinction**: only the 6 system-recognized codes (`LEAD_ENTRY`, `LEAD_ACCEPTED`, `LEAD_REQUIRES_UPDATE`, `SALE_ALLOWED`, `SALE_IN_PROGRESS`, `EM_PROCESSO`) trigger actual backend behavior. A custom function created through this flow (e.g. `TAG_VIP`) is stored and assignable to a stage like any other function, but has **no automatic business behavior** until a developer explicitly wires logic to that code — it behaves as an organizational/decorative flag. This is intentional and must not be silently hidden from the admin.
+- There is no edit/delete UI for `RequiredStageType` entries yet (create-only); this is a known follow-up if needed later.
+
+**Lead Movement Rules** (all rules use `RequiredStageType.Code`):
 - Leads can be freely moved between non-mandatory stages
-- New leads default to first stage (Order = 0)
+- New leads are assigned to the stage with `LEAD_ENTRY`
 - Leads with sales cannot be moved
 - Stage deletion requires moving leads first
-- **Em Análise Stage Special Behavior**: When a lead is dragged to the "Em Análise" stage (MandatoryPipelineStage.EmAnalise), the lead update modal must open first. The lead is only moved to "Em Análise" after the form is successfully saved and all data is updated. If the user cancels the modal or the save fails, the lead remains in its original stage.
-- **Financiamento Aprovado Stage Special Behavior**: When a lead is in the "Financiamento Aprovado" stage (MandatoryPipelineStage.FinanciamentoAprovado), a "GERAR VENDA" button appears on the lead card. This button opens the LeadConversionModal to generate a sale from the lead. The button is hidden if the lead already has an associated sale (saleId is set).
+- **Acceptance**: When a lead is accepted, it is moved to the stage with `LEAD_ACCEPTED`
+- **Required Update**: When a lead is dragged to the stage with `LEAD_REQUIRES_UPDATE`, the lead update modal opens first. The lead is only moved after a successful save
+- **Sale Generation**: The "GERAR VENDA" button appears on the lead card when the lead is in the stage with `SALE_ALLOWED` and does not yet have a `saleId`
+- **Post-Generation**: After a sale is generated, the lead is moved to the stage with `SALE_IN_PROGRESS`, the new `Sale` is placed on the sale pipeline stage with `EM_PROCESSO`, and the "GERAR VENDA" button disappears
 
-**Implementation Best Practices for Special Stage Behaviors**:
+**Implementation Rules**:
 
-When implementing special behaviors for pipeline stages (like modals, buttons, or conditional logic), follow these patterns to avoid issues:
+1. **Use `RequiredStageType.Code`, never names or order**. Display names are configurable and order can change. The only stable identifiers are the semantic codes.
 
-1. **Use Order Values, Not Names — ⚠️ only if reordering that stage is actually restricted.** The original guidance here was to always match on `MandatoryPipelineStage` order values instead of names, on the assumption that "order values remain constant" for mandatory stages. **This assumption does not hold in this codebase**: the pipeline stage "move left/right" (Leads) and "move left/right" (Sales) actions only disable at the first/last column position - they do **not** exclude `isMandatory` stages. An admin can freely reorder a mandatory stage, which rewrites `Order` for every stage in that pipeline (`POST /api/pipeline-stages/reorder`). This caused the Sales "GERAR COMISSÃO" button (gated on `order === 2` for "Assinado Caixa") to silently stop working after a reorder - see "Commission Generation Trigger & Stage Locking" under Sales Management for the full incident and fix.
+   ❌ **Never**: `stage.Name == "Aguardando Aceite"`, `stage.order === 0`
+   ✅ **Always**: `lead.pipelineStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry`
 
-   - If you actually enforce that a stage can never be reordered (e.g., by disabling move buttons for it), matching on order is safe and preferred (renames are more common than intentionally-blocked reorders).
-   - Otherwise, prefer matching by normalized stage **name** (see `src/utils/pipelineStageHelpers.ts` - `isStageNamed`/`findStageByName`, which normalize case/accents/whitespace), or add a dedicated stable key on the entity if the name can also be freely renamed.
+2. **Controlled configuration errors**: If a required stage is missing, the backend must throw a `BusinessException` identifying the missing semantic code. Do not fall back to the first stage or a hardcoded name.
 
-   ❌ **Fragile if the stage can be reordered**: `lead.pipelineStage?.order === MandatoryPipelineStage.FinanciamentoAprovado`
-   ✅ **Safer general case**: `isStageNamed(lead.pipelineStage, 'Financiamento Aprovado')`
-
-2. **Update Full Pipeline Stage Object on Movement**: When optimistically updating lead state after drag-and-drop, always update the entire `pipelineStage` object, not just `pipelineStageId`. This ensures that conditional logic based on stage properties (order, isMandatory) works correctly.
+3. **Update Full Pipeline Stage Object on Movement**: When optimistically updating lead state after drag-and-drop, always update the entire `pipelineStage` object, not just `pipelineStageId`.
 
    ❌ **Wrong**: `{ ...lead, pipelineStageId: targetStage.id }`
-   ✅ **Correct**: `{ ...lead, pipelineStageId: targetStage.id, pipelineStage: { id: targetStage.id, name: targetStage.name, order: targetStage.order, isMandatory: targetStage.isMandatory } }`
+   ✅ **Correct**: `{ ...lead, pipelineStageId: targetStage.id, pipelineStage: targetStage }`
 
-3. **Include PipelineStage in Backend Queries**: Ensure backend repository queries include the `PipelineStage` navigation property when fetching leads so the frontend receives complete stage information.
+4. **Include PipelineStage and RequiredStageType in Backend Queries**: Ensure repository queries include both navigation properties so the frontend receives the full `requiredStageType` object.
 
    ```csharp
-   query = query.Include(l => l.PipelineStage);
+   query = query
+       .Include(l => l.PipelineStage)
+       .ThenInclude(p => p.RequiredStageType);
    ```
 
-4. **Return PipelineStageInfo in DTOs**: Backend DTOs should return pipeline stage details (id, name, order, isMandatory) to support frontend conditional logic without requiring additional API calls.
+5. **Return `RequiredStageType` in DTOs**: `PipelineStageDTO` returns the full nested `requiredStageType` object so the frontend can use `requiredStageType.code` directly.
 
-5. **Mark Stages as Mandatory in Enum**: Any stage with special behavior must be added to the `MandatoryPipelineStage` enum and marked as `isMandatory = true` in the backend seeding logic.
+**Lead Integration and Routing (uses `LEAD_ENTRY`)**:
 
-6. **Document Special Behaviors**: All special stage behaviors must be documented in this SPEC.md under the "Lead Movement Rules" section with clear descriptions of the expected behavior.
+All lead entry, redistribution, and reset flows are resolved by the `LEAD_ENTRY` semantic code, never by `Order == 0` or the first stage:
+
+- **Lead creation**: `LeadsService.CreateAsync` (used by webhooks, external integrations, manual creation, and import) assigns `PipelineStageId` to the stage with `RequiredStageType.Code == LEAD_ENTRY`. Missing stage throws a controlled `BusinessException`.
+- **Lead distribution / roulette**: `LeadDistributionService` loads the `LEAD_ENTRY` stage before assigning a broker and starting the acceptance timeout. When the roulette restarts or the broker is replaced, the lead is reset to `LEAD_ENTRY`.
+- **Broker reassignment**: `LeadsService` resets the lead to `LEAD_ENTRY` when a new broker is assigned and acceptance is pending.
+- **Dashboard alerts**: "Aguardando Aceite" and "Leads Expirados" metrics count leads whose `PipelineStage.RequiredStageType.Code == LEAD_ENTRY` and `AcceptedAt` is null.
 
 **API Endpoints**:
 - `GET /api/pipeline-stages` - List all stages for organization (ADMIN, BROKER)
+- `GET /api/pipeline-stages/by-type?pipelineType={type}` - List stages by pipeline type (ADMIN, BROKER)
+- `GET /api/pipeline-stages/required-types` - List system `RequiredStageTypes` catalog (ADMIN, BROKER)
+- `POST /api/pipeline-stages/required-types` - Create a new `RequiredStageType` catalog entry (ADMIN only)
 - `POST /api/pipeline-stages` - Create custom stage (ADMIN only)
-- `PUT /api/pipeline-stages/{id}` - Update stage name/color (ADMIN only)
+- `PUT /api/pipeline-stages/{id}` - Update stage name, color, and/or required stage type (ADMIN only)
 - `DELETE /api/pipeline-stages/{id}` - Delete non-mandatory stage (ADMIN only)
 - `POST /api/pipeline-stages/reorder` - Reorder stages (ADMIN only)
 - `PATCH /api/leads/{id}/stage` - Move lead to stage (ADMIN, BROKER)
 - `POST /api/leads/{id}/generate-sale` - Generate sale from lead (ADMIN, BROKER)
 
 **Sale Generation from Lead**:
-- **Trigger**: Clicking "GERAR VENDA" button on lead card when lead is in Financiamento Aprovado stage (PipelineStage Order = 6)
+- **Trigger**: Clicking "GERAR VENDA" button on lead card when the lead's stage has `RequiredStageType.Code = SALE_ALLOWED`
 - **Endpoint**: `POST /api/leads/{id}/generate-sale`
 - **Request Body**: `GenerateSaleDTO` containing sale value, property ID, commission data (propertyCommissionPercent, brokerCommissionPercent, bonus), and optional notes
 - **Response**: Creates Customer (using basic lead data: Name, Email, PhoneNumber) and Sale in a single operation
@@ -524,8 +549,8 @@ When implementing special behaviors for pipeline stages (like modals, buttons, o
   - Sale data: Sale value, Company, Property, Notes
   - Commission data: Property commission %, Broker commission %, Bonus
   - Pre-fill: Company, Property, and VGV are auto-filled from lead data (builderName, projectName, vgv) if available
-- **Validation**: Lead must be in Financiamento Aprovado pipeline stage (Order = 6), not status-based validation
-- **Post-Generation**: Lead is marked with `saleId`, moved to "Em Processo de Venda" stage (Order = 7), and "GERAR VENDA" button disappears
+- **Validation**: Lead must be in a stage with `SALE_ALLOWED` (not status or order based)
+- **Post-Generation**: Lead is marked with `saleId`, moved to the stage with `SALE_IN_PROGRESS`; the new `Sale` is placed on the sale pipeline stage with `EM_PROCESSO`; and "GERAR VENDA" button disappears
 - **Commission Data Storage**: Commission data (VGV, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) is stored in the Sale entity, not in a separate Commission entity
 - **Commission Creation**: Commissions are NOT automatically created during sale generation. They must be created separately when needed
 
@@ -537,30 +562,48 @@ When implementing special behaviors for pipeline stages (like modals, buttons, o
 **Frontend Components**:
 - Kanban board with drag-and-drop using @dnd-kit
 - Stage columns with color display and lead counts
-- Stage management modal (admin only) with color picker
+- Icon-only add button (Leads and Sales Kanban headers, admin only) with a dropdown offering `"Nova Etapa"` and `"Nova Função"` (`RequiredStageTypeFormModal`)
+- Stage management modal (admin only) with color picker and required stage type selector
 - Lead cards with stage information
-- Stage dropdown menu (admin only) with rename/delete/reorder options
-- Broker prioritization logic for first stage
-- LeadCard with conditional "GERAR VENDA" button for Financiamento Aprovado stage
+- Stage dropdown menu (admin only) with edit/rename/delete/reorder options
+- Broker prioritization logic for `LEAD_ENTRY` stage
+- LeadCard with conditional "GERAR VENDA" button when `lead.pipelineStage.requiredStageType.code === SALE_ALLOWED`
 - LeadConversionModal for generating sales from leads
 
+**Constants**:
+```typescript
+// Frontend: src/constants/pipelineConstants.ts
+export const REQUIRED_STAGE_CODES = {
+  LeadEntry: 'LEAD_ENTRY',
+  LeadAccepted: 'LEAD_ACCEPTED',
+  LeadRequiresUpdate: 'LEAD_REQUIRES_UPDATE',
+  SaleAllowed: 'SALE_ALLOWED',
+  SaleInProgress: 'SALE_IN_PROGRESS',
+} as const
+```
+
 **DTOs**:
-- `PrivateLeadDTO`: Lead output with `PipelineStageInfo` (id, name, order, isMandatory) to support frontend conditional logic
-- `PipelineStageInfoDTO`: Nested DTO containing pipeline stage details
-- `GenerateSaleDTO`: Sale generation input with sale value, property ID, commission data (propertyCommissionPercent, brokerCommissionPercent, bonus), and optional notes. Commission data is stored in the Sale entity. Customer profile fields removed - Customer is created using basic lead data (Name, Email, PhoneNumber)
-- `CreatePipelineStageDTO`: Pipeline stage input with name, color, and pipelineType (int)
-- `ReorderPipelineStagesDTO`: Reorder input with orderedStageIds and pipelineType (int)
+- `PrivateLeadDTO`: Lead output with full `PipelineStage` including nested `RequiredStageType`
+- `PipelineStageDTO`: Stage output with nested `requiredStageType` object
+- `RequiredStageTypeDTO`: Catalog output (`id`, `code`, `name`, `description`, `pipelineType`)
+- `CreatePipelineStageDTO`: Pipeline stage input with `name`, `color`, `pipelineType` (int), and optional `requiredStageTypeId` (int?)
+- `UpdatePipelineStageDTO`: Pipeline stage input with `name`, `color`, and optional `requiredStageTypeId` (int?)
+- `ReorderPipelineStagesDTO`: Reorder input with `orderedStageIds` and `pipelineType` (int)
+- `GenerateSaleDTO`: Sale generation input with sale value, property ID, commission data, and optional notes
 
 **Validation Rules**:
 - Stage name required (max 60 characters)
 - Stage names must be unique per organization
 - Cannot delete mandatory stages
 - Cannot delete stages that have leads (must move leads first)
+- A required stage type can only be assigned to one stage per (Organization, PipelineType)
+- A required stage type can only be used in the pipeline type it supports (`PipelineType` restriction)
 - Reorder must include all stage IDs
 - Stage order must be sequential without gaps
 
 **Database Schema**:
-- `PipelineStages` table with indexes on (OrganizationId, Order, PipelineType)
+- `RequiredStageTypes` catalog table with unique `Code` and optional `PipelineType`
+- `PipelineStages` table with `RequiredStageTypeId` (nullable FK), indexes on (OrganizationId, Order, PipelineType), and a unique partial index on (OrganizationId, PipelineType, RequiredStageTypeId) for non-null values
 - `PipelineType` enum: Lead (0), Sale (1) - extensible for future pipeline types
 - `Leads` table with PipelineStageId as required field (NOT NULL)
 - `Sales` table with PipelineStageId as required field (NOT NULL) and commission-related columns (Vgv, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) as nullable double precision

@@ -1,3 +1,5 @@
+import type { RequiredStageType } from './requiredStageType'
+
 export enum LeadSource {
   Unknown = 0,
   Facebook = 1,
@@ -75,6 +77,7 @@ export interface Lead {
     name: string
     order: number
     isMandatory: boolean
+    requiredStageType?: RequiredStageType | null
   }
   // Lead roulette information
   leadRouletteId?: string

@@ -9,7 +9,7 @@ import relativeTime from 'dayjs/plugin/relativeTime'
 import 'dayjs/locale/pt-br'
 import LeadAcceptanceCountdown from '../LeadCountdown/LeadAcceptanceCountdown'
 import { formatPhoneNumber } from '../../common/helpers'
-import { MandatoryPipelineStage } from '../../../constants/pipelineConstants'
+import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
 
 dayjs.extend(relativeTime)
 dayjs.locale('pt-br')
@@ -56,8 +56,8 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
   }
 
   const isConverted = lead.status === LeadStatus.InSalesProcess || lead.saleId !== null
-  // Check if lead is in "Financiamento Aprovado" stage using the enum pattern
-  const canGenerateSale = lead.pipelineStage?.order === MandatoryPipelineStage.FinanciamentoAprovado && !lead.saleId
+  // Check if lead is in the SALE_ALLOWED stage using the semantic flag from the backend
+  const canGenerateSale = lead.pipelineStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.SaleAllowed && !lead.saleId
   const isGeneratingSale = generatingSaleId === lead.id
   const resolvedBrokerName = brokerName ?? lead.assignedBrokerName ?? undefined
   const hasAssignedBroker = Boolean(lead.assignedBrokerId)

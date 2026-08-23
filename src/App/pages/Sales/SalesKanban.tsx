@@ -1,17 +1,19 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors, useDroppable } from '@dnd-kit/core'
 import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { Input, Select, Button, Modal, Descriptions, Tag, Spin, theme, Dropdown, type MenuProps, Row, Col, Typography } from 'antd'
-import { MagnifyingGlass, Funnel, Plus, DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, User, Building, Calculator, FileText } from '@phosphor-icons/react'
+import { Input, Select, Button, Modal, Descriptions, Tag, Spin, theme, Dropdown, Tooltip, type MenuProps, Row, Col, Typography } from 'antd'
+import { MagnifyingGlass, Funnel, Plus, DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, User, Building, Calculator, FileText, Tag as TagIcon } from '@phosphor-icons/react'
 import { Sale } from '../../../types/sale'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { getSales, updateSaleStatus } from '../../../services/saleService'
-import { getPipelineStagesByType, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
+import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages, createRequiredStageType } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
+import type { RequiredStageType } from '../../../types/requiredStageType'
 import { findStageByName, SALE_STAGE_CONCLUIDO } from '../../../utils/pipelineStageHelpers'
 import CommissionForm, { SaleContext } from '../../components/modais/CommissionForm'
 import SaleCard from '../../components/SaleCard/SaleCard'
 import PipelineStageFormModal from '../../components/modais/PipelineStageFormModal'
+import RequiredStageTypeFormModal from '../../components/modais/RequiredStageTypeFormModal'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
@@ -70,6 +72,7 @@ const SalesKanban: React.FC = () => {
   const isDark = mode === 'dark'
   const [sales, setSales] = useState<Sale[]>([])
   const [stages, setStages] = useState<PipelineStage[]>([])
+  const [requiredStageTypes, setRequiredStageTypes] = useState<RequiredStageType[]>([])
   const [loading, setLoading] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [customerFilter, setCustomerFilter] = useState<string>('')
@@ -85,6 +88,8 @@ const SalesKanban: React.FC = () => {
   const [stageModalOpen, setStageModalOpen] = useState(false)
   const [editingStage, setEditingStage] = useState<PipelineStage | null>(null)
   const [savingStage, setSavingStage] = useState(false)
+  const [requiredStageTypeModalOpen, setRequiredStageTypeModalOpen] = useState(false)
+  const [savingRequiredStageType, setSavingRequiredStageType] = useState(false)
 
   // Configure sensors to prevent micro-drags from clicks
   const sensors = useSensors(
@@ -158,9 +163,19 @@ const SalesKanban: React.FC = () => {
     }
   }
 
+  const loadRequiredStageTypes = async () => {
+    try {
+      const data = await getRequiredStageTypes()
+      setRequiredStageTypes(data)
+    } catch (error) {
+      ui.error('Erro ao carregar funções de etapa')
+    }
+  }
+
   useEffect(() => {
     loadSales()
     loadStages()
+    loadRequiredStageTypes()
   }, [])
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -282,19 +297,64 @@ const SalesKanban: React.FC = () => {
     setStageModalOpen(true)
   }
 
+  const handleOpenCreateRequiredStageType = () => {
+    setRequiredStageTypeModalOpen(true)
+  }
+
+  const handleRequiredStageTypeFormSubmit = async (
+    code: string,
+    name: string,
+    description: string | undefined,
+    scopedPipelineType: PipelineType | undefined,
+  ) => {
+    setSavingRequiredStageType(true)
+    try {
+      await createRequiredStageType(code, name, description, scopedPipelineType)
+      ui.success('Função criada com sucesso')
+      setRequiredStageTypeModalOpen(false)
+      await loadRequiredStageTypes()
+    } catch (error) {
+      ui.error('Erro ao criar função. Verifique se o código já está em uso.')
+    } finally {
+      setSavingRequiredStageType(false)
+    }
+  }
+
+  const addStageMenuItems: MenuProps['items'] = [
+    {
+      key: 'new-stage',
+      label: 'Nova Etapa',
+      icon: <Plus size={14} weight="bold" />,
+    },
+    {
+      key: 'new-function',
+      label: 'Nova Função',
+      icon: <TagIcon size={14} weight="bold" />,
+    },
+  ]
+
+  const handleAddStageMenuClick: MenuProps['onClick'] = ({ key }) => {
+    if (key === 'new-stage') handleOpenCreateStage()
+    if (key === 'new-function') handleOpenCreateRequiredStageType()
+  }
+
   const handleRenameStage = (stage: PipelineStage) => {
     setEditingStage(stage)
     setStageModalOpen(true)
   }
 
-  const handleStageFormSubmit = async (name: string, color: string) => {
+  const handleStageFormSubmit = async (
+    name: string,
+    color: string,
+    requiredStageTypeId: number | undefined,
+  ) => {
     setSavingStage(true)
     try {
       if (editingStage) {
-        await updatePipelineStage(editingStage.id, name, color)
+        await updatePipelineStage(editingStage.id, name, color, requiredStageTypeId)
         ui.success('Etapa atualizada com sucesso')
       } else {
-        await createPipelineStage(name, color, PipelineType.Sale)
+        await createPipelineStage(name, color, PipelineType.Sale, requiredStageTypeId)
         ui.success('Etapa criada com sucesso')
       }
       setStageModalOpen(false)
@@ -532,13 +592,15 @@ const SalesKanban: React.FC = () => {
           </Button>
 
           {user?.profileType === ProfileType.ADMIN && (
-            <Button
-              type="primary"
-              icon={<Plus size={18} weight="regular" />}
-              onClick={handleOpenCreateStage}
-            >
-              Nova Etapa
-            </Button>
+            <Dropdown menu={{ items: addStageMenuItems, onClick: handleAddStageMenuClick }} trigger={['click']} placement="bottomRight">
+              <Tooltip title="Adicionar">
+                <Button
+                  type="primary"
+                  icon={<Plus size={18} weight="bold" />}
+                  aria-label="Adicionar etapa ou função"
+                />
+              </Tooltip>
+            </Dropdown>
           )}
         </div>
       </div>
@@ -566,7 +628,7 @@ const SalesKanban: React.FC = () => {
               },
               {
                 key: 'rename',
-                label: 'Renomear / Alterar cor',
+                label: 'Editar etapa',
                 icon: <PencilSimple size={14} />,
               },
               {
@@ -938,11 +1000,20 @@ const SalesKanban: React.FC = () => {
         stage={editingStage}
         submitting={savingStage}
         pipelineType={PipelineType.Sale}
+        requiredStageTypes={requiredStageTypes}
         onCancel={() => {
           setStageModalOpen(false)
           setEditingStage(null)
         }}
         onSubmit={handleStageFormSubmit}
+      />
+
+      <RequiredStageTypeFormModal
+        open={requiredStageTypeModalOpen}
+        submitting={savingRequiredStageType}
+        pipelineType={PipelineType.Sale}
+        onCancel={() => setRequiredStageTypeModalOpen(false)}
+        onSubmit={handleRequiredStageTypeFormSubmit}
       />
     </div>
   )

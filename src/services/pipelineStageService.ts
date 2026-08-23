@@ -1,5 +1,6 @@
 import api from './api'
-import { PipelineStage } from '../types/pipelineStage'
+import type { PipelineStage } from '../types/pipelineStage'
+import type { RequiredStageType } from '../types/requiredStageType'
 import { PipelineType } from '../types/pipelineType'
 
 export const getPipelineStages = async (): Promise<PipelineStage[]> => {
@@ -12,14 +13,54 @@ export const getPipelineStagesByType = async (pipelineType: PipelineType): Promi
   return data
 }
 
-export const createPipelineStage = async (name: string, color: string, pipelineType: PipelineType): Promise<PipelineStage> => {
-  const pipelineTypeValue = pipelineType === PipelineType.Sale ? 1 : 0
-  const { data } = await api.post<PipelineStage>('/pipeline-stages', { name, color, pipelineType: pipelineTypeValue })
+export const getRequiredStageTypes = async (): Promise<RequiredStageType[]> => {
+  const { data } = await api.get<RequiredStageType[]>('/pipeline-stages/required-types')
   return data
 }
 
-export const updatePipelineStage = async (id: string, name: string, color: string): Promise<PipelineStage> => {
-  const { data } = await api.put<PipelineStage>(`/pipeline-stages/${id}`, { name, color })
+export const createRequiredStageType = async (
+  code: string,
+  name: string,
+  description: string | undefined,
+  pipelineType: PipelineType | undefined,
+): Promise<RequiredStageType> => {
+  const pipelineTypeValue = pipelineType === undefined ? undefined : pipelineType === PipelineType.Sale ? 1 : 0
+  const { data } = await api.post<RequiredStageType>('/pipeline-stages/required-types', {
+    code,
+    name,
+    description,
+    pipelineType: pipelineTypeValue,
+  })
+  return data
+}
+
+export const createPipelineStage = async (
+  name: string,
+  color: string,
+  pipelineType: PipelineType,
+  requiredStageTypeId?: number | null,
+): Promise<PipelineStage> => {
+  const pipelineTypeValue = pipelineType === PipelineType.Sale ? 1 : 0
+  const { data } = await api.post<PipelineStage>('/pipeline-stages', {
+    name,
+    color,
+    pipelineType: pipelineTypeValue,
+    requiredStageTypeId,
+  })
+  return data
+}
+
+export const updatePipelineStage = async (
+  id: string,
+  name: string,
+  color: string,
+  requiredStageTypeId?: number | null,
+): Promise<PipelineStage> => {
+  const { data } = await api.put<PipelineStage>(`/pipeline-stages/${id}`, {
+    name,
+    color,
+    requiredStageTypeId,
+  })
   return data
 }
 

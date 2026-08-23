@@ -1,33 +1,26 @@
 /**
- * Defines the mandatory pipeline stages that cannot be deleted.
- * These stages are seeded by default for each organization and have special behaviors.
- * Matches the backend MandatoryPipelineStage enum.
+ * Stable semantic codes for required pipeline stages.
+ * These are system-level codes and must not be hardcoded as IDs.
+ * The actual Id values come from the backend's RequiredStageTypes table.
  */
-export enum MandatoryPipelineStage {
-  /** Aguardando Aceite - First stage where new leads await broker acceptance */
-  AguardandoAceite = 0,
+export const REQUIRED_STAGE_CODES = {
+  LeadEntry: 'LEAD_ENTRY',
+  LeadAccepted: 'LEAD_ACCEPTED',
+  LeadRequiresUpdate: 'LEAD_REQUIRES_UPDATE',
+  SaleAllowed: 'SALE_ALLOWED',
+  SaleInProgress: 'SALE_IN_PROGRESS',
+} as const
 
-  /** Em Análise - Stage where lead analysis is performed, requires modal confirmation before moving leads */
-  EmAnalise = 4,
-
-  /** Financiamento Aprovado - Stage where financing is approved, allows sale generation */
-  FinanciamentoAprovado = 6,
-
-  /** Em Processo de Venda - Final stage where sales process is active */
-  EmProcessoDeVenda = 7
-}
+export type RequiredStageCode = typeof REQUIRED_STAGE_CODES[keyof typeof REQUIRED_STAGE_CODES]
 
 /**
- * Defines the mandatory sales pipeline stages that cannot be deleted.
- * These stages are seeded by default for each organization and have special behaviors.
+ * @deprecated Use REQUIRED_STAGE_CODES and the stage's requiredStageType instead.
+ * Kept for backwards compatibility while the frontend migrates to semantic stage codes.
  */
-export enum MandatorySalePipelineStage {
-  /** Assinado Caixa - First stage where sales are initiated */
-  AssinadoCaixa = 0,
-
-  /** Em Processo - Stage where sales are being processed */
-  EmProcesso = 1,
-
-  /** Concluído - Final stage where sales are completed */
-  Concluido = 2
+export enum MandatoryPipelineStage {
+  AguardandoAceite = 0,
+  EmAtendimento = 1,
+  EmAnalise = 4,
+  AssinadoConstrutora = 6,
+  EmProcessoDeVenda = 7,
 }
