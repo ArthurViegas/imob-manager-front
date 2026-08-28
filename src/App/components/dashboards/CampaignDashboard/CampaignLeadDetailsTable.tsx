@@ -1,0 +1,108 @@
+import React from 'react'
+import { Card, Empty, Skeleton, Table, Tag, theme } from 'antd'
+import ChartTitle from '../SalesDashboard/ChartTitle'
+import { getLeadSourceLabel } from '../../../../types/lead'
+import type { LeadCampaignDetail, CampaignLeadDetailsPage } from '../../../../types/campaignDashboard'
+
+export interface CampaignLeadDetailsTableProps {
+  data: CampaignLeadDetailsPage | null
+  loading?: boolean
+  onPageChange?: (page: number, pageSize: number) => void
+  description?: string
+}
+
+const CampaignLeadDetailsTable: React.FC<CampaignLeadDetailsTableProps> = ({
+  data,
+  loading = false,
+  onPageChange,
+  description,
+}) => {
+  const { token } = theme.useToken()
+
+  const columns = [
+    {
+      title: 'Nome',
+      dataIndex: 'name',
+      key: 'name',
+      render: (name: string) => <span style={{ color: token.colorText, fontWeight: 500 }}>{name}</span>,
+    },
+    {
+      title: 'Email',
+      dataIndex: 'email',
+      key: 'email',
+      render: (email?: string) => <span style={{ color: token.colorTextSecondary }}>{email ?? '-'}</span>,
+    },
+    {
+      title: 'Telefone',
+      dataIndex: 'phoneNumber',
+      key: 'phoneNumber',
+      render: (phone?: string) => <span style={{ color: token.colorTextSecondary }}>{phone ?? '-'}</span>,
+    },
+    {
+      title: 'Origem',
+      dataIndex: 'source',
+      key: 'source',
+      render: (_: number, record: LeadCampaignDetail) => {
+        const label = getLeadSourceLabel({ source: record.source, sourceRaw: record.sourceRaw })
+        return <Tag color="blue">{label}</Tag>
+      },
+    },
+    {
+      title: 'Campanha',
+      dataIndex: 'campaignName',
+      key: 'campaignName',
+      render: (value?: string) => <span style={{ color: token.colorTextSecondary }}>{value ?? '-'}</span>,
+    },
+    {
+      title: 'Anúncio',
+      dataIndex: 'adName',
+      key: 'adName',
+      render: (value?: string) => <span style={{ color: token.colorTextSecondary }}>{value ?? '-'}</span>,
+    },
+    {
+      title: 'Status',
+      key: 'status',
+      render: (_: unknown, record: LeadCampaignDetail) => {
+        if (record.saleId) return <Tag color="green">Convertido</Tag>
+        if (record.isLost) return <Tag color="red">Perdido</Tag>
+        return <Tag color="orange">Em andamento</Tag>
+      },
+    },
+    {
+      title: 'Etapa',
+      dataIndex: 'pipelineStageName',
+      key: 'pipelineStageName',
+      render: (value?: string) => <span style={{ color: token.colorTextSecondary }}>{value ?? '-'}</span>,
+    },
+  ]
+
+  return (
+    <Card style={{ marginBottom: 16 }}>
+      {description && <ChartTitle title="Leads" description={description} />}
+      {loading || !data ? (
+        <Skeleton active paragraph={{ rows: 5 }} />
+      ) : data.items.length === 0 ? (
+        <Empty description="Nenhum lead encontrado" />
+      ) : (
+        <Table
+          dataSource={data.items}
+          columns={columns}
+          rowKey="id"
+          loading={loading}
+          pagination={{
+            current: data.page,
+            pageSize: data.pageSize,
+            total: data.total,
+            onChange: onPageChange,
+            showSizeChanger: false,
+            showTotal: (total) => `Total: ${total}`,
+          }}
+          size="small"
+          scroll={{ x: 800 }}
+        />
+      )}
+    </Card>
+  )
+}
+
+export default CampaignLeadDetailsTable

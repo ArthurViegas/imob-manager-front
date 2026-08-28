@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { Button, Modal, Form, Input, Select, Tooltip, Space, Typography, theme } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { EditOutlined, DeleteOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
+import { EditOutlined, DeleteOutlined, ReloadOutlined, SearchOutlined, MailOutlined } from '@ant-design/icons'
 import { useAuth } from '../../../contexts/AuthContext'
-import { getUsers, createUser, updateUser, deleteUser } from '../../../services/userService'
+import { getUsers, createUser, updateUser, deleteUser, resendInvite } from '../../../services/userService'
 import { ProfileType, User } from '../../../types/auth'
 import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
@@ -62,7 +62,11 @@ const UsersManagement: React.FC = () => {
         ui.success('Usuário atualizado com sucesso!')
       } else {
         await createUser(values)
-        ui.success('Usuário cadastrado com sucesso!')
+        if (!values.password) {
+          ui.success('Usuário cadastrado! Um convite foi enviado por e-mail.')
+        } else {
+          ui.success('Usuário cadastrado com sucesso!')
+        }
       }
       setModalOpen(false)
       setEditingUser(null)
@@ -72,6 +76,23 @@ const UsersManagement: React.FC = () => {
     } catch (_e) {
       ui.error('Erro ao salvar usuário')
     }
+  }
+
+  const handleResendInvite = (record: User) => {
+    ui.confirm({
+      title: 'Reenviar convite',
+      content: `Deseja reenviar o convite para "${record.name}"?`,
+      okText: 'Reenviar',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        try {
+          await resendInvite(record.id)
+          ui.success('Convite reenviado com sucesso!')
+        } catch (_e) {
+          ui.error('Erro ao reenviar convite')
+        }
+      },
+    })
   }
 
   const handleOpenModal = () => {
@@ -212,7 +233,7 @@ const UsersManagement: React.FC = () => {
         {
           title: 'Ações',
           key: 'actions',
-          width: 100,
+          width: 150,
           render: (_: unknown, record: User) => (
             <Space size="small">
               <Tooltip title="Editar">
@@ -223,6 +244,16 @@ const UsersManagement: React.FC = () => {
                   style={{ color: isDark ? 'var(--app-base-text)' : undefined }}
                 />
               </Tooltip>
+              {!record.status && (
+                <Tooltip title="Reenviar convite">
+                  <Button
+                    type="text"
+                    icon={<MailOutlined />}
+                    onClick={() => handleResendInvite(record)}
+                    style={{ color: isDark ? 'var(--app-base-text)' : undefined }}
+                  />
+                </Tooltip>
+              )}
               <Tooltip title="Excluir">
                 <Button
                   type="text"
@@ -355,9 +386,6 @@ const UsersManagement: React.FC = () => {
           </Form.Item>
           <Form.Item name="email" label="E-mail" rules={[{ required: true, message: 'Informe o e-mail' }]}> 
             <Input type="email" />
-          </Form.Item>
-          <Form.Item name="password" label="Senha" rules={editingUser ? [] : [{ required: true, message: 'Informe a senha' }]}> 
-            <Input.Password />
           </Form.Item>
           <Form.Item name="profileType" label="Perfil" rules={[{ required: true, message: 'Selecione o perfil' }]}> 
             <Select placeholder="Selecione">

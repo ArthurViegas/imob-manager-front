@@ -1,8 +1,8 @@
 import React, { memo, useEffect, useMemo, useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Info, Phone, Envelope, Calendar, User, Lock, Check, X } from '@phosphor-icons/react'
-import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_LABELS } from '../../../types/lead'
+import { Info, Phone, Envelope, Calendar, User, Lock, Check, X, Tag as TagIcon } from '@phosphor-icons/react'
+import { Lead, LeadSource, LeadStatus, getLeadSourceLabel } from '../../../types/lead'
 import { Spin, theme } from 'antd'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
@@ -10,6 +10,7 @@ import 'dayjs/locale/pt-br'
 import LeadAcceptanceCountdown from '../LeadCountdown/LeadAcceptanceCountdown'
 import { formatPhoneNumber } from '../../common/helpers'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
+import LeadTagsDisplay from '../LeadTags/LeadTagsDisplay'
 
 dayjs.extend(relativeTime)
 dayjs.locale('pt-br')
@@ -32,9 +33,10 @@ interface LeadCardProps {
   canRejectLead?: boolean
   isRejectingLead?: boolean
   isAwaitingAcceptance?: boolean
+  onEditTags?: (lead: Lead) => void
 }
 
-const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false }) => {
+const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags }) => {
   const { token } = theme.useToken()
   const {
     attributes,
@@ -271,6 +273,35 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
         </button>
       </div>
 
+      {(lead.tags && lead.tags.length > 0) || onEditTags ? (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            marginBottom: '10px',
+          }}
+        >
+          <LeadTagsDisplay tags={lead.tags ?? []} />
+          {onEditTags && (
+            <button
+              type="button"
+              style={{ ...buttonStyle, flexShrink: 0 }}
+              onClick={(e) => {
+                e.stopPropagation()
+                onEditTags(lead)
+              }}
+              onMouseDown={(e) => e.stopPropagation()}
+              aria-label="Editar tags"
+              title="Editar tags"
+            >
+              <TagIcon size={16} weight="regular" />
+            </button>
+          )}
+        </div>
+      ) : null}
+
       <div style={contentStyle}>
         {lead.phoneNumber && (
           <div style={infoRowStyle}>
@@ -290,7 +321,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
 
         <div style={{ ...metaRowStyle, marginTop: '4px', gap: '6px', flexWrap: 'wrap' }}>
           <span style={sourceBadgeStyle}>
-            {LEAD_SOURCE_LABELS[lead.source]}
+            {getLeadSourceLabel(lead)}
           </span>
           {lead.leadRouletteName && (
             <span style={{

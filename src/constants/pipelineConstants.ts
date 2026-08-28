@@ -9,6 +9,7 @@ export const REQUIRED_STAGE_CODES = {
   LeadRequiresUpdate: 'LEAD_REQUIRES_UPDATE',
   SaleAllowed: 'SALE_ALLOWED',
   SaleInProgress: 'SALE_IN_PROGRESS',
+  LeadLost: 'LEAD_LOST',
 } as const
 
 export type RequiredStageCode = typeof REQUIRED_STAGE_CODES[keyof typeof REQUIRED_STAGE_CODES]

@@ -11,7 +11,7 @@ export const getBrokers = async (): Promise<User[]> => {
   return data
 }
 
-export const createUser = async (user: { name: string; email: string; password: string; profileType: number }) => {
+export const createUser = async (user: { name: string; email: string; password?: string; profileType: number }) => {
   const { data } = await api.post('/user', user)
   return data
 }
@@ -23,4 +23,18 @@ export const updateUser = async (id: string | number, user: { name: string; emai
 
 export const deleteUser = async (id: string | number): Promise<void> => {
   await api.delete(`/user/${id}`)
+}
+
+export const changePassword = async (currentPassword: string, newPassword: string, confirmPassword: string): Promise<{ message: string }> => {
+  const { data } = await api.post<{ message: string }>('/user/change-password', {
+    currentPassword,
+    newPassword,
+    confirmPassword,
+  })
+  return data
+}
+
+export const resendInvite = async (userId: string | number): Promise<{ message: string }> => {
+  const { data } = await api.post<{ message: string }>(`/user/${userId}/resend-invite`, {})
+  return data
 }

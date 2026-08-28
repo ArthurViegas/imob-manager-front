@@ -31,9 +31,10 @@ interface KanbanColumnProps {
   canMoveLeft?: boolean
   canMoveRight?: boolean
   canManageStages?: boolean
+  onEditTags?: (lead: Lead) => void
 }
 
-const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages }) => {
+const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onEditTags }) => {
   const { setNodeRef, isOver } = useDroppable({
     id: stage.id,
   })
@@ -222,6 +223,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
               canRejectLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId}
               isRejectingLead={rejectingLeadId === lead.id}
               isAwaitingAcceptance={stage.order === 0 && !lead.acceptedAt}
+              onEditTags={onEditTags}
             />
           ))}
         </SortableContext>

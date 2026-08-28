@@ -99,3 +99,18 @@ export const updateLeadAnalysis = async (id: string, body: UpdateLeadAnalysisDTO
   return data
 }
 
+export const addTagToLead = async (leadId: string, tagId: string): Promise<Lead> => {
+  const { data } = await api.post<Lead>(`/leads/${leadId}/tags/${tagId}`)
+  return data
+}
+
+export const removeTagFromLead = async (leadId: string, tagId: string): Promise<Lead> => {
+  const { data } = await api.delete<Lead>(`/leads/${leadId}/tags/${tagId}`)
+  return data
+}
+
+export const setLeadTags = async (leadId: string, tagIds: string[]): Promise<Lead> => {
+  const { data } = await api.put<Lead>(`/leads/${leadId}/tags`, { tagIds })
+  return data
+}
+

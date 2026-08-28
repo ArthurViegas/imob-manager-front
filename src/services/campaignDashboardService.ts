@@ -1,0 +1,59 @@
+import api from './api'
+import dayjs from 'dayjs'
+import type {
+  CampaignDashboardFilters,
+  CampaignDashboardOverview,
+  CampaignLeadDetailsPage,
+} from '../types/campaignDashboard'
+
+function buildQueryString(params: CampaignDashboardFilters & { page?: number; pageSize?: number }): string {
+  const query = new URLSearchParams()
+
+  if (params.startDate) {
+    query.append('startDate', dayjs(params.startDate).format('YYYY-MM-DD'))
+  }
+
+  if (params.endDate) {
+    query.append('endDate', dayjs(params.endDate).format('YYYY-MM-DD'))
+  }
+
+  if (params.campaignName) {
+    query.append('campaignName', params.campaignName)
+  }
+
+  if (params.adName) {
+    query.append('adName', params.adName)
+  }
+
+  if (params.page !== undefined) {
+    query.append('page', params.page.toString())
+  }
+
+  if (params.pageSize !== undefined) {
+    query.append('pageSize', params.pageSize.toString())
+  }
+
+  return query.toString()
+}
+
+export const getCampaignDashboardOverview = async (
+  params: CampaignDashboardFilters
+): Promise<CampaignDashboardOverview> => {
+  const qs = buildQueryString(params)
+  const { data } = await api.get<CampaignDashboardOverview>(
+    `/campaigns-dashboard/overview?${qs}`
+  )
+  return data
+}
+
+export const getCampaignLeadDetails = async (
+  params: CampaignDashboardFilters,
+  page: number,
+  pageSize: number
+): Promise<CampaignLeadDetailsPage> => {
+  const qs = buildQueryString({ ...params, page, pageSize })
+  const { data } = await api.get<CampaignLeadDetailsPage>(
+    `/campaigns-dashboard/leads?${qs}`
+  )
+  return data
+}

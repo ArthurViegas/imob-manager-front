@@ -13,6 +13,7 @@ import LeadsManagement from "../App/pages/Management/Leads";
 import SalesKanban from "../App/pages/Sales/SalesKanban";
 import Drive from "../App/pages/Drive/Drive";
 import SalesDashboardPage from "../App/pages/SalesDashboardPage";
+import CampaignDashboardPage from "../App/pages/CampaignDashboardPage";
 
 
 const AppRoutes: RouteType[] = [
@@ -169,6 +170,17 @@ const AppRoutes: RouteType[] = [
                 sidebarProps: {
                     displayText: "Usuários",
                     icon: <Users size={20} weight="regular" />,
+                },
+            },
+            {
+                path: "/administracao/campanhas",
+                state: "administracao.campanhas",
+                element: <CampaignDashboardPage />,
+                group: "GESTÃO",
+                adminOnly: true,
+                sidebarProps: {
+                    displayText: "Campanhas",
+                    icon: <ChartLine size={20} weight="regular" />,
                 },
             },
             {

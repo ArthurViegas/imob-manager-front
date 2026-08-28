@@ -436,6 +436,7 @@ This section contains comprehensive documentation of all implemented features.
 | `LEAD_REQUIRES_UPDATE` | Necessita Atualizar o Lead | Lead (0) | Dragging a lead here opens the lead edit modal; the lead only moves after a successful save |
 | `SALE_ALLOWED` | Permite Gerar Venda | any (null) | The "GERAR VENDA" button is shown when the lead is in this stage |
 | `SALE_IN_PROGRESS` | Em Processo de Venda | any (null) | Lead moves here after a sale is successfully generated |
+| `LEAD_LOST` | Lead Perdido | Lead (0) | Lead is considered lost when moved to a stage with this function; sets `Lead.IsLost` and `Lead.LostAt` |
 | `EM_PROCESSO` | Em Processo | Sale (1) | Newly generated sales land here in the Sale pipeline |
 
 **Default Stages** (auto-seeded per organization for `Lead` pipeline):
@@ -447,7 +448,7 @@ This section contains comprehensive documentation of all implemented features.
 6. Proposta Enviada (optional)
 7. Assinado Construtora → `SALE_ALLOWED` (mandatory)
 8. Em Processo de Venda → `SALE_IN_PROGRESS` (mandatory)
-9. Perdido (optional)
+9. Perdido → `LEAD_LOST` (mandatory)
 10. Aguardando Revisão do Gerente (optional)
 
 **Default Stages** (auto-seeded per organization for `Sale` pipeline):
@@ -482,7 +483,7 @@ Admins can create new `RequiredStageType` catalog entries directly from the Kanb
 - The former `"Nova Etapa"` text button in both Kanban headers was replaced with an **icon-only add button**. Clicking it opens a dropdown with two options: `"Nova Etapa"` (unchanged flow, opens `PipelineStageFormModal`) and `"Nova Função"` (opens `RequiredStageTypeFormModal`).
 - `"Nova Função"` creates a new row in `RequiredStageTypes` via `POST /api/pipeline-stages/required-types`, with `Code`, `Name`, `Description` (all admin-provided, Portuguese), and `PipelineType` (defaults to the pipeline of the screen it was opened from — Lead in `LeadsKanban`, Sale in `SalesKanban` — with an option to make it available to "Qualquer funil").
 - `Code` is normalized server-side to `UPPER_SNAKE_CASE` regardless of how the admin typed it, and must be unique (case-insensitive); duplicates return a controlled `BusinessException`.
-- **Important distinction**: only the 6 system-recognized codes (`LEAD_ENTRY`, `LEAD_ACCEPTED`, `LEAD_REQUIRES_UPDATE`, `SALE_ALLOWED`, `SALE_IN_PROGRESS`, `EM_PROCESSO`) trigger actual backend behavior. A custom function created through this flow (e.g. `TAG_VIP`) is stored and assignable to a stage like any other function, but has **no automatic business behavior** until a developer explicitly wires logic to that code — it behaves as an organizational/decorative flag. This is intentional and must not be silently hidden from the admin.
+- **Important distinction**: only the 7 system-recognized codes (`LEAD_ENTRY`, `LEAD_ACCEPTED`, `LEAD_REQUIRES_UPDATE`, `SALE_ALLOWED`, `SALE_IN_PROGRESS`, `LEAD_LOST`, `EM_PROCESSO`) trigger actual backend behavior. A custom function created through this flow (e.g. `TAG_VIP`) is stored and assignable to a stage like any other function, but has **no automatic business behavior** until a developer explicitly wires logic to that code — it behaves as an organizational/decorative flag. This is intentional and must not be silently hidden from the admin.
 - There is no edit/delete UI for `RequiredStageType` entries yet (create-only); this is a known follow-up if needed later.
 
 **Lead Movement Rules** (all rules use `RequiredStageType.Code`):
@@ -494,6 +495,7 @@ Admins can create new `RequiredStageType` catalog entries directly from the Kanb
 - **Required Update**: When a lead is dragged to the stage with `LEAD_REQUIRES_UPDATE`, the lead update modal opens first. The lead is only moved after a successful save
 - **Sale Generation**: The "GERAR VENDA" button appears on the lead card when the lead is in the stage with `SALE_ALLOWED` and does not yet have a `saleId`
 - **Post-Generation**: After a sale is generated, the lead is moved to the stage with `SALE_IN_PROGRESS`, the new `Sale` is placed on the sale pipeline stage with `EM_PROCESSO`, and the "GERAR VENDA" button disappears
+|- **Lost Tracking**: When a lead is dragged to the stage with `LEAD_LOST`, `Lead.IsLost` is set to `true` and `Lead.LostAt` is set to the current UTC timestamp. Moving the lead to any other stage clears both fields
 
 **Implementation Rules**:
 
@@ -758,6 +760,51 @@ public enum PipelineType
 **Implementation History**:
 - **2026-08-17**: Fixed "GERAR COMISSÃO" Button Not Appearing / Stale Stage After Drag - Replaced hardcoded `pipelineStage.order` checks with name-based matching (`src/utils/pipelineStageHelpers.ts`) for "Assinado Caixa"/"Concluído" detection, since admins can reorder mandatory Sales stages (shifting `order`); fixed `handleDragEnd` optimistic update to also refresh the full `pipelineStage` object (not just `pipelineStageId`) so stage-dependent UI updates immediately after a drag; added a guard in `handleDragEnd` preventing sales from being dropped directly into "Concluído" (only reachable via the commission-generation flow). See "Commission Generation Trigger & Stage Locking" above for details.
 
+
+### Campaign & Ad Analytics Dashboard
+
+**Overview**: Administrative dashboard for measuring lead performance by marketing campaign and advertisement. Uses campaign/ad fields already received through the Make webhook integration (`CampaignId`, `CampaignName`, `AdId`, `AdName`, `FormId`) and the `LEAD_LOST` stage function to compute conversion and loss metrics.
+
+**Business Rules**:
+- Dashboard is available only to `ADMIN` users.
+- Leads are grouped by `CampaignName` and `AdName` for aggregation.
+- `converted` is defined as a lead with `SaleId` populated.
+- `lost` is defined as a lead with `IsLost = true` (set when the lead is in a `LEAD_LOST` stage).
+- Conversion rate = `converted / totalLeads * 100`.
+- Filters by period (start/end date), campaign name, and ad name; name filters use case-insensitive `ILIKE`.
+- Leads without `CampaignName`/`AdName` are excluded from campaign/ad aggregations.
+- Lead details are paginated separately from the overview.
+
+**Entities**:
+- `Lead`: Campaign and ad data stored in `CampaignId`, `CampaignName`, `AdId`, `AdName`, `FormId`. Lost tracking in `IsLost` and `LostAt`.
+
+**API Endpoints**:
+- `GET /api/campaigns-dashboard/overview` - Returns KPIs, campaign aggregation, ad aggregation.
+- `GET /api/campaigns-dashboard/leads` - Returns paginated lead details.
+
+**Access Control**:
+- `ADMIN` only.
+
+**Frontend Components**:
+- `CampaignDashboardPage` at `/administracao/campanhas`.
+- `CampaignDashboardHeader` with period, campaign, and ad filters.
+- `CampaignDashboardKPIGrid` for top-level metrics.
+- `CampaignMetricsTable` for campaign aggregation.
+- `AdMetricsTable` for ad aggregation.
+- `CampaignLeadDetailsTable` for paginated lead details.
+
+**RequiredStageTypes**:
+- `LEAD_LOST` must exist and be assigned to the "Perdido" lead pipeline stage. Seed via `SQL/20260827_AddLeadLostStageType.sql`.
+
+**Database Changes**:
+- `Leads.IsLost` (boolean, NOT NULL, default false).
+- `Leads.LostAt` (timestamp with time zone, nullable).
+- Indexes on `CampaignName`, `AdName`, `SaleId`, `IsLost`.
+
+**Implementation Notes**:
+- No separate Campaign/Ad entities; fields remain on `Lead`.
+- Make webhook should send `source` as text (`"fb"`, `"ig"`, etc.).
+- Backend `MoveToStageAsync` toggles `IsLost` based on the target stage's `RequiredStageType.Code`.
 
 ### Multiple Lead Roulettes
 

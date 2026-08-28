@@ -54,21 +54,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setLoading(false)
   }, [])
 
+  const resolveTenantSlug = (override?: string): string => {
+    return override ?? detectedTenantSlug ?? tenant?.organizationSlug ?? 'portal'
+  }
+
+  const applyAuthResponse = (response: AuthResponse) => {
+    setUser(response.user)
+    setToken(response.token)
+    setTenant(response.tenant)
+    setAuthenticated(true)
+    localStorage.setItem('user', JSON.stringify(response.user))
+    localStorage.setItem('token', response.token)
+    localStorage.setItem('tenant', JSON.stringify(response.tenant))
+  }
+
   const login = async (email: string, password: string, tenantSlugOverride?: string) => {
     setLoading(true)
     try {
-      const payloadTenant = tenantSlugOverride ?? detectedTenantSlug
-      if (!payloadTenant && !tenant?.organizationSlug) {
-        throw new Error('Tenant não identificado. Informe o slug manualmente.')
-      }
-      const res: AuthResponse = await authService.login({ tenantSlug: payloadTenant ?? tenant?.organizationSlug ?? '', email, password })
-      setUser(res.user)
-      setToken(res.token)
-      setTenant(res.tenant)
-      setAuthenticated(true)
-      localStorage.setItem('user', JSON.stringify(res.user))
-      localStorage.setItem('token', res.token)
-      localStorage.setItem('tenant', JSON.stringify(res.tenant))
+      const payloadTenant = resolveTenantSlug(tenantSlugOverride)
+      const res: AuthResponse = await authService.login({ tenantSlug: payloadTenant, email, password })
+      applyAuthResponse(res)
     } finally {
       setLoading(false)
     }

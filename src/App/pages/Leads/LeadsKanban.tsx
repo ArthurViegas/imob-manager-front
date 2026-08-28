@@ -4,16 +4,18 @@ import { arrayMove } from '@dnd-kit/sortable'
 import { Input, Select, Button, Modal, Tag, Spin, theme, Row, Col, Typography, Dropdown, Tooltip, type MenuProps } from 'antd'
 import { MagnifyingGlass, Funnel, Plus, User as UserIcon, Briefcase, CurrencyDollar, Building, House, ArrowRight, Tag as TagIcon } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
-import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS } from '../../../types/lead'
+import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS, getLeadSourceLabel } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
-import { getLeads, moveLeadToStage, convertLeadToCustomer, generateSaleFromLead, updateLead, acceptLead, rejectLead, type GenerateSaleDTO } from '../../../services/leadService'
+import { getLeads, moveLeadToStage, convertLeadToCustomer, generateSaleFromLead, updateLead, acceptLead, rejectLead, setLeadTags, type GenerateSaleDTO } from '../../../services/leadService'
 import type { RequiredStageType } from '../../../types/requiredStageType'
 import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages, createRequiredStageType } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
 import { getUsers } from '../../../services/userService'
 import { getCompanies, Company } from '../../../services/companyService'
 import { getProperties, Property } from '../../../services/propertyService'
+import { getTags, createTag, updateTag, deleteTag } from '../../../services/tagService'
+import type { Tag as TagModel } from '../../../types/tag'
 import InputMoney from '../../components/inputs/inputMoney/InputMoney'
 import { ProfileType, type User } from '../../../types/auth'
 import KanbanColumn from '../../components/KanbanColumn/KanbanColumn'
@@ -22,6 +24,8 @@ import LeadFormModal from '../../components/modais/LeadFormModal'
 import LeadConversionModal from '../../components/modais/LeadConversionModal'
 import PipelineStageFormModal from '../../components/modais/PipelineStageFormModal'
 import RequiredStageTypeFormModal from '../../components/modais/RequiredStageTypeFormModal'
+import LeadTagsModal from '../../components/modais/LeadTagsModal'
+import TagManagementModal from '../../components/modais/TagManagementModal'
 import FormSectionCard from '../../components/forms/FormSectionCard'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useAuth } from '../../../contexts/AuthContext'
@@ -64,6 +68,12 @@ const LeadsKanban: React.FC = () => {
   const [requiredStageTypeModalOpen, setRequiredStageTypeModalOpen] = useState(false)
   const [savingRequiredStageType, setSavingRequiredStageType] = useState(false)
   const [pendingStageChange, setPendingStageChange] = useState<{ leadId: string; targetStageId: string } | null>(null)
+  const [tags, setTags] = useState<TagModel[]>([])
+  const [tagsModalOpen, setTagsModalOpen] = useState(false)
+  const [leadForTags, setLeadForTags] = useState<Lead | null>(null)
+  const [savingLeadTags, setSavingLeadTags] = useState(false)
+  const [tagManagementModalOpen, setTagManagementModalOpen] = useState(false)
+  const [savingTag, setSavingTag] = useState(false)
 
   // Configure sensors to prevent micro-drags from clicks
   const sensors = useSensors(
@@ -276,12 +286,22 @@ const LeadsKanban: React.FC = () => {
   }
 
 
+  const loadTags = async () => {
+    try {
+      const data = await getTags()
+      setTags(data)
+    } catch (error) {
+      console.error('Error loading tags:', error)
+    }
+  }
+
   useEffect(() => {
     loadLeads()
     loadStages()
     loadRequiredStageTypes()
     loadBrokers()
     loadSaleData()
+    loadTags()
   }, [])
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -403,6 +423,65 @@ const LeadsKanban: React.FC = () => {
   const handleEdit = (lead: Lead) => {
     setEditingLead(lead)
     setEditModalOpen(true)
+  }
+
+  const handleEditTags = (lead: Lead) => {
+    setLeadForTags(lead)
+    setTagsModalOpen(true)
+  }
+
+  const handleSubmitLeadTags = async (tagIds: string[]) => {
+    if (!leadForTags) return
+    setSavingLeadTags(true)
+    try {
+      await setLeadTags(leadForTags.id, tagIds)
+      ui.success('Tags atualizadas com sucesso')
+      setTagsModalOpen(false)
+      setLeadForTags(null)
+      await loadLeads()
+    } catch (error) {
+      ui.error('Erro ao atualizar as tags do lead')
+    } finally {
+      setSavingLeadTags(false)
+    }
+  }
+
+  const handleCreateTag = async (name: string, color: string, description?: string) => {
+    setSavingTag(true)
+    try {
+      await createTag(name, color, description)
+      ui.success('Tag criada com sucesso')
+      await loadTags()
+    } catch (error) {
+      ui.error('Erro ao criar tag. Verifique se o nome já está em uso.')
+    } finally {
+      setSavingTag(false)
+    }
+  }
+
+  const handleUpdateTag = async (id: string, name: string, color: string, description?: string) => {
+    setSavingTag(true)
+    try {
+      await updateTag(id, name, color, description)
+      ui.success('Tag atualizada com sucesso')
+      await loadTags()
+      await loadLeads()
+    } catch (error) {
+      ui.error('Erro ao atualizar tag. Verifique se o nome já está em uso.')
+    } finally {
+      setSavingTag(false)
+    }
+  }
+
+  const handleDeleteTag = async (id: string) => {
+    try {
+      await deleteTag(id)
+      ui.success('Tag removida com sucesso')
+      await loadTags()
+      await loadLeads()
+    } catch (error) {
+      ui.error('Erro ao remover tag')
+    }
   }
 
   const canConvert = (lead: Lead) => {
@@ -648,6 +727,17 @@ const LeadsKanban: React.FC = () => {
           </Button>
 
           {user?.profileType === ProfileType.ADMIN && (
+            <Tooltip title="Gerenciar Tags">
+              <Button
+                icon={<TagIcon size={18} weight="regular" />}
+                onClick={() => setTagManagementModalOpen(true)}
+                style={buttonStyle}
+                aria-label="Gerenciar tags"
+              />
+            </Tooltip>
+          )}
+
+          {user?.profileType === ProfileType.ADMIN && (
             <Dropdown menu={{ items: addStageMenuItems, onClick: handleAddStageMenuClick }} trigger={['click']} placement="bottomRight">
               <Tooltip title="Adicionar">
                 <Button
@@ -693,6 +783,7 @@ const LeadsKanban: React.FC = () => {
               canMoveLeft={index > 0}
               canMoveRight={index < stages.length - 1}
               canManageStages={user?.profileType === ProfileType.ADMIN}
+              onEditTags={handleEditTags}
             />
           ))}
 
@@ -711,6 +802,7 @@ const LeadsKanban: React.FC = () => {
               resolveBrokerName={resolveBrokerName}
               currentUserId={user?.id}
               canManageStages={false}
+              onEditTags={handleEditTags}
             />
           )}
 
@@ -737,6 +829,9 @@ const LeadsKanban: React.FC = () => {
           <Button key="cancel" onClick={() => setDetailsModalOpen(false)}>
             Fechar
           </Button>,
+          <Button key="tags" onClick={() => handleEditTags(selectedLead!)}>
+            Editar Tags
+          </Button>,
           <Button key="edit" type="primary" onClick={() => handleEdit(selectedLead!)}>
             Editar
           </Button>,
@@ -748,6 +843,26 @@ const LeadsKanban: React.FC = () => {
       >
         {selectedLead && (
           <>
+            <FormSectionCard
+              icon={<TagIcon size={16} />}
+              title="Tags"
+              color="#13C2C2"
+            >
+              {selectedLead.tags && selectedLead.tags.length > 0 ? (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {selectedLead.tags.map((tag) => (
+                    <Tag key={tag.id} color={tag.color} title={tag.description}>
+                      {tag.name}
+                    </Tag>
+                  ))}
+                </div>
+              ) : (
+                <Typography.Text type="secondary" style={{ fontSize: '13px' }}>
+                  Nenhuma tag atribuída a este lead.
+                </Typography.Text>
+              )}
+            </FormSectionCard>
+
             <FormSectionCard
               icon={<UserIcon size={16} />}
               title="Informações Pessoais"
@@ -779,7 +894,7 @@ const LeadsKanban: React.FC = () => {
                   <div>
                     <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Origem</Typography.Text>
                     <div style={{ marginTop: '4px' }}>
-                      <Tag color="orange">{LEAD_SOURCE_LABELS[selectedLead.source]}</Tag>
+                      <Tag color="orange">{getLeadSourceLabel(selectedLead)}</Tag>
                     </div>
                   </div>
                 </Col>
@@ -1079,6 +1194,33 @@ const LeadsKanban: React.FC = () => {
         pipelineType={PipelineType.Lead}
         onCancel={() => setRequiredStageTypeModalOpen(false)}
         onSubmit={handleRequiredStageTypeFormSubmit}
+      />
+
+      <LeadTagsModal
+        open={tagsModalOpen}
+        lead={leadForTags}
+        tags={tags}
+        submitting={savingLeadTags}
+        canManageTags={user?.profileType === ProfileType.ADMIN}
+        onCancel={() => {
+          setTagsModalOpen(false)
+          setLeadForTags(null)
+        }}
+        onSubmit={handleSubmitLeadTags}
+        onManageTags={() => {
+          setTagsModalOpen(false)
+          setTagManagementModalOpen(true)
+        }}
+      />
+
+      <TagManagementModal
+        open={tagManagementModalOpen}
+        tags={tags}
+        submitting={savingTag}
+        onCancel={() => setTagManagementModalOpen(false)}
+        onCreate={handleCreateTag}
+        onUpdate={handleUpdateTag}
+        onDelete={handleDeleteTag}
       />
     </div>
   )

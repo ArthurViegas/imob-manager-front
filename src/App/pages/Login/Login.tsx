@@ -7,6 +7,7 @@ import { useAuth } from '../../../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { Toaster, toast } from 'react-hot-toast'
 import { useThemeMode } from '../../../contexts/ThemeContext'
+import * as authService from '../../../services/authService'
 
 const backgroundImage = 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80'
 
@@ -14,9 +15,12 @@ const Login: React.FC = () => {
   const { token } = theme.useToken()
   const muiTheme = useTheme()
   const isTabletDown = useMediaQuery(muiTheme.breakpoints.down('md'))
-  const { login, loading } = useAuth()
+  const { login, loading, detectedTenantSlug } = useAuth()
   const [modalOpen, setModalOpen] = useState(false)
   const [recoverLoading, setRecoverLoading] = useState(false)
+  const [recoverStep, setRecoverStep] = useState<'email' | 'reset'>('email')
+  const [recoverEmail, setRecoverEmail] = useState('')
+  const [recoverTenantSlug, setRecoverTenantSlug] = useState(detectedTenantSlug || 'portal')
   const { mode } = useThemeMode()
   const navigate = useNavigate()
   const cardRadius = muiTheme.spacing(muiTheme.shape.borderRadius as number * 3)
@@ -42,19 +46,65 @@ const Login: React.FC = () => {
     }
   }
 
-  const handleForgot = () => setModalOpen(true)
+  const handleForgot = () => {
+    setModalOpen(true)
+    setRecoverStep('email')
+    setRecoverEmail('')
+  }
 
-  const handleRecover = async (values: { email: string }) => {
+  const handleRequestReset = async (values: { email: string; tenantSlug?: string }) => {
     setRecoverLoading(true)
-    // Simule chamada de API
-    setTimeout(() => {
-      setRecoverLoading(false)
-      setModalOpen(false)
-      toast('Se o e-mail existir, você receberá instruções para recuperar sua senha.', {
-        duration: 2600,
-        icon: '✉️',
+    try {
+      const tenantSlug = values.tenantSlug?.trim() || detectedTenantSlug || 'portal'
+      await authService.requestPasswordReset({
+        email: values.email,
+        tenantSlug,
       })
-    }, 1500)
+      setRecoverEmail(values.email)
+      setRecoverTenantSlug(tenantSlug)
+      setRecoverStep('reset')
+      toast.success('Código de redefinição enviado para seu e-mail!', {
+        duration: 2600,
+      })
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro ao solicitar redefinição de senha.', {
+        duration: 2600,
+      })
+    } finally {
+      setRecoverLoading(false)
+    }
+  }
+
+  const handleResetPassword = async (values: { code: string; newPassword: string; confirmPassword: string }) => {
+    setRecoverLoading(true)
+    try {
+      const response = await authService.resetPassword({
+        email: recoverEmail,
+        code: values.code,
+        newPassword: values.newPassword,
+        confirmPassword: values.confirmPassword,
+      })
+      
+      // Apply auth response
+      localStorage.setItem('user', JSON.stringify(response.user))
+      localStorage.setItem('token', response.token)
+      localStorage.setItem('tenant', JSON.stringify(response.tenant))
+      
+      setModalOpen(false)
+      toast.success('Senha redefinida com sucesso! Você será redirecionado.', {
+        duration: 2600,
+      })
+      
+      setTimeout(() => {
+        window.location.href = '/'
+      }, 1000)
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro ao redefinir senha.', {
+        duration: 2600,
+      })
+    } finally {
+      setRecoverLoading(false)
+    }
   }
 
   return (
@@ -236,43 +286,103 @@ const Login: React.FC = () => {
       </Box>
       <Modal
         open={modalOpen}
-        title="Recuperar senha"
+        title={recoverStep === 'email' ? 'Recuperar senha' : 'Redefinir senha'}
         onCancel={() => setModalOpen(false)}
         footer={null}
         centered
         destroyOnClose
       >
-        <Form layout="vertical" onFinish={handleRecover}>
-          <Form.Item
-            label="Informe seu e-mail"
-            name="email"
-            rules={[
-              { required: true, message: 'Digite seu e-mail!' },
-              { type: 'email', message: 'Digite um e-mail válido!' },
-            ]}
-          >
-            <Input placeholder="E-mail cadastrado" />
-          </Form.Item>
-          <Form.Item>
-            <AntButton
-              type="primary"
-              htmlType="submit"
-              loading={recoverLoading}
-              block
-              style={{
-                background: '#18191a',
-                border: 'none',
-                color: '#fff',
-                fontWeight: 600,
-                letterSpacing: 1,
-                borderRadius: 6,
-                height: 44,
-              }}
+        {recoverStep === 'email' ? (
+          <Form layout="vertical" onFinish={handleRequestReset}>
+            <Form.Item
+              label="E-mail *"
+              name="email"
+              rules={[
+                { required: true, message: 'Digite seu e-mail!' },
+                { type: 'email', message: 'Digite um e-mail válido!' },
+              ]}
             >
-              Enviar instruções
-            </AntButton>
-          </Form.Item>
-        </Form>
+              <Input placeholder="E-mail cadastrado" />
+            </Form.Item>
+            <Form.Item
+              label="Tenant (opcional)"
+              name="tenantSlug"
+              initialValue={detectedTenantSlug || 'portal'}
+            >
+              <Input placeholder="portal" />
+            </Form.Item>
+            <Form.Item style={{ marginBottom: 0 }}>
+              <AntButton
+                type="primary"
+                htmlType="submit"
+                loading={recoverLoading}
+                block
+                style={{
+                  borderRadius: token.borderRadiusLG,
+                  fontWeight: 600,
+                  height: 44,
+                }}
+              >
+                Enviar código
+              </AntButton>
+            </Form.Item>
+          </Form>
+        ) : (
+          <Form layout="vertical" onFinish={handleResetPassword}>
+            <Form.Item
+              label="Código de redefinição *"
+              name="code"
+              rules={[
+                { required: true, message: 'Digite o código!' },
+                { pattern: /^\d{6}$/, message: 'Código deve ter 6 dígitos!' },
+              ]}
+            >
+              <Input placeholder="000000" maxLength={6} />
+            </Form.Item>
+            <Form.Item
+              label="Nova senha *"
+              name="newPassword"
+              rules={[
+                { required: true, message: 'Digite a nova senha!' },
+                { min: 6, message: 'Senha deve ter no mínimo 6 caracteres!' },
+              ]}
+            >
+              <Input.Password placeholder="Nova senha" />
+            </Form.Item>
+            <Form.Item
+              label="Confirmar senha *"
+              name="confirmPassword"
+              rules={[
+                { required: true, message: 'Confirme a senha!' },
+                ({ getFieldValue }) => ({
+                  validator(_, value) {
+                    if (!value || getFieldValue('newPassword') === value) {
+                      return Promise.resolve()
+                    }
+                    return Promise.reject(new Error('As senhas não correspondem!'))
+                  },
+                }),
+              ]}
+            >
+              <Input.Password placeholder="Confirmar senha" />
+            </Form.Item>
+            <Form.Item style={{ marginBottom: 0 }}>
+              <AntButton
+                type="primary"
+                htmlType="submit"
+                loading={recoverLoading}
+                block
+                style={{
+                  borderRadius: token.borderRadiusLG,
+                  fontWeight: 600,
+                  height: 44,
+                }}
+              >
+                Redefinir senha
+              </AntButton>
+            </Form.Item>
+          </Form>
+        )}
       </Modal>
     </>
   )

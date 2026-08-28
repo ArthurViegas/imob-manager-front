@@ -1,4 +1,5 @@
 import type { RequiredStageType } from './requiredStageType'
+import type { Tag } from './tag'
 
 export enum LeadSource {
   Unknown = 0,
@@ -32,6 +33,7 @@ export interface Lead {
   phoneNumber?: string
   email?: string
   source: LeadSource
+  sourceRaw?: string
   status: LeadStatus
   pipelineStageId: string
   pipelineStageName?: string
@@ -71,6 +73,9 @@ export interface Lead {
   leadReceivedDate?: string
   // Analysis Completion timestamp
   analysisCompletedAt?: string
+  // Lost lead tracking
+  isLost: boolean
+  lostAt?: string
   // Pipeline stage information
   pipelineStage?: {
     id: string
@@ -82,6 +87,8 @@ export interface Lead {
   // Lead roulette information
   leadRouletteId?: string
   leadRouletteName?: string
+  // Tags/flags assigned to this lead (e.g. "Condicionado", "Pendência Doc")
+  tags?: Tag[]
 }
 
 export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
@@ -93,6 +100,17 @@ export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
   [LeadSource.WalkIn]: 'Visita ao escritório',
   [LeadSource.WhatsApp]: 'WhatsApp',
   [LeadSource.Other]: 'Outro',
+}
+
+// When the source couldn't be mapped to a known LeadSource (Other/Unknown),
+// show the raw string received from the integration (e.g. "fb_ads") instead
+// of the generic label, so unmapped aliases are visible in the UI.
+export function getLeadSourceLabel(lead: Pick<Lead, 'source' | 'sourceRaw'>): string {
+  const isUnmapped = lead.source === LeadSource.Other || lead.source === LeadSource.Unknown
+  if (isUnmapped && lead.sourceRaw) {
+    return lead.sourceRaw
+  }
+  return LEAD_SOURCE_LABELS[lead.source]
 }
 
 export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {

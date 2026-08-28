@@ -185,6 +185,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         status: initialValues.status,
         visitScheduled: initialValues.visitScheduled,
         pipelineStageId: initialValues.pipelineStageId,
+        isLost: initialValues.isLost,
+        lostAt: initialValues.lostAt,
       })
 
       // Update analysis fields

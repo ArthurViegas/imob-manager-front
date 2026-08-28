@@ -1,5 +1,7 @@
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import LoginPage from "../App/pages/Login/Login";
+import PrimeiroAcesso from "../App/pages/PrimeiroAcesso/PrimeiroAcesso";
+import AlterarSenha from "../App/pages/Profile/AlterarSenha";
 import { routes } from ".";
 import MainLayout from "../App/layout/MainLayout";
 import { ToastContainer } from "react-toastify";
@@ -89,6 +91,7 @@ function Router() {
             <ToastContainer />
             <Routes>
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/primeiro-acesso" element={<PrimeiroAcesso />} />
 
               <Route path="/" element={
                 <Private>
@@ -97,6 +100,12 @@ function Router() {
               }>
                 {routes}
               </Route>
+              
+              <Route path="/alterar-senha" element={
+                <Private>
+                  <AlterarSenha />
+                </Private>
+              } />
             </Routes>
           </AuthProvider>
         </AntdConfigBridge>
