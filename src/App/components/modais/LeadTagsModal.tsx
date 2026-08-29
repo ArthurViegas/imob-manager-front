@@ -55,8 +55,7 @@ const LeadTagsModal: React.FC<LeadTagsModalProps> = ({
       ]}
     >
       <div style={{ marginBottom: '4px', fontSize: '12px', color: 'var(--app-base-text)', opacity: 0.7 }}>
-        Marque este lead com tags para sinalizar situações específicas (ex: "Condicionado", "Pendência Doc")
-        sem precisar movê-lo de etapa no funil.
+        Marque este lead com tags para sinalizar situações específicas (ex: "Condicionado", "Pendência Doc").
       </div>
 
       {tags.length === 0 ? (
