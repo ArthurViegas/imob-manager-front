@@ -4,6 +4,7 @@
  * Estrutura consolidada com:
  * - KPIs principais
  * - Agregações por campanha
+ * - Agregações por conjunto de anúncios
  * - Agregações por anúncio
  * - Detalhes paginados de leads
  */
@@ -12,12 +13,14 @@ export interface CampaignDashboardFilters {
   startDate: Date | null
   endDate: Date | null
   campaignName?: string
+  adSetName?: string
   adName?: string
   organizationId?: string
 }
 
 export interface CampaignDashboardKPI {
   totalCampaigns: number
+  totalAdSets: number
   totalAds: number
   totalLeads: number
   convertedLeads: number
@@ -33,8 +36,18 @@ export interface CampaignMetric {
   conversionRate: number
 }
 
+export interface AdSetMetric {
+  adSetName: string
+  campaignName: string
+  totalLeads: number
+  convertedLeads: number
+  lostLeads: number
+  conversionRate: number
+}
+
 export interface AdMetric {
   adName: string
+  adSetName: string
   campaignName: string
   totalLeads: number
   convertedLeads: number
@@ -50,6 +63,7 @@ export interface LeadCampaignDetail {
   source: number
   sourceRaw?: string
   campaignName?: string
+  adSetName?: string
   adName?: string
   formId?: string
   saleId?: string
@@ -69,6 +83,7 @@ export interface CampaignLeadDetailsPage {
 export interface CampaignDashboardOverview {
   kpis: CampaignDashboardKPI
   campaignAggregation: CampaignMetric[]
+  adSetAggregation: AdSetMetric[]
   adAggregation: AdMetric[]
   chartDescriptions?: Record<string, string>
 }

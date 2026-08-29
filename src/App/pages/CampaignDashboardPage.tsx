@@ -1,16 +1,27 @@
 import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Navigate } from 'react-router-dom'
-import { Alert, Spin } from 'antd'
+import { Alert, Button, Spin } from 'antd'
+import { ReloadOutlined } from '@ant-design/icons'
 import { useAuth } from '../../contexts/AuthContext'
 import { getCampaignDashboardOverview, getCampaignLeadDetails } from '../../services/campaignDashboardService'
 import type { CampaignDashboardFilters } from '../../types/campaignDashboard'
 import { ProfileType } from '../../types/auth'
+import { PageHeader } from '../components/management'
 import CampaignDashboardHeader from '../components/dashboards/CampaignDashboard/CampaignDashboardHeader'
 import CampaignDashboardKPIGrid from '../components/dashboards/CampaignDashboard/CampaignDashboardKPIGrid'
 import CampaignMetricsTable from '../components/dashboards/CampaignDashboard/CampaignMetricsTable'
+import AdSetMetricsTable from '../components/dashboards/CampaignDashboard/AdSetMetricsTable'
 import AdMetricsTable from '../components/dashboards/CampaignDashboard/AdMetricsTable'
 import CampaignLeadDetailsTable from '../components/dashboards/CampaignDashboard/CampaignLeadDetailsTable'
+
+const DEFAULT_FILTERS: CampaignDashboardFilters = {
+  startDate: null,
+  endDate: null,
+  campaignName: '',
+  adSetName: '',
+  adName: '',
+}
 
 const CampaignDashboardPage: React.FC = () => {
   const { user, authenticated } = useAuth()
@@ -19,32 +30,35 @@ const CampaignDashboardPage: React.FC = () => {
     return <Navigate to="/" replace />
   }
 
-  const [filters, setFilters] = useState<CampaignDashboardFilters>({
-    startDate: null,
-    endDate: null,
-    campaignName: '',
-    adName: '',
+  const [pendingFilters, setPendingFilters] = useState<CampaignDashboardFilters>({
+    ...DEFAULT_FILTERS,
+    organizationId: user?.organizationId || '',
+  })
+  const [appliedFilters, setAppliedFilters] = useState<CampaignDashboardFilters>({
+    ...DEFAULT_FILTERS,
+    organizationId: user?.organizationId || '',
   })
 
   const [leadDetailsPage, setLeadDetailsPage] = useState({ page: 1, pageSize: 20 })
 
-  const { data, isLoading, error, isFetching, refetch } = useQuery({
+  const {
+    data,
+    isLoading,
+    error,
+    isFetching,
+    refetch,
+  } = useQuery({
     queryKey: [
       'campaign-dashboard',
-      filters.startDate,
-      filters.endDate,
-      filters.campaignName,
-      filters.adName,
+      appliedFilters.startDate,
+      appliedFilters.endDate,
+      appliedFilters.campaignName,
+      appliedFilters.adSetName,
+      appliedFilters.adName,
       user?.organizationId,
     ],
     queryFn: () =>
-      getCampaignDashboardOverview({
-        startDate: filters.startDate,
-        endDate: filters.endDate,
-        campaignName: filters.campaignName,
-        adName: filters.adName,
-        organizationId: user?.organizationId || '',
-      }),
+      getCampaignDashboardOverview(appliedFilters),
     staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
     retry: 2,
@@ -58,23 +72,18 @@ const CampaignDashboardPage: React.FC = () => {
   } = useQuery({
     queryKey: [
       'campaign-dashboard-leads',
-      filters.startDate,
-      filters.endDate,
-      filters.campaignName,
-      filters.adName,
+      appliedFilters.startDate,
+      appliedFilters.endDate,
+      appliedFilters.campaignName,
+      appliedFilters.adSetName,
+      appliedFilters.adName,
       leadDetailsPage.page,
       leadDetailsPage.pageSize,
       user?.organizationId,
     ],
     queryFn: () =>
       getCampaignLeadDetails(
-        {
-          startDate: filters.startDate,
-          endDate: filters.endDate,
-          campaignName: filters.campaignName,
-          adName: filters.adName,
-          organizationId: user?.organizationId || '',
-        },
+        appliedFilters,
         leadDetailsPage.page,
         leadDetailsPage.pageSize
       ),
@@ -84,6 +93,18 @@ const CampaignDashboardPage: React.FC = () => {
     retryDelay: 1000,
     enabled: !!authenticated && !!user?.organizationId,
   })
+
+  const handleSearch = () => {
+    setAppliedFilters(pendingFilters)
+    setLeadDetailsPage({ page: 1, pageSize: 20 })
+  }
+
+  const handleClear = () => {
+    const reset = { ...DEFAULT_FILTERS, organizationId: user?.organizationId || '' }
+    setPendingFilters(reset)
+    setAppliedFilters(reset)
+    setLeadDetailsPage({ page: 1, pageSize: 20 })
+  }
 
   const handlePageChange = (page: number, pageSize: number) => {
     setLeadDetailsPage({ page, pageSize })
@@ -112,11 +133,21 @@ const CampaignDashboardPage: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
+      <PageHeader
+        title="Dashboard de Campanhas"
+        extra={
+          <Button icon={<ReloadOutlined />} onClick={() => refetch()} loading={isFetching}>
+            Atualizar
+          </Button>
+        }
+      />
+
       <CampaignDashboardHeader
-        filters={filters}
-        onFiltersChange={setFilters}
-        onRefresh={() => refetch()}
-        refreshing={isFetching}
+        pendingFilters={pendingFilters}
+        onPendingFiltersChange={setPendingFilters}
+        onSearch={handleSearch}
+        onClear={handleClear}
+        loading={isFetching}
       />
 
       {data && (
@@ -131,6 +162,14 @@ const CampaignDashboardPage: React.FC = () => {
           items={data.campaignAggregation}
           loading={isFetching}
           description={data.chartDescriptions?.campaignAggregation}
+        />
+      )}
+
+      {data && (
+        <AdSetMetricsTable
+          items={data.adSetAggregation}
+          loading={isFetching}
+          description={data.chartDescriptions?.adSetAggregation}
         />
       )}
 

@@ -21,6 +21,10 @@ function buildQueryString(params: CampaignDashboardFilters & { page?: number; pa
     query.append('campaignName', params.campaignName)
   }
 
+  if (params.adSetName) {
+    query.append('adSetName', params.adSetName)
+  }
+
   if (params.adName) {
     query.append('adName', params.adName)
   }

@@ -179,7 +179,7 @@ const AppRoutes: RouteType[] = [
                 group: "GESTÃO",
                 adminOnly: true,
                 sidebarProps: {
-                    displayText: "Campanhas",
+                    displayText: "Dashboard de Campanhas",
                     icon: <ChartLine size={20} weight="regular" />,
                 },
             },

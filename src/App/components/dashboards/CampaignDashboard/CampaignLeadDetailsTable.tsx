@@ -54,6 +54,12 @@ const CampaignLeadDetailsTable: React.FC<CampaignLeadDetailsTableProps> = ({
       render: (value?: string) => <span style={{ color: token.colorTextSecondary }}>{value ?? '-'}</span>,
     },
     {
+      title: 'Conjunto de Anúncios',
+      dataIndex: 'adSetName',
+      key: 'adSetName',
+      render: (value?: string) => <span style={{ color: token.colorTextSecondary }}>{value ?? '-'}</span>,
+    },
+    {
       title: 'Anúncio',
       dataIndex: 'adName',
       key: 'adName',
@@ -98,7 +104,7 @@ const CampaignLeadDetailsTable: React.FC<CampaignLeadDetailsTableProps> = ({
             showTotal: (total) => `Total: ${total}`,
           }}
           size="small"
-          scroll={{ x: 800 }}
+          scroll={{ x: 1000 }}
         />
       )}
     </Card>
