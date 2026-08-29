@@ -62,11 +62,7 @@ const UsersManagement: React.FC = () => {
         ui.success('Usuário atualizado com sucesso!')
       } else {
         await createUser(values)
-        if (!values.password) {
-          ui.success('Usuário cadastrado! Um convite foi enviado por e-mail.')
-        } else {
-          ui.success('Usuário cadastrado com sucesso!')
-        }
+        ui.success('Convite enviado com sucesso!')
       }
       setModalOpen(false)
       setEditingUser(null)
@@ -222,7 +218,10 @@ const UsersManagement: React.FC = () => {
       dataIndex: 'status',
       key: 'status',
       render: (status: boolean) => (
-        <StatusBadge status={status ? 'active' : 'inactive'} />
+        <StatusBadge
+          status={status ? 'active' : 'pending'}
+          text={status ? 'Ativo' : 'Aguardando convite'}
+        />
       ),
     },
   ]
@@ -355,8 +354,8 @@ const UsersManagement: React.FC = () => {
       {filteredUsers.length === 0 && !loading ? (
         <EmptyState
           title="Nenhum usuário encontrado"
-          description="Comece cadastrando seu primeiro usuário."
-          actionLabel="+ Novo Usuário"
+          description="Comece convidando seu primeiro usuário."
+          actionLabel="+ Convidar Usuário"
           onActionClick={handleOpenModal}
         />
       ) : (
@@ -373,11 +372,11 @@ const UsersManagement: React.FC = () => {
         />
       )}
       <Modal
-        title={editingUser ? 'Editar Usuário' : 'Cadastrar Usuário'}
+        title={editingUser ? 'Editar Usuário' : 'Enviar Convite'}
         open={modalOpen}
         onCancel={() => { setModalOpen(false); setEditingUser(null); }}
         onOk={() => form.submit()}
-        okText={editingUser ? 'Salvar' : 'Cadastrar'}
+        okText={editingUser ? 'Salvar' : 'Enviar Convite'}
         cancelText="Cancelar"
       >
         <Form form={form} layout="vertical" onFinish={handleCreateUser}>
@@ -398,7 +397,7 @@ const UsersManagement: React.FC = () => {
 
       {authUser?.profileType === ProfileType.ADMIN && (
         <FloatingActionButton
-          label="Cadastrar Usuário"
+          label="Convidar Usuário"
           onClick={handleOpenModal}
           position="absolute"
           bottom={24}
