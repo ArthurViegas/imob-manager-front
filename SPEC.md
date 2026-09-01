@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-08-17T00:00:00Z
-**Version**: 1.3.0
+**Last Updated**: 2026-08-31T00:00:00Z
+**Version**: 1.4.0
 **Status**: Active
-**Last Synced**: 2026-08-17T00:00:00Z
+**Last Synced**: 2026-08-31T00:00:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-08-17T00:00:00Z
+**Last Synced**: 2026-08-31T00:00:00Z
 
 ---
 
@@ -1275,91 +1275,198 @@ public enum ProfileType
 
 ## Section 10: Configuration & Secret Management
 
-### User Secrets Pattern
+### Environment Variables (Current Pattern - 2026-08-31)
 
 **Purpose**: Keep sensitive configuration values (connection strings, API keys, OAuth tokens) out of Git repository while maintaining local development workflow.
 
-**Setup**:
-1. Initialize User Secrets in project: `dotnet user-secrets init`
-2. This adds `<UserSecretsId>` to `.csproj` file
-3. Example UserSecretsId: `6d0e2634-a74f-42c7-ba9d-e5959e118b34`
+**Current Development Setup**:
+- **Database**: Neon NonProd (PostgreSQL)
+- **Host**: ep-damp-queen-apwm2v8e-pooler.c-7.us-east-1.aws.neon.tech
+- **Database**: neondb
+- **Environment Variable**: `PORTALHUB_CONNECTION_STRING`
 
-**Local Storage Location**:
-- Windows: `%APPDATA%\Microsoft\UserSecrets\<UserSecretsId>\secrets.json`
-- Linux/Mac: `~/.microsoft/usersecrets/<UserSecretsId>/secrets.json`
-- Example path: `C:\Users\arthur\AppData\Roaming\Microsoft\UserSecrets\6d0e2634-a74f-42c7-ba9d-e5959e118b34\secrets.json`
+**Quick Setup Scripts**:
 
-**Setting Secrets**:
-```bash
-dotnet user-secrets set "ConnectionStrings:portalhub_connection_string" "your-connection-string"
-dotnet user-secrets set "GoogleDrive:ClientId" "your-client-id"
-dotnet user-secrets set "GoogleDrive:ClientSecret" "your-client-secret"
+**Windows PowerShell**:
+```powershell
+# Run setup script to configure environment
+.\setup-dev-env.ps1
+
+# Then run the application
+dotnet run
+# or with watch mode
+dotnet watch run
 ```
 
-**Secrets File Format** (secrets.json):
-```json
-{
-  "ConnectionStrings:portalhub_connection_string": "Host=...",
-  "GoogleDrive:ClientId": "...",
-  "GoogleDrive:ClientSecret": "...",
-  "GoogleDrive:RefreshToken": "...",
-  "GoogleDrive:RootFolderId": "..."
-}
+**Linux/Mac**:
+```bash
+# Run setup script to configure environment
+source ./setup-dev-env.sh
+
+# Then run the application
+dotnet run
+# or with watch mode
+dotnet watch run
+```
+
+**Manual Configuration**:
+```powershell
+# Windows PowerShell
+$env:PORTALHUB_CONNECTION_STRING = "Host=ep-damp-queen-apwm2v8e-pooler.c-7.us-east-1.aws.neon.tech; Database=neondb; Username=neondb_owner; Password=npg_V8Tc7LnhfFzO; SSL Mode=VerifyFull; Channel Binding=Require;"
+```
+
+```bash
+# Linux/Mac
+export PORTALHUB_CONNECTION_STRING="Host=ep-damp-queen-apwm2v8e-pooler.c-7.us-east-1.aws.neon.tech; Database=neondb; Username=neondb_owner; Password=npg_V8Tc7LnhfFzO; SSL Mode=VerifyFull; Channel Binding=Require;"
 ```
 
 **Configuration Loading Order** (ASP.NET Core):
-1. appsettings.json
-2. appsettings.Development.json (if ASPNETCORE_ENVIRONMENT=Development)
-3. User Secrets (if Development and UserSecretsId exists)
-4. Environment variables
-5. Command-line arguments
+1. appsettings.json (empty/null for sensitive values)
+2. appsettings.Development.json (empty/null for sensitive values)
+3. Environment variables (primary source for secrets)
+4. Command-line arguments
 
-Later providers override earlier providers.
+**Environment Variables Reference**:
+```
+# Database (Required)
+PORTALHUB_CONNECTION_STRING=Host=...;Database=...;Username=...;Password=...;SSL Mode=VerifyFull;Channel Binding=Require;
 
-**Production Configuration (Render)**:
-- User Secrets are local-only (not deployed)
-- Production uses environment variables
-- Nested configuration uses double underscore: `GoogleDrive__ClientId`
-- Render environment variables:
-  - `ConnectionStrings__portalhub_connection_string`
-  - `GoogleDrive__AuthMode`
-  - `GoogleDrive__ClientId`
-  - `GoogleDrive__ClientSecret`
-  - `GoogleDrive__RefreshToken`
-  - `GoogleDrive__RootFolderId`
-  - `R2__AccountId`
-  - `R2__AccessKeyId`
-  - `R2__SecretAccessKey`
-  - `R2__BucketName`
-  - `R2__PublicBaseUrl`
+# Uazapi (Optional - WhatsApp notifications)
+Uazapi__Enabled=true
+Uazapi__BaseUrl=https://free.uazapi.com
+Uazapi__InstanceToken=your_instance_token
+
+# R2 (Optional - Cloudflare storage)
+R2__AccountId=your_account_id
+R2__AccessKeyId=your_access_key_id
+R2__SecretAccessKey=your_secret_access_key
+R2__BucketName=your_bucket_name
+R2__PublicBaseUrl=https://your-public-url.com
+
+# Google Drive (Optional)
+GoogleDrive__AuthMode=OAuthUser
+GoogleDrive__ClientId=your_client_id
+GoogleDrive__ClientSecret=your_client_secret
+GoogleDrive__RefreshToken=your_refresh_token
+GoogleDrive__RootFolderId=your_root_folder_id
+
+# SMTP (Optional - Email)
+Smtp__Enabled=true
+Smtp__Host=smtp.gmail.com
+Smtp__Port=587
+Smtp__UseStartTls=true
+Smtp__User=your_email@gmail.com
+Smtp__Password=your_app_password
+Smtp__FromAddress=your_email@gmail.com
+Smtp__FromName=IMOB Manager
+
+# Frontend (Optional)
+Frontend__BaseUrl=https://your-frontend-url.com
+```
 
 **Security Considerations**:
-- User Secrets are NOT encrypted (protected by filesystem permissions)
-- Never commit secrets to Git repository
-- Rotate credentials if accidentally committed
-- For production, consider dedicated secret manager (Azure Key Vault, AWS Secrets Manager)
-- Historical Git commits may contain exposed secrets (rotate credentials)
+- Never commit environment variables or secrets to Git repository
+- Use `.env.example` as template for required variables
+- Rotate credentials if accidentally exposed
+- For production, use dedicated secret manager (Azure Key Vault, AWS Secrets Manager)
+- Connection strings are environment-specific and should never be in version control
 
 **Code Integration**:
 ```csharp
-// Program.cs - automatic configuration loading
-var builder = WebApplication.CreateBuilder(args);
-
-// ServiceExtensions.cs - bind configuration section
-services.Configure<GoogleDriveSettings>(
-    configuration.GetSection("GoogleDrive"));
-
-// Service constructor - inject IOptions
-public GoogleDriveFileSystemClient(IOptions<GoogleDriveSettings> settings)
+// ServiceExtensions.cs - automatic environment variable loading
+var connectionString = configuration.GetConnectionString("portalhub_connection_string");
+if (string.IsNullOrWhiteSpace(connectionString))
 {
-    _settings = settings.Value;
+    connectionString = Environment.GetEnvironmentVariable("PORTALHUB_CONNECTION_STRING");
+}
+
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException("No connection string configured. Provide ConnectionStrings:portalhub_connection_string or set the PORTALHUB_CONNECTION_STRING environment variable.");
 }
 ```
 
 **Current Secret Keys**:
-- ConnectionStrings:portalhub_connection_string (PostgreSQL/Neon)
-- R2:AccountId, R2:AccessKeyId, R2:SecretAccessKey, R2:BucketName, R2:PublicBaseUrl (Cloudflare R2)
-- GoogleDrive:AuthMode, GoogleDrive:ClientId, GoogleDrive:ClientSecret, GoogleDrive:RefreshToken, GoogleDrive:RootFolderId (Google Drive OAuth)
+- PORTALHUB_CONNECTION_STRING (PostgreSQL/Neon - Required)
+- Uazapi__InstanceToken (WhatsApp notifications)
+- R2__AccessKeyId, R2__SecretAccessKey (Cloudflare R2)
+- GoogleDrive__ClientSecret, GoogleDrive__RefreshToken (Google Drive OAuth)
+- Smtp__Password (Email)
+
+---
+
+## Section 10.1: Git Branches & Development Workflow
+
+### Branch Strategy
+
+**Production Branches**:
+- **`master`** (Backend API): Production-ready code
+  - Repository: `https://github.com/ArthurViegas/imob-manager.git`
+  - Only merged from `develop` after testing
+  - Protected branch - requires review
+
+- **`main`** (Frontend UI): Production-ready code
+  - Repository: `https://github.com/ArthurViegas/imob-manager-front.git`
+  - Only merged from `develop` after testing
+  - Protected branch - requires review
+
+**Development Branches**:
+- **`develop`** (Both repositories): Active development branch
+  - Backend: `https://github.com/ArthurViegas/imob-manager/tree/develop`
+  - Frontend: `https://github.com/ArthurViegas/imob-manager-front/tree/develop`
+  - **Always work on `develop` branch for new features**
+  - Merged to `master`/`main` when ready for production
+
+### Development Workflow
+
+1. **Create Feature Branch** (optional, from `develop`):
+   ```bash
+   git checkout develop
+   git pull origin develop
+   git checkout -b feature/your-feature-name
+   ```
+
+2. **Make Changes**:
+   - Commit frequently with semantic messages
+   - Follow commit strategy from Section 2
+
+3. **Push to Develop**:
+   ```bash
+   git push origin develop
+   # or if using feature branch
+   git push origin feature/your-feature-name
+   git checkout develop
+   git merge feature/your-feature-name
+   git push origin develop
+   ```
+
+4. **Testing & Verification**:
+   - Test on `develop` branch
+   - Verify all acceptance criteria met
+   - Run build and tests
+
+5. **Merge to Production**:
+   ```bash
+   # When ready for production
+   git checkout master  # or main for frontend
+   git pull origin master
+   git merge develop
+   git push origin master
+   ```
+
+### Current Development Status (2026-08-31)
+
+**Active Development**:
+- **Database**: Neon NonProd (PostgreSQL)
+- **Branch**: `develop` (both API and UI)
+- **Environment**: Development/NonProduction
+- **Connection String**: Via `PORTALHUB_CONNECTION_STRING` environment variable
+
+**Setup Instructions**:
+1. Clone repository
+2. Checkout `develop` branch: `git checkout develop`
+3. Run setup script: `.\setup-dev-env.ps1` (Windows) or `source ./setup-dev-env.sh` (Linux/Mac)
+4. Start development: `dotnet run` (API) or `npm run dev` (UI)
 
 ---
 
@@ -1505,3 +1612,29 @@ public class EntitiesController : ControllerBase
 
 For implementation spec templates, see `D:\projects\specs/templates/`
 For SDD workflow details, see `D:\projects\specs/SDD_PROCESS.md`
+
+---
+
+## External Lead Integration & Campaign Dashboard
+
+**Overview**: The `POST /api/integrations/leads` endpoint receives external leads from Make/n8n/Zapier and maps optional marketing fields (`CampaignId`, `CampaignName`, `AdSetId`, `AdSetName`, `AdId`, `AdName`, `FormId`) directly to the `Lead` entity as plain strings. It also resolves the lead roulette from an explicit `RouletteIdentifier` or from the `|| <identifier>` suffix embedded in `AdName`. If the identifier extracted from `AdName` cannot be resolved to a roulette, the lead is saved without roulette assignment and without broker distribution.
+
+**Key Behaviors**:
+- `RouletteIdentifier` has priority over `AdName` extraction.
+- `AdName` may contain `|| 115` or `|| NomeDaRoleta`; the text after `||` is used as the roulette identifier.
+- An unresolved explicit `RouletteIdentifier` returns 400; an unresolved extracted identifier saves the lead without a broker.
+- The campaign dashboard (`/api/campaigns-dashboard`) aggregates leads by `Campaign > AdSet > Ad` and is ADMIN-only.
+
+**Deployment Note**: New `Lead` columns (`AdSetId`, `AdSetName`) are added via the manual SQL script `SQL/20260828_AddAdSetFieldsToLead.sql`.
+
+---
+
+## Commercial Funnel (Funil Comercial)
+
+**Overview**: The `/dashboard/management` endpoint returns a `corporateFunnel` collection used by the `DashboardFunnel` component on the **Management Dashboard**. The funnel displays the number of leads in each stage of the organization's lead pipeline.
+
+**Key Behaviors**:
+- The funnel shows only `PipelineType.Lead` stages, matching the lead kanban.
+- `PipelineType.Sale` stages (e.g., sales/vendas) are excluded from the funnel.
+- Lead counts are grouped by `PipelineStageId` to avoid collisions when multiple pipelines use the same `Order` value.
+- Stages are ordered by `PipelineStage.Order` and include stages with zero leads.
