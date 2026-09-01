@@ -38,3 +38,13 @@ export const resendInvite = async (userId: string | number): Promise<{ message: 
   const { data } = await api.post<{ message: string }>(`/user/${userId}/resend-invite`, {})
   return data
 }
+
+export const updateProfile = async (profile: {
+  name: string
+  email: string
+  phoneNumber?: string
+  crm?: string
+}): Promise<User> => {
+  const { data } = await api.put<User>('/user/profile', profile)
+  return data
+}

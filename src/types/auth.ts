@@ -2,6 +2,8 @@ export interface User {
   id: string
   name: string
   email: string
+  phoneNumber?: string
+  crm?: string
   profileType: ProfileType
   status: boolean
   organizationId?: string
