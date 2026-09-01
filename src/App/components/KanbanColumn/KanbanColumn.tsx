@@ -4,6 +4,7 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { theme, Dropdown, type MenuProps } from 'antd'
 import { DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight } from '@phosphor-icons/react'
 import { useThemeMode } from '../../../contexts/ThemeContext'
+import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
 import { Lead, LeadStatus } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import LeadCard from '../LeadCard/LeadCard'
@@ -222,7 +223,11 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
               onRejectLead={onRejectLead}
               canRejectLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId}
               isRejectingLead={rejectingLeadId === lead.id}
-              isAwaitingAcceptance={Boolean(lead.leadRouletteId) && stage.order === 0 && !lead.acceptedAt}
+              isAwaitingAcceptance={
+                Boolean(lead.leadRouletteId) &&
+                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry &&
+                !lead.acceptedAt
+              }
               onEditTags={onEditTags}
             />
           ))}
