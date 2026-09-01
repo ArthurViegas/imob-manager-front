@@ -1280,9 +1280,7 @@ public enum ProfileType
 **Purpose**: Keep sensitive configuration values (connection strings, API keys, OAuth tokens) out of Git repository while maintaining local development workflow.
 
 **Current Development Setup**:
-- **Database**: Neon NonProd (PostgreSQL)
-- **Host**: ep-damp-queen-apwm2v8e-pooler.c-7.us-east-1.aws.neon.tech
-- **Database**: neondb
+- **Database**: Neon (PostgreSQL) or local PostgreSQL
 - **Environment Variable**: `PORTALHUB_CONNECTION_STRING`
 
 **Quick Setup Scripts**:
@@ -1312,12 +1310,12 @@ dotnet watch run
 **Manual Configuration**:
 ```powershell
 # Windows PowerShell
-$env:PORTALHUB_CONNECTION_STRING = "Host=ep-damp-queen-apwm2v8e-pooler.c-7.us-east-1.aws.neon.tech; Database=neondb; Username=neondb_owner; Password=npg_V8Tc7LnhfFzO; SSL Mode=VerifyFull; Channel Binding=Require;"
+$env:PORTALHUB_CONNECTION_STRING = "YOUR_PORTALHUB_CONNECTION_STRING_HERE"
 ```
 
 ```bash
 # Linux/Mac
-export PORTALHUB_CONNECTION_STRING="Host=ep-damp-queen-apwm2v8e-pooler.c-7.us-east-1.aws.neon.tech; Database=neondb; Username=neondb_owner; Password=npg_V8Tc7LnhfFzO; SSL Mode=VerifyFull; Channel Binding=Require;"
+export PORTALHUB_CONNECTION_STRING="YOUR_PORTALHUB_CONNECTION_STRING_HERE"
 ```
 
 **Configuration Loading Order** (ASP.NET Core):
