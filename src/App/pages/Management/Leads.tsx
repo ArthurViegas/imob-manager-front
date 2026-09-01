@@ -3,7 +3,11 @@ import { Button, Modal, Form, Input, Tooltip, Space, Typography, Select, theme, 
 import type { ColumnsType } from 'antd/es/table'
 import { EditOutlined, ReloadOutlined, SearchOutlined, EyeOutlined } from '@ant-design/icons'
 import { MagnifyingGlass, Target } from '@phosphor-icons/react'
-import { getLeads, updateLead } from '../../../services/leadService'
+import { getLeads, updateLead, setLeadTags } from '../../../services/leadService'
+import { getTags } from '../../../services/tagService'
+import type { Tag as TagModel } from '../../../types/tag'
+import { getBrokers } from '../../../services/userService'
+import type { User } from '../../../types/auth'
 import {
   Lead,
   LeadStatus,
@@ -33,6 +37,8 @@ import FormSectionCard from '../../components/forms/FormSectionCard'
 import ToggleFormItem from '../../components/forms/ToggleFormItem'
 import { DescriptionsWithBetterContrast } from '../../components/DescriptionsWithBetterContrast'
 import { LeadDetailsGrid } from '../../components/LeadDetailsGrid'
+import LeadTagsDisplay, { LeadTagsEmptyState } from '../../components/LeadTags/LeadTagsDisplay'
+import LeadTagsModal from '../../components/modais/LeadTagsModal'
 import dayjs from 'dayjs'
 
 const { Text } = Typography
@@ -55,6 +61,13 @@ const LeadsManagement: React.FC = () => {
   const [searchValue, setSearchValue] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('')
   const [sortValue, setSortValue] = useState<string>('')
+  const [tagFilter, setTagFilter] = useState<string[]>([])
+  const [allTags, setAllTags] = useState<TagModel[]>([])
+  const [tagsModalOpen, setTagsModalOpen] = useState(false)
+  const [leadForTags, setLeadForTags] = useState<Lead | null>(null)
+  const [savingLeadTags, setSavingLeadTags] = useState(false)
+  const [brokerFilter, setBrokerFilter] = useState<string[]>([])
+  const [brokers, setBrokers] = useState<User[]>([])
 
   useEffect(() => {
     const fetchLeads = async () => {
@@ -69,6 +82,26 @@ const LeadsManagement: React.FC = () => {
       }
     }
     fetchLeads()
+
+    const fetchTags = async () => {
+      try {
+        const data = await getTags()
+        setAllTags(data)
+      } catch (_e) {
+        // silently ignore, tag filter is not critical
+      }
+    }
+    fetchTags()
+
+    const fetchBrokers = async () => {
+      try {
+        const data = await getBrokers()
+        setBrokers(data)
+      } catch (_e) {
+        // silently ignore, broker filter is not critical
+      }
+    }
+    fetchBrokers()
   }, [])
 
   const handleSave = async (values: any) => {
@@ -110,6 +143,28 @@ const LeadsManagement: React.FC = () => {
     })
   }
 
+  const handleEditTags = (lead: Lead) => {
+    setLeadForTags(lead)
+    setTagsModalOpen(true)
+  }
+
+  const handleSubmitLeadTags = async (tagIds: string[]) => {
+    if (!leadForTags) return
+    setSavingLeadTags(true)
+    try {
+      await setLeadTags(leadForTags.id, tagIds)
+      ui.success('Tags atualizadas com sucesso')
+      setTagsModalOpen(false)
+      setLeadForTags(null)
+      const data = await getLeads()
+      setLeads(data)
+    } catch (_e) {
+      ui.error('Erro ao atualizar as tags do lead')
+    } finally {
+      setSavingLeadTags(false)
+    }
+  }
+
   const handleOpenModal = () => {
     setEditingLead(null)
     setModalOpen(true)
@@ -133,6 +188,8 @@ const LeadsManagement: React.FC = () => {
     setSearchValue('')
     setStatusFilter('')
     setSortValue('')
+    setTagFilter([])
+    setBrokerFilter([])
   }
 
   const getFilteredLeads = () => {
@@ -143,9 +200,16 @@ const LeadsManagement: React.FC = () => {
       filtered = filtered.filter(
         (l) =>
           (l.name && l.name.toLowerCase().includes(searchLower)) ||
-          (l.email && l.email.toLowerCase().includes(searchLower)) ||
-          (l.phoneNumber && l.phoneNumber.includes(searchLower))
+          (l.email && l.email.toLowerCase().includes(searchLower))
       )
+    }
+
+    if (tagFilter.length > 0) {
+      filtered = filtered.filter((l) => l.tags && l.tags.some((t) => tagFilter.includes(t.id)))
+    }
+
+    if (brokerFilter.length > 0) {
+      filtered = filtered.filter((l) => l.assignedBrokerId && brokerFilter.includes(l.assignedBrokerId))
     }
 
     if (statusFilter) {
@@ -195,13 +259,19 @@ const LeadsManagement: React.FC = () => {
       ),
     },
     {
-      title: 'Telefone',
-      dataIndex: 'phoneNumber',
-      key: 'phoneNumber',
-      render: (phone: string) => (
-        <Text type="secondary" style={{ fontSize: 13 }}>
-          {phone || '-'}
-        </Text>
+      title: 'Tags',
+      dataIndex: 'tags',
+      key: 'tags',
+      render: (tags: Lead['tags'], record: Lead) => (
+        <div
+          onClick={(e) => {
+            e.stopPropagation()
+            handleEditTags(record)
+          }}
+          style={{ cursor: 'pointer' }}
+        >
+          {tags && tags.length > 0 ? <LeadTagsDisplay tags={tags} /> : <LeadTagsEmptyState />}
+        </div>
       ),
     },
     {
@@ -283,7 +353,7 @@ const LeadsManagement: React.FC = () => {
 
       <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '24px' }}>
         <Input
-          placeholder="Buscar por nome, e-mail, telefone..."
+          placeholder="Buscar por nome, e-mail..."
           prefix={<SearchOutlined />}
           value={searchValue}
           onChange={(e) => setSearchValue(e.target.value)}
@@ -294,6 +364,46 @@ const LeadsManagement: React.FC = () => {
             border: `1px solid ${token.colorBorderSecondary}`,
           }}
         />
+
+        <Select
+          mode="multiple"
+          placeholder="Tags"
+          value={tagFilter}
+          onChange={setTagFilter}
+          allowClear
+          maxTagCount="responsive"
+          style={{
+            minWidth: 200,
+            background: token.colorBgContainer,
+          }}
+        >
+          {allTags.map((tag) => (
+            <Option key={tag.id} value={tag.id}>
+              <Tag color={tag.color} style={{ marginRight: 0 }}>
+                {tag.name}
+              </Tag>
+            </Option>
+          ))}
+        </Select>
+
+        <Select
+          mode="multiple"
+          placeholder="Corretores"
+          value={brokerFilter}
+          onChange={setBrokerFilter}
+          allowClear
+          maxTagCount="responsive"
+          style={{
+            minWidth: 200,
+            background: token.colorBgContainer,
+          }}
+        >
+          {brokers.map((broker) => (
+            <Option key={broker.id} value={broker.id}>
+              {broker.name}
+            </Option>
+          ))}
+        </Select>
 
         <Select
           placeholder="Status"
@@ -615,6 +725,18 @@ const LeadsManagement: React.FC = () => {
           right={24}
         />
       )}
+
+      <LeadTagsModal
+        open={tagsModalOpen}
+        lead={leadForTags}
+        tags={allTags}
+        submitting={savingLeadTags}
+        onCancel={() => {
+          setTagsModalOpen(false)
+          setLeadForTags(null)
+        }}
+        onSubmit={handleSubmitLeadTags}
+      />
     </>
   )
 }
