@@ -18,6 +18,37 @@ When a new UI pattern is introduced:
 3. Document when not to use the new pattern.
 4. Explain migration/reuse guidance when relevant.
 
+## WhatsApp Instance Management Feature
+
+### Overview
+Admin-only feature for managing WhatsApp instances via Uazapi. Located at `/administracao/whatsapp`.
+
+### Components
+- **Page**: `src/App/pages/Management/WhatsAppInstances.tsx` – Single-instance card with inline QR code and connection status
+- **Create Modal**: `src/App/components/modais/WhatsAppInstanceFormModal.tsx` – Form to create new instances
+- **Service**: `src/services/whatsappInstanceService.ts` – API client for instance operations
+- **Types**: `src/types/whatsapp.ts` – TypeScript interfaces and enums
+
+### UI Patterns Used
+- **Single-entity "split square" pattern**: one large card split in half; connection data/actions on the left, QR code/confirmation on the right
+- `FloatingActionButton` inline variant for modal save action
+- `useUiFeedback` for all user feedback (modals, toasts)
+- Theme-aware colors and status tags via `getStatusColor()` / `getStatusLabel()` helpers
+- Status polling in the page (3-second intervals, auto-cleanup on unmount/disconnect/delete)
+
+### Key Features
+- Create instances with optional custom system name
+- Generate and display QR code for WhatsApp connection
+- Supports QR codes returned as full `data:image/png;base64,...` URIs or raw Base64
+- Auto-poll status while connecting (stops on success or error)
+- Refresh individual instance status
+- Disconnect and delete instances with confirmation
+- Display connected phone number and WhatsApp profile name when available
+- Status badges (Connected, Connecting, Disconnected, Hibernated)
+
+### API Integration
+All endpoints require ADMIN role and use the standard API client with JWT authentication.
+
 ## Git commit strategy
 
 When the user requests commits, you MUST follow this strategy:
