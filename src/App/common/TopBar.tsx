@@ -197,9 +197,6 @@ const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile
                   <MenuItem onClick={() => { navigate("/editar-perfil"); handleClose(); }}>
                     Editar Perfil
                   </MenuItem>
-                  <MenuItem onClick={() => { navigate("/alterar-senha"); handleClose(); }}>
-                    Alterar Senha
-                  </MenuItem>
                   <MenuItem onClick={() => { handleLogout(); handleClose(); }}>
                     Sair
                   </MenuItem>

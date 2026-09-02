@@ -1,5 +1,5 @@
 import { Outlet } from "react-router-dom";
-import { Buildings, Factory, Users, User, CurrencyDollar, ChartLine, Kanban, CheckCircle, CirclesThree, FolderOpen } from "@phosphor-icons/react";
+import { Buildings, Factory, Users, User, CurrencyDollar, ChartLine, Kanban, CheckCircle, CirclesThree, FolderOpen, WhatsappLogo } from "@phosphor-icons/react";
 import type { RouteType } from "./config";
 import UsersManagement from "../App/pages/Management/Users";
 import LeadDistribution from "../App/pages/Management/LeadDistribution";
@@ -14,6 +14,8 @@ import SalesKanban from "../App/pages/Sales/SalesKanban";
 import Drive from "../App/pages/Drive/Drive";
 import SalesDashboardPage from "../App/pages/SalesDashboardPage";
 import CampaignDashboardPage from "../App/pages/CampaignDashboardPage";
+import WhatsAppInstances from "../App/pages/Management/WhatsAppInstances";
+import EditarPerfil from "../App/pages/Profile/EditarPerfil";
 
 
 const AppRoutes: RouteType[] = [
@@ -204,7 +206,25 @@ const AppRoutes: RouteType[] = [
                     icon: <FolderOpen size={20} weight="regular" />,
                 },
             },
+            {
+                path: "/administracao/whatsapp",
+                state: "administracao.whatsapp",
+                element: <WhatsAppInstances />,
+                group: "GESTÃO",
+                adminOnly: true,
+                sidebarProps: {
+                    displayText: "WhatsApp",
+                    icon: <WhatsappLogo size={20} weight="regular" />,
+                },
+            },
         ],
+    },
+
+    // ── Perfil (sem item no menu lateral, acessível pelo menu do usuário) ───────────────────────────────
+    {
+        path: "/editar-perfil",
+        state: "perfil",
+        element: <EditarPerfil />,
     },
 ];
 

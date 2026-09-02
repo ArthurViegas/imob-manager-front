@@ -1,8 +1,6 @@
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import LoginPage from "../App/pages/Login/Login";
 import PrimeiroAcesso from "../App/pages/PrimeiroAcesso/PrimeiroAcesso";
-import AlterarSenha from "../App/pages/Profile/AlterarSenha";
-import EditarPerfil from "../App/pages/Profile/EditarPerfil";
 import { routes } from ".";
 import MainLayout from "../App/layout/MainLayout";
 import { ToastContainer } from "react-toastify";
@@ -102,17 +100,6 @@ function Router() {
                 {routes}
               </Route>
               
-              <Route path="/alterar-senha" element={
-                <Private>
-                  <AlterarSenha />
-                </Private>
-              } />
-
-              <Route path="/editar-perfil" element={
-                <Private>
-                  <EditarPerfil />
-                </Private>
-              } />
             </Routes>
           </AuthProvider>
         </AntdConfigBridge>
