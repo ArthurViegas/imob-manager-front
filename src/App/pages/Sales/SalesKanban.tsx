@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react'
+import React, { useEffect, useState, useMemo, useRef } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors, useDroppable } from '@dnd-kit/core'
 import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { Input, Select, Button, Modal, Descriptions, Tag, Spin, theme, Dropdown, Tooltip, type MenuProps, Row, Col, Typography } from 'antd'
@@ -100,6 +100,10 @@ const SalesKanban: React.FC = () => {
     })
   )
 
+  const POLL_INTERVAL_MS = 10000
+  const isDraggingRef = useRef(false)
+  isDraggingRef.current = !!activeId
+
   const filteredSales = useMemo(() => {
     return sales.filter((sale) => {
       if (searchTerm) {
@@ -173,9 +177,21 @@ const SalesKanban: React.FC = () => {
   }
 
   useEffect(() => {
-    loadSales()
-    loadStages()
-    loadRequiredStageTypes()
+    const loadAll = () => {
+      loadSales()
+      loadStages()
+      loadRequiredStageTypes()
+    }
+
+    loadAll()
+
+    const interval = setInterval(() => {
+      if (!isDraggingRef.current) {
+        loadSales()
+      }
+    }, POLL_INTERVAL_MS)
+
+    return () => clearInterval(interval)
   }, [])
 
   const handleDragStart = (event: DragStartEvent) => {

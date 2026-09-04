@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react'
+import React, { useEffect, useState, useMemo, useRef } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
 import { Input, Select, Button, Modal, Tag, Spin, theme, Row, Col, Typography, Tooltip } from 'antd'
@@ -83,6 +83,10 @@ const LeadsKanban: React.FC = () => {
       },
     })
   )
+
+  const POLL_INTERVAL_MS = 10000
+  const isDraggingRef = useRef(false)
+  isDraggingRef.current = !!activeId
 
   const filteredLeads = useMemo(() => {
     return leads.filter((lead) => {
@@ -296,12 +300,24 @@ const LeadsKanban: React.FC = () => {
   }
 
   useEffect(() => {
-    loadLeads()
-    loadStages()
-    loadRequiredStageTypes()
-    loadBrokers()
-    loadSaleData()
-    loadTags()
+    const loadAll = () => {
+      loadLeads()
+      loadStages()
+      loadRequiredStageTypes()
+      loadBrokers()
+      loadSaleData()
+      loadTags()
+    }
+
+    loadAll()
+
+    const interval = setInterval(() => {
+      if (!isDraggingRef.current) {
+        loadLeads()
+      }
+    }, POLL_INTERVAL_MS)
+
+    return () => clearInterval(interval)
   }, [])
 
   const handleDragStart = (event: DragStartEvent) => {
