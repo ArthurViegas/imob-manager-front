@@ -2,7 +2,7 @@ import {
   Drawer, List, IconButton, Box, Typography,
   Switch, Avatar, Divider, Tooltip,
 } from "@mui/material";
-import { X, Moon, Sun, SignOut } from "@phosphor-icons/react";
+import { X, Moon, Sun } from "@phosphor-icons/react";
 import { darkColorConfigs, lightColorConfigs } from "../../configs/colorConfigs.ts";
 import sizeConfigs from "../../configs/sizeConfigs.ts";
 import appRoutes from "../../Routes/AppRoutes.tsx";
@@ -54,7 +54,7 @@ function getInitials(name?: string | null): string {
 const Sidebar: React.FC<SidebarProps> = ({ open, toggleDrawer, isMobile = false }) => {
   const drawerVariant = isMobile ? "temporary" : "permanent";
   const { mode, toggleTheme } = useThemeMode();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const colors = mode === "dark" ? darkColorConfigs : lightColorConfigs;
   const isDark = mode === "dark";
 
@@ -320,51 +320,7 @@ const Sidebar: React.FC<SidebarProps> = ({ open, toggleDrawer, isMobile = false 
             </Tooltip>
           )}
 
-          {/* Logout */}
-          <Divider sx={{ borderColor: colors.sidebar.borderColor, mx: "8px", my: "6px" }} />
-          {open ? (
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                px: "16px",
-                py: "10px",
-                mb: "8px",
-                gap: 1.5,
-                cursor: "pointer",
-                borderRadius: "8px",
-                mx: "8px",
-                "&:hover": { backgroundColor: colors.sidebar.hoverBg },
-              }}
-              onClick={logout}
-            >
-              <SignOut size={18} color={colors.sidebar.groupLabel} weight="regular" />
-              <Typography
-                variant="body2"
-                sx={{ color: colors.sidebar.groupLabel, fontSize: "0.82rem" }}
-              >
-                Sair do Sistema
-              </Typography>
-            </Box>
-          ) : (
-            <Tooltip title="Sair do Sistema" placement="right">
-              <Box
-                sx={{
-                  display: "flex",
-                  justifyContent: "center",
-                  py: "10px",
-                  mb: "8px",
-                  cursor: "pointer",
-                  borderRadius: "8px",
-                  mx: "8px",
-                  "&:hover": { backgroundColor: colors.sidebar.hoverBg },
-                }}
-                onClick={logout}
-              >
-                <SignOut size={20} color={colors.sidebar.groupLabel} weight="regular" />
-              </Box>
-            </Tooltip>
-          )}
+
         </Box>
       </Drawer>
     </>

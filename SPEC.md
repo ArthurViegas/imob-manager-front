@@ -329,6 +329,12 @@ public class BaseEntity
 - Test components in both themes
 - Use semantic colors (primary, success, warning, error)
 
+### Sidebar and Navigation
+
+- The left sidebar (`Sidebar.tsx`) contains the application logo, collapsible navigation menu, theme toggle, and user profile card.
+- The sidebar only exposes navigation links and system-level toggles.
+- **Logout is intentionally not available in the sidebar.** The logout action is exposed exclusively through the topbar user menu (`TopBar.tsx`) to keep navigation focused and prevent accidental sign-out.
+
 ---
 
 ## Section 9: Feature Documentation
