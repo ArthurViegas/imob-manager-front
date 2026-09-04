@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-09-04T13:31:37Z
+**Last Updated**: 2026-09-04T13:46:20Z
 **Version**: 1.4.1
 **Status**: Active
-**Last Synced**: 2026-09-04T13:31:37Z
+**Last Synced**: 2026-09-04T13:46:20Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-09-04T13:31:37Z
+**Last Synced**: 2026-09-04T13:46:20Z
 
 ---
 
@@ -1671,12 +1671,12 @@ For SDD workflow details, see `D:\projects\specs/SDD_PROCESS.md`
 
 ## External Lead Integration & Campaign Dashboard
 
-**Overview**: The `POST /api/integrations/leads` endpoint receives external leads from Make/n8n/Zapier and maps optional marketing fields (`CampaignId`, `CampaignName`, `AdSetId`, `AdSetName`, `AdId`, `AdName`, `FormId`) directly to the `Lead` entity as plain strings. It also resolves the lead roulette from an explicit `RouletteIdentifier` or from the `|| <identifier>` suffix embedded in `AdName`. If the identifier extracted from `AdName` cannot be resolved to a roulette, the lead is saved without roulette assignment and without broker distribution.
+**Overview**: The `POST /api/integrations/leads` endpoint receives external leads from Make/n8n/Zapier and maps optional marketing fields (`CampaignId`, `CampaignName`, `AdSetId`, `AdSetName`, `AdId`, `AdName`, `FormId`) directly to the `Lead` entity as plain strings. It also resolves the lead roulette from an explicit `RouletteIdentifier` or from the `|| <identifier>` suffix embedded in `AdName`. If the identifier extracted from `AdName` cannot be resolved to a roulette, the lead falls back to the organization's default roulette for broker distribution; only an unresolved *explicit* `RouletteIdentifier` returns 400.
 
 **Key Behaviors**:
 - `RouletteIdentifier` has priority over `AdName` extraction.
 - `AdName` may contain `|| 115` or `|| NomeDaRoleta`; the text after `||` is used as the roulette identifier.
-- An unresolved explicit `RouletteIdentifier` returns 400; an unresolved extracted identifier saves the lead without a broker.
+- An unresolved explicit `RouletteIdentifier` returns 400; an unresolved extracted identifier falls back to the organization's default roulette so the lead is still distributed to an active broker.
 - The campaign dashboard (`/api/campaigns-dashboard`) aggregates leads by `Campaign > AdSet > Ad` and is ADMIN-only.
 
 **Deployment Note**: New `Lead` columns (`AdSetId`, `AdSetName`) are added via the manual SQL script `SQL/20260828_AddAdSetFieldsToLead.sql`.
