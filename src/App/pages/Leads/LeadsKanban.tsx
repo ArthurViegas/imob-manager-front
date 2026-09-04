@@ -327,11 +327,11 @@ const LeadsKanban: React.FC = () => {
       return
     }
 
-    // Prevent dragging leads in LEAD_ENTRY stage - they must be accepted first (only applies to leads from a roulette)
+    // Prevent dragging leads in LEAD_ENTRY stage - they must be accepted first (applies to any assigned lead)
     const currentStage = stages.find((s) => s.id === activeLead.pipelineStageId)
     if (
       currentStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry &&
-      activeLead.leadRouletteId &&
+      activeLead.assignedBrokerId &&
       !activeLead.acceptedAt
     ) {
       ui.error('Este lead precisa ser aceito antes de ser movido para outra etapa')
