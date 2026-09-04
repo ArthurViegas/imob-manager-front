@@ -208,6 +208,16 @@ const UsersManagement: React.FC = () => {
       ),
     },
     {
+      title: 'Telefone',
+      dataIndex: 'phoneNumber',
+      key: 'phoneNumber',
+      render: (phoneNumber: string | null | undefined) => (
+        <Text type="secondary" style={{ fontSize: 13 }}>
+          {phoneNumber || '-'}
+        </Text>
+      ),
+    },
+    {
       title: 'Perfil',
       dataIndex: 'profileType',
       key: 'profileType',
