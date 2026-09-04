@@ -230,8 +230,8 @@ const UsersManagement: React.FC = () => {
       key: 'status',
       render: (status: boolean) => (
         <StatusBadge
-          status={status ? 'active' : 'pending'}
-          text={status ? 'Ativo' : 'Aguardando convite'}
+          status={status ? 'active' : 'inactive'}
+          text={status ? 'Ativo' : 'Inativo'}
         />
       ),
     },
