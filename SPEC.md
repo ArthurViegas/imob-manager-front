@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-08-31T00:00:00Z
-**Version**: 1.4.0
+**Last Updated**: 2026-09-04T13:31:37Z
+**Version**: 1.4.1
 **Status**: Active
-**Last Synced**: 2026-08-31T00:00:00Z
+**Last Synced**: 2026-09-04T13:31:37Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-08-31T00:00:00Z
+**Last Synced**: 2026-09-04T13:31:37Z
 
 ---
 
@@ -619,6 +619,7 @@ export const REQUIRED_STAGE_CODES = {
 - **2026-08-08**: Pipeline Stage Settings Access Control - Restricted pipeline stage settings button (delete, rename, move) visibility to admin users only; brokers can no longer see or access stage management controls
 - **2026-08-13**: GERAR VENDA Refactor - Simplified sale generation process by removing customer profile data collection; added commission fields (propertyCommissionPercent, brokerCommissionPercent, bonus); implemented auto-fill of company, property, and VGV from lead data; updated validation to use pipeline stage instead of status; Sale now created with valid PipelineStageId from first sales stage (Spec: `2026-08-13-refactor-gerar-venda`)
 - **2026-08-13**: Commission Data Migration to Sale Entity - Moved commission-related properties (VGV, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) from Commission entity to Sale entity; removed automatic commission generation during sale creation; commissions must now be created separately; Commission entity properties marked as obsolete for backward compatibility; updated all DTOs and services to handle nullable commission properties with fallback to Sale entity data
+- **2026-09-04**: Management Lead Editing - Reused the shared `LeadFormModal` (already used by `LeadsKanban`) on the management leads list (`/administracao/leads`). The details modal now closes before opening the edit modal, preventing two overlapping modals; creation continues to use the simplified create form.
 
 *Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
 
@@ -903,6 +904,7 @@ ouletteIdentifier is a valid GUID, search by LeadRouletteId
 
 **Implementation History**:
 - **2026-08-19**: Multiple Lead Roulettes - Implemented multi-roulette architecture with independent timeout, participants, and rotation state per roulette; added atomic configuration save combining timeout and participant updates; added roulette badge display on lead cards; extended webhook integration to support roulette identifier resolution by name or GUID; implemented fallback to default roulette when no identifier specified (Spec: 2026-08-17-multiple-lead-roulettes)
+- **2026-09-04**: Default Roulette Auto-Creation - `LeadRouletteService.ResolveByIdentifierAsync` now ensures the organization's default roulette is created if it does not yet exist when no identifier is provided.
 
 *Reference: See D:\projects\specs\active\leads\2026-08-17-multiple-lead-roulettes.md for detailed specification*
 
@@ -1271,6 +1273,55 @@ public enum ProfileType
 - Comprehensive token validation with debug logging
 - Security information logged for audit trail
 
+### WhatsApp Instance Management & Notifications
+
+**Overview**: Organization-scoped WhatsApp instances managed through Uazapi, used to send broker notifications when leads are assigned or created.
+
+**Business Rules**:
+- Each organization can have up to `Uazapi:MaxInstancesPerOrganization` instances (default: 1).
+- Instance tokens (`UazapiToken`) are persisted in the `WhatsAppInstances` table and are never exposed in API responses.
+- Lead assignment notifications resolve the token from the currently `Connected` instance for the lead's organization.
+- No static instance token is used as a fallback; if no connected instance exists, the notification is skipped and logged.
+- The frontend login URL for notifications is read from `Frontend:BaseUrl` (env: `Frontend__BaseUrl`).
+
+**Entities**:
+- `WhatsAppInstance`: `OrganizationId`, `Name`, `SystemName`, `UazapiInstanceId`, `UazapiToken`, `ConnectionStatus`, `ConnectedPhoneNumber`, `ProfileName`, `LastConnectedAt`, `LastStatusCheckAt`
+
+**Connection Status**:
+- `Disconnected=0`, `Connecting=1`, `Connected=2`, `Hibernated=3`
+
+**API Endpoints** (`/api/whatsapp-instances`):
+- `GET /api/whatsapp-instances` – List instances
+- `GET /api/whatsapp-instances/{id}` – Get by id
+- `POST /api/whatsapp-instances` – Create (calls Uazapi `/instance/create`)
+- `POST /api/whatsapp-instances/{id}/connect` – Start connection and get QR code
+- `GET /api/whatsapp-instances/{id}/status` – Refresh status
+- `POST /api/whatsapp-instances/{id}/disconnect` – Disconnect
+- `DELETE /api/whatsapp-instances/{id}` – Delete
+
+**Notification Message**:
+Default new-lead WhatsApp text sent to the assigned broker:
+```
+✨ Você recebeu um novo lead! ✨
+Oportunidade fresca esperando por você no nosso sistema.
+
+👉 Acesse o link abaixo para se conectar e aceitar:
+{Frontend:BaseUrl}/login
+```
+
+**Configuration**:
+- `Uazapi:Enabled` (env: `Uazapi__Enabled`) – Enable Uazapi notifications
+- `Uazapi:BaseUrl` (env: `Uazapi__BaseUrl`) – Uazapi API base URL
+- `Uazapi:AdminToken` (env: `Uazapi__AdminToken`) – Admin token for instance creation
+- `Uazapi:MaxInstancesPerOrganization` (env: `Uazapi__MaxInstancesPerOrganization`)
+- `Uazapi:SystemName` (env: `Uazapi__SystemName`)
+- `Uazapi:TimeoutSeconds` (env: `Uazapi__TimeoutSeconds`)
+- `Frontend:BaseUrl` (env: `Frontend__BaseUrl`) – Used to build the login link in notifications
+
+**Access Control**:
+- **WhatsApp Instance Management**: ADMIN only
+- **Notifications**: Triggered automatically on lead assignment/reassignment
+
 ---
 
 ## Section 10: Configuration & Secret Management
@@ -1280,7 +1331,9 @@ public enum ProfileType
 **Purpose**: Keep sensitive configuration values (connection strings, API keys, OAuth tokens) out of Git repository while maintaining local development workflow.
 
 **Current Development Setup**:
-- **Database**: Neon (PostgreSQL) or local PostgreSQL
+- **Database**: Neon NonProd (PostgreSQL)
+- **Host**: ep-damp-queen-apwm2v8e-pooler.c-7.us-east-1.aws.neon.tech
+- **Database**: neondb
 - **Environment Variable**: `PORTALHUB_CONNECTION_STRING`
 
 **Quick Setup Scripts**:
@@ -1310,12 +1363,12 @@ dotnet watch run
 **Manual Configuration**:
 ```powershell
 # Windows PowerShell
-$env:PORTALHUB_CONNECTION_STRING = "YOUR_PORTALHUB_CONNECTION_STRING_HERE"
+$env:PORTALHUB_CONNECTION_STRING = "Host=ep-damp-queen-apwm2v8e-pooler.c-7.us-east-1.aws.neon.tech; Database=neondb; Username=neondb_owner; Password=npg_V8Tc7LnhfFzO; SSL Mode=VerifyFull; Channel Binding=Require;"
 ```
 
 ```bash
 # Linux/Mac
-export PORTALHUB_CONNECTION_STRING="YOUR_PORTALHUB_CONNECTION_STRING_HERE"
+export PORTALHUB_CONNECTION_STRING="Host=ep-damp-queen-apwm2v8e-pooler.c-7.us-east-1.aws.neon.tech; Database=neondb; Username=neondb_owner; Password=npg_V8Tc7LnhfFzO; SSL Mode=VerifyFull; Channel Binding=Require;"
 ```
 
 **Configuration Loading Order** (ASP.NET Core):
@@ -1332,7 +1385,10 @@ PORTALHUB_CONNECTION_STRING=Host=...;Database=...;Username=...;Password=...;SSL 
 # Uazapi (Optional - WhatsApp notifications)
 Uazapi__Enabled=true
 Uazapi__BaseUrl=https://free.uazapi.com
-Uazapi__InstanceToken=your_instance_token
+Uazapi__AdminToken=your_admin_token
+Uazapi__MaxInstancesPerOrganization=1
+Uazapi__SystemName=IMOB Manager
+Uazapi__TimeoutSeconds=30
 
 # R2 (Optional - Cloudflare storage)
 R2__AccountId=your_account_id
@@ -1386,7 +1442,7 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 **Current Secret Keys**:
 - PORTALHUB_CONNECTION_STRING (PostgreSQL/Neon - Required)
-- Uazapi__InstanceToken (WhatsApp notifications)
+- Uazapi__AdminToken (WhatsApp instance creation)
 - R2__AccessKeyId, R2__SecretAccessKey (Cloudflare R2)
 - GoogleDrive__ClientSecret, GoogleDrive__RefreshToken (Google Drive OAuth)
 - Smtp__Password (Email)
