@@ -224,8 +224,8 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
               canRejectLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId && Boolean(lead.leadRouletteId)}
               isRejectingLead={rejectingLeadId === lead.id}
               isAwaitingAcceptance={
+                lead.status === LeadStatus.AwaitingAcceptance &&
                 Boolean(lead.assignedBrokerId) &&
-                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry &&
                 !lead.acceptedAt
               }
               onEditTags={onEditTags}

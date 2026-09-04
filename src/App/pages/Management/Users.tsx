@@ -148,7 +148,8 @@ const UsersManagement: React.FC = () => {
       filtered = filtered.filter(
         (u) =>
           u.name.toLowerCase().includes(searchLower) ||
-          u.email.toLowerCase().includes(searchLower)
+          u.email.toLowerCase().includes(searchLower) ||
+          u.phoneNumber?.toLowerCase().includes(searchLower)
       )
     }
 
