@@ -103,6 +103,8 @@ const SalesKanban: React.FC = () => {
   const POLL_INTERVAL_MS = 10000
   const isDraggingRef = useRef(false)
   isDraggingRef.current = !!activeId
+  const salesRef = useRef<Sale[]>(sales)
+  salesRef.current = sales
 
   const filteredSales = useMemo(() => {
     return sales.filter((sale) => {
@@ -158,6 +160,28 @@ const SalesKanban: React.FC = () => {
     }
   }
 
+  const refreshSalesSilently = async () => {
+    try {
+      const data = await getSales()
+      const currentIds = new Set(salesRef.current.map((s) => s.id))
+      const newSales = data.filter((s) => !currentIds.has(s.id))
+
+      if (newSales.length > 0) {
+        const customers = newSales.slice(0, 3).map((s) => s.customerName).join(', ')
+        const suffix = newSales.length > 3 ? ` e mais ${newSales.length - 3}` : ''
+        ui.info('Nova venda recebida', {
+          channel: 'notification',
+          description: `${customers}${suffix}`,
+          duration: 4,
+        })
+      }
+
+      setSales(data)
+    } catch (error) {
+      console.error('Silent sales refresh failed', error)
+    }
+  }
+
   const loadStages = async () => {
     try {
       const data = await getPipelineStagesByType(PipelineType.Sale)
@@ -187,7 +211,7 @@ const SalesKanban: React.FC = () => {
 
     const interval = setInterval(() => {
       if (!isDraggingRef.current) {
-        loadSales()
+        refreshSalesSilently()
       }
     }, POLL_INTERVAL_MS)
 

@@ -87,6 +87,8 @@ const LeadsKanban: React.FC = () => {
   const POLL_INTERVAL_MS = 10000
   const isDraggingRef = useRef(false)
   isDraggingRef.current = !!activeId
+  const leadsRef = useRef<Lead[]>(leads)
+  leadsRef.current = leads
 
   const filteredLeads = useMemo(() => {
     return leads.filter((lead) => {
@@ -245,6 +247,28 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
+  const refreshLeadsSilently = async () => {
+    try {
+      const data = await getLeads()
+      const currentIds = new Set(leadsRef.current.map((l) => l.id))
+      const newLeads = data.filter((l) => !currentIds.has(l.id))
+
+      if (newLeads.length > 0) {
+        const names = newLeads.slice(0, 3).map((l) => l.name).join(', ')
+        const suffix = newLeads.length > 3 ? ` e mais ${newLeads.length - 3}` : ''
+        ui.info('Novo lead recebido', {
+          channel: 'notification',
+          description: `${names}${suffix}`,
+          duration: 4,
+        })
+      }
+
+      setLeads(data)
+    } catch (error) {
+      console.error('Silent lead refresh failed', error)
+    }
+  }
+
   const loadStages = async () => {
     try {
       const data = await getPipelineStagesByType(PipelineType.Lead)
@@ -313,7 +337,7 @@ const LeadsKanban: React.FC = () => {
 
     const interval = setInterval(() => {
       if (!isDraggingRef.current) {
-        loadLeads()
+        refreshLeadsSilently()
       }
     }, POLL_INTERVAL_MS)
 
