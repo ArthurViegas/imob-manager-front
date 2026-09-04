@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-09-04T14:05:21Z
+**Last Updated**: 2026-09-04T14:31:52Z
 **Version**: 1.4.1
 **Status**: Active
-**Last Synced**: 2026-09-04T14:05:21Z
+**Last Synced**: 2026-09-04T14:31:52Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-09-04T14:05:21Z
+**Last Synced**: 2026-09-04T14:31:52Z
 
 ---
 
@@ -1516,7 +1516,55 @@ if (string.IsNullOrWhiteSpace(connectionString))
    git push origin master
    ```
 
-### Current Development Status (2026-08-31)
+### Production Deployment Workflow
+
+The production deploy is triggered by merging `develop` into the production branch through a descriptive Pull Request (PR/MR). Each platform watches its production branch and redeploys automatically.
+
+**Frontend - Vercel**:
+- Production branch: `main`
+- Source: `https://github.com/ArthurViegas/imob-manager-front.git`
+- Steps:
+  1. Open `https://github.com/ArthurViegas/imob-manager-front/pulls`
+  2. Click **New Pull Request**
+  3. Base: `main` ← Compare: `develop`
+  4. Fill title and description with the changes being promoted
+  5. Click **Create pull request**
+  6. After review, click **Merge pull request**
+  7. Vercel redeploys `main` automatically
+
+**Backend - Render**:
+- Production branch: `master`
+- Source: `https://github.com/ArthurViegas/imob-manager.git`
+- Steps:
+  1. Open `https://github.com/ArthurViegas/imob-manager/pulls`
+  2. Click **New Pull Request**
+  3. Base: `master` ← Compare: `develop`
+  4. Fill title and description with the changes being promoted
+  5. Click **Create pull request**
+  6. After review, click **Merge pull request**
+  7. Render redeploys `master` automatically
+
+**PR/MR Description Template**:
+```
+## Deploy to Production
+
+**Source branch:** `develop`
+**Target branch:** `main` / `master`
+
+### Changes included
+- [List the main commits / features / fixes]
+
+### Verification
+- [ ] Builds passing
+- [ ] Tests passing
+- [ ] Non-prod smoke test completed
+
+### Deployment impact
+- Frontend: Vercel auto-deploy on merge
+- Backend: Render auto-deploy on merge
+```
+
+### Current Development Status (2026-09-04)
 
 **Active Development**:
 - **Database**: Neon NonProd (PostgreSQL)
