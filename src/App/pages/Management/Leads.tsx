@@ -1,15 +1,16 @@
 import React, { useEffect, useState } from 'react'
-import { Button, Modal, Form, Input, Tooltip, Space, Typography, Select, theme, Row, Col, Tag, Descriptions, Divider } from 'antd'
+import { Button, Modal, Form, Input, Tooltip, Space, Typography, Select, theme, Row, Col, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { EditOutlined, ReloadOutlined, SearchOutlined, EyeOutlined } from '@ant-design/icons'
 import { MagnifyingGlass, Target } from '@phosphor-icons/react'
-import { getLeads, updateLead, setLeadTags } from '../../../services/leadService'
+import { getLeads, createLead, setLeadTags } from '../../../services/leadService'
 import { getTags } from '../../../services/tagService'
 import type { Tag as TagModel } from '../../../types/tag'
 import { getBrokers } from '../../../services/userService'
 import type { User } from '../../../types/auth'
 import {
   Lead,
+  LeadSource,
   LeadStatus,
   LEAD_STATUS_LABELS,
   LEAD_STATUS_COLORS,
@@ -35,8 +36,8 @@ import { PageHeader, DataTable, Avatar, EmptyState } from '../../components/mana
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import FormSectionCard from '../../components/forms/FormSectionCard'
 import ToggleFormItem from '../../components/forms/ToggleFormItem'
-import { DescriptionsWithBetterContrast } from '../../components/DescriptionsWithBetterContrast'
 import { LeadDetailsGrid } from '../../components/LeadDetailsGrid'
+import LeadFormModal from '../../components/modais/LeadFormModal'
 import LeadTagsDisplay, { LeadTagsEmptyState } from '../../components/LeadTags/LeadTagsDisplay'
 import LeadTagsModal from '../../components/modais/LeadTagsModal'
 import dayjs from 'dayjs'
@@ -53,9 +54,10 @@ const LeadsManagement: React.FC = () => {
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const [leads, setLeads] = useState<Lead[]>([])
   const [loading, setLoading] = useState(false)
-  const [modalOpen, setModalOpen] = useState(false)
-  const [form] = Form.useForm()
+  const [createModalOpen, setCreateModalOpen] = useState(false)
+  const [createForm] = Form.useForm()
   const [editingLead, setEditingLead] = useState<Lead | null>(null)
+  const [editModalOpen, setEditModalOpen] = useState(false)
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [searchValue, setSearchValue] = useState('')
@@ -75,7 +77,7 @@ const LeadsManagement: React.FC = () => {
       try {
         const data = await getLeads()
         setLeads(data)
-      } catch (_e) {
+      } catch {
         ui.error('Erro ao carregar leads')
       } finally {
         setLoading(false)
@@ -87,7 +89,7 @@ const LeadsManagement: React.FC = () => {
       try {
         const data = await getTags()
         setAllTags(data)
-      } catch (_e) {
+      } catch {
         // silently ignore, tag filter is not critical
       }
     }
@@ -97,50 +99,52 @@ const LeadsManagement: React.FC = () => {
       try {
         const data = await getBrokers()
         setBrokers(data)
-      } catch (_e) {
+      } catch {
         // silently ignore, broker filter is not critical
       }
     }
     fetchBrokers()
   }, [])
 
-  const handleSave = async (values: any) => {
+  const handleCreateSave = async (values: { name: string; email?: string; phoneNumber?: string; notes?: string; active?: boolean }) => {
     try {
       const payload = {
         ...values,
-        acceptedAt: values.acceptedAt ? values.acceptedAt.toISOString() : undefined,
+        source: LeadSource.Other,
+        status: LeadStatus.New,
+        pipelineStageId: '',
+        visitScheduled: false,
+        isLost: false,
+        active: values.active ?? true,
+        organizationId: user?.organizationId,
       }
 
-      if (editingLead) {
-        await updateLead(editingLead.id, payload)
-        ui.success('Lead atualizado com sucesso!')
-        setModalOpen(false)
-        setEditingLead(null)
-        form.resetFields()
-        const data = await getLeads()
-        setLeads(data)
-      }
-    } catch (_e) {
-      ui.error('Erro ao salvar lead')
+      await createLead(payload)
+      ui.success('Lead criado com sucesso!')
+      setCreateModalOpen(false)
+      createForm.resetFields()
+      const data = await getLeads()
+      setLeads(data)
+    } catch {
+      ui.error('Erro ao criar lead')
     }
   }
 
   const handleViewDetails = (lead: Lead) => {
-    console.log('handleViewDetails chamado com lead:', lead)
     setSelectedLead(lead)
     setDetailsModalOpen(true)
   }
 
   const handleEdit = (lead: Lead) => {
     setEditingLead(lead)
-    setModalOpen(true)
-    form.setFieldsValue({
-      name: lead.name,
-      email: lead.email,
-      phoneNumber: lead.phoneNumber,
-      notes: lead.notes,
-      active: lead.active,
-    })
+    setEditModalOpen(true)
+  }
+
+  const handleLeadSaved = async () => {
+    setEditModalOpen(false)
+    setEditingLead(null)
+    const data = await getLeads()
+    setLeads(data)
   }
 
   const handleEditTags = (lead: Lead) => {
@@ -158,18 +162,17 @@ const LeadsManagement: React.FC = () => {
       setLeadForTags(null)
       const data = await getLeads()
       setLeads(data)
-    } catch (_e) {
+    } catch {
       ui.error('Erro ao atualizar as tags do lead')
     } finally {
       setSavingLeadTags(false)
     }
   }
 
-  const handleOpenModal = () => {
-    setEditingLead(null)
-    setModalOpen(true)
-    form.resetFields()
-    form.setFieldsValue({ active: true })
+  const handleOpenCreateModal = () => {
+    setCreateModalOpen(true)
+    createForm.resetFields()
+    createForm.setFieldsValue({ active: true })
   }
 
   const handleRefresh = async () => {
@@ -177,7 +180,7 @@ const LeadsManagement: React.FC = () => {
     try {
       const data = await getLeads()
       setLeads(data)
-    } catch (_e) {
+    } catch {
       ui.error('Erro ao atualizar leads')
     } finally {
       setLoading(false)
@@ -337,7 +340,10 @@ const LeadsManagement: React.FC = () => {
               <Button
                 type="text"
                 icon={<EditOutlined />}
-                onClick={() => handleEdit(record)}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handleEdit(record)
+                }}
                 style={{ color: isDark ? 'var(--app-base-text)' : undefined }}
               />
             </Tooltip>
@@ -464,7 +470,7 @@ const LeadsManagement: React.FC = () => {
           title="Nenhum lead encontrado"
           description="Comece importando ou criando seus primeiros leads."
           actionLabel="+ Novo Lead"
-          onActionClick={handleOpenModal}
+          onActionClick={handleOpenCreateModal}
         />
       ) : (
         <DataTable<Lead>
@@ -504,6 +510,15 @@ const LeadsManagement: React.FC = () => {
             setSelectedLead(null)
           }}>
             Fechar
+          </Button>,
+          <Button key="tags" onClick={() => handleEditTags(selectedLead!)}>
+            Editar Tags
+          </Button>,
+          <Button key="edit" type="primary" onClick={() => {
+            setDetailsModalOpen(false)
+            handleEdit(selectedLead!)
+          }}>
+            Editar
           </Button>,
         ]}
         width={900}
@@ -634,35 +649,33 @@ const LeadsManagement: React.FC = () => {
       <Modal
         title={
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <span style={{ fontSize: 16, fontWeight: 700 }}>
-              {editingLead ? 'Editar Lead' : 'Cadastrar Lead'}
-            </span>
+            <span style={{ fontSize: 16, fontWeight: 700 }}>Cadastrar Lead</span>
             <Text style={{ fontSize: 12, fontWeight: 400, color: isDark ? '#9da8c8' : '#6b7280' }}>
-              {editingLead ? 'Atualize as informações do lead' : 'Complete as informações do novo lead'}
+              Complete as informações do novo lead
             </Text>
           </div>
         }
-        open={modalOpen}
+        open={createModalOpen}
         onCancel={() => {
-          setModalOpen(false)
-          setEditingLead(null)
+          setCreateModalOpen(false)
+          createForm.resetFields()
         }}
         footer={
           <Space style={{ width: '100%', justifyContent: 'space-between' }}>
             <Button
               onClick={() => {
-                setModalOpen(false)
-                setEditingLead(null)
+                setCreateModalOpen(false)
+                createForm.resetFields()
               }}
               size="large"
             >
               Cancelar
             </Button>
             <FloatingActionButton
-              label={editingLead ? 'Salvar' : 'Salvar Lead'}
+              label="Salvar Lead"
               icon={null}
               alwaysShowLabel
-              onClick={() => form.submit()}
+              onClick={() => createForm.submit()}
               variant="inline"
               style={{ position: 'relative' }}
             />
@@ -680,7 +693,7 @@ const LeadsManagement: React.FC = () => {
           body: { maxHeight: '68vh', overflowY: 'auto', paddingRight: 4 },
         }}
       >
-        <Form form={form} layout="vertical" onFinish={handleSave} style={{ marginTop: 12 }}>
+        <Form form={createForm} layout="vertical" onFinish={handleCreateSave} style={{ marginTop: 12 }}>
           <FormSectionCard icon={<MagnifyingGlass size={18} weight="bold" />} title="Informações Básicas">
             <Row gutter={16}>
               <Col xs={24} md={12}>
@@ -716,10 +729,20 @@ const LeadsManagement: React.FC = () => {
         </Form>
       </Modal>
 
+      <LeadFormModal
+        open={editModalOpen}
+        onCancel={() => {
+          setEditModalOpen(false)
+          setEditingLead(null)
+        }}
+        onSaved={handleLeadSaved}
+        initialValues={editingLead || undefined}
+      />
+
       {isAdmin && (
         <FloatingActionButton
           label="Cadastrar Lead"
-          onClick={handleOpenModal}
+          onClick={handleOpenCreateModal}
           position="absolute"
           bottom={24}
           right={24}

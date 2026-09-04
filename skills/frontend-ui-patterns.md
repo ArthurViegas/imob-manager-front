@@ -532,6 +532,21 @@ Cross-cutting infrastructure:
 - When to use: any form with 2+ boolean toggles that benefit from vertical listing (financial/preferences sections).
 - When not to use: a single isolated boolean field (use a plain `Form.Item` + `Switch` instead).
 
+### Single-entity "split square" pattern
+- Purpose: for screens managing a strictly-limited singleton (or very small, capped-count) resource per tenant (e.g. one WhatsApp instance per organization) that also has an inline "connect" flow (QR code, pairing code, etc.), replace the standard `DataTable` + `FloatingActionButton` combo — and any separate connect modal — with one large centered square block per entity, split in half: connection data/actions on one side, the live connect artifact (QR code) and confirmation on the other.
+- Location/reference implementation: `src/App/pages/Management/WhatsAppInstances.tsx`.
+- Behavior:
+  - Empty state (no entity yet): a large (`maxWidth: 420`, `minHeight: 320`) dashed-border button block, centered vertically and horizontally in the content area, with a circular accent-tinted "+" icon (`Plus` from `@phosphor-icons/react`) and helper text. Hover/focus state swaps the dashed border and background tint to the accent color (state-driven via `useState`, not direct DOM mutation).
+  - Populated state: one card per existing entity (`maxWidth: 560`, `minHeight: 360`, `aspectRatio: '4 / 3'` on desktop; stacks to a column with `aspectRatio: undefined` below a `700px` width breakpoint tracked via a small `useIsNarrow` resize hook — no CSS-in-JS media queries needed), split by a `borderRight`/`borderBottom` divider into two equal flex halves:
+    - Left/top half: icon badge, instance name, status `Tag` (when not connected), connected phone/profile metadata, and the primary accent `Button` driving the connect action (e.g. "Gerar QR Code" / "Gerar novo QR Code"). After connecting, the status tag is intentionally omitted because the right half already shows a success confirmation.
+    - Right/bottom half: the live artifact area — placeholder icon+copy before anything is generated, a `Spin` while loading, the QR `img` (base64) with instructions while connecting, and a green `CheckCircle` (phosphor, `weight="fill"`) confirmation block once connected. This replaces a separate "QR code modal" entirely; the connect flow never leaves the card. The QR source must accept both full `data:image/png;base64,...` URIs and raw Base64 strings.
+  - A `Dropdown` (`MoreOutlined` trigger) absolutely positioned top-right of the whole square holds secondary/destructive actions (refresh status, disconnect, delete) instead of a table actions column.
+  - Status polling (e.g. every 3s while `Connecting`) is driven from the page itself (per-instance interval refs, cleared on unmount/disconnect/delete) rather than a modal's own lifecycle, since the artifact area is always mounted once the entity exists.
+  - The whole content area should use `minHeight: 'calc(100vh - 64px)'` with the block wrapper as a `flex: 1` centered container, so the card visually dominates the page instead of sitting at the top like a table.
+- When to use: entities with a hard or near-hard cap of 1 (or a very small fixed number) per tenant, where a full list/table would be mostly empty chrome around a single row, and there's a "connect"-style secondary artifact (QR/pairing code) that benefits from staying visible next to the entity's data instead of a popup.
+- When not to use: any resource that can realistically grow beyond a handful of rows per tenant, or any connect flow without a persistent visual artifact — keep using `PageHeader` + `DataTable`/`EmptyState` + `FloatingActionButton` (see `Users.tsx`, `Customers.tsx`) for those, and a regular modal for one-off actions without ongoing polling.
+- Migration guidance: if a capped-count screen later needs to support more than ~2-3 entities, migrate back to the standard `DataTable` + `FloatingActionButton` pattern rather than stacking multiple large squares in a grid; if the connect artifact stops needing live polling/persistence, a simple modal is simpler than this split-square layout.
+
 ---
 
 ## Screens to migrate to this design system

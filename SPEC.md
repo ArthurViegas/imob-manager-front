@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-08-17T00:00:00Z
-**Version**: 1.3.0
+**Last Updated**: 2026-09-04T14:31:52Z
+**Version**: 1.4.1
 **Status**: Active
-**Last Synced**: 2026-08-17T00:00:00Z
+**Last Synced**: 2026-09-04T14:31:52Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-08-17T00:00:00Z
+**Last Synced**: 2026-09-04T14:31:52Z
 
 ---
 
@@ -329,6 +329,12 @@ public class BaseEntity
 - Test components in both themes
 - Use semantic colors (primary, success, warning, error)
 
+### Sidebar and Navigation
+
+- The left sidebar (`Sidebar.tsx`) contains the application logo, collapsible navigation menu, theme toggle, and user profile card.
+- The sidebar only exposes navigation links and system-level toggles.
+- **Logout is intentionally not available in the sidebar.** The logout action is exposed exclusively through the topbar user menu (`TopBar.tsx`) to keep navigation focused and prevent accidental sign-out.
+
 ---
 
 ## Section 9: Feature Documentation
@@ -619,6 +625,8 @@ export const REQUIRED_STAGE_CODES = {
 - **2026-08-08**: Pipeline Stage Settings Access Control - Restricted pipeline stage settings button (delete, rename, move) visibility to admin users only; brokers can no longer see or access stage management controls
 - **2026-08-13**: GERAR VENDA Refactor - Simplified sale generation process by removing customer profile data collection; added commission fields (propertyCommissionPercent, brokerCommissionPercent, bonus); implemented auto-fill of company, property, and VGV from lead data; updated validation to use pipeline stage instead of status; Sale now created with valid PipelineStageId from first sales stage (Spec: `2026-08-13-refactor-gerar-venda`)
 - **2026-08-13**: Commission Data Migration to Sale Entity - Moved commission-related properties (VGV, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) from Commission entity to Sale entity; removed automatic commission generation during sale creation; commissions must now be created separately; Commission entity properties marked as obsolete for backward compatibility; updated all DTOs and services to handle nullable commission properties with fallback to Sale entity data
+- **2026-09-04**: Management Lead Editing - Reused the shared `LeadFormModal` (already used by `LeadsKanban`) on the management leads list (`/administracao/leads`). The details modal now closes before opening the edit modal, preventing two overlapping modals; creation continues to use the simplified create form.
+- **2026-09-04**: Kanban Auto-Refresh - Added a 10-second polling refresh to `LeadsKanban` and `SalesKanban` so cards and stages stay in sync across users. Polling is skipped while a card is being dragged.
 
 *Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
 
@@ -759,6 +767,7 @@ public enum PipelineType
 
 **Implementation History**:
 - **2026-08-17**: Fixed "GERAR COMISSÃO" Button Not Appearing / Stale Stage After Drag - Replaced hardcoded `pipelineStage.order` checks with name-based matching (`src/utils/pipelineStageHelpers.ts`) for "Assinado Caixa"/"Concluído" detection, since admins can reorder mandatory Sales stages (shifting `order`); fixed `handleDragEnd` optimistic update to also refresh the full `pipelineStage` object (not just `pipelineStageId`) so stage-dependent UI updates immediately after a drag; added a guard in `handleDragEnd` preventing sales from being dropped directly into "Concluído" (only reachable via the commission-generation flow). See "Commission Generation Trigger & Stage Locking" above for details.
+- **2026-09-04**: Kanban Auto-Refresh - Added a 10-second polling refresh to `SalesKanban` so cards and stages stay in sync across users. Polling is skipped while a card is being dragged.
 
 
 ### Campaign & Ad Analytics Dashboard
@@ -903,6 +912,7 @@ ouletteIdentifier is a valid GUID, search by LeadRouletteId
 
 **Implementation History**:
 - **2026-08-19**: Multiple Lead Roulettes - Implemented multi-roulette architecture with independent timeout, participants, and rotation state per roulette; added atomic configuration save combining timeout and participant updates; added roulette badge display on lead cards; extended webhook integration to support roulette identifier resolution by name or GUID; implemented fallback to default roulette when no identifier specified (Spec: 2026-08-17-multiple-lead-roulettes)
+- **2026-09-04**: Default Roulette Auto-Creation - `LeadRouletteService.ResolveByIdentifierAsync` now ensures the organization's default roulette is created if it does not yet exist when no identifier is provided.
 
 *Reference: See D:\projects\specs\active\leads\2026-08-17-multiple-lead-roulettes.md for detailed specification*
 
@@ -1271,95 +1281,302 @@ public enum ProfileType
 - Comprehensive token validation with debug logging
 - Security information logged for audit trail
 
+### WhatsApp Instance Management & Notifications
+
+**Overview**: Organization-scoped WhatsApp instances managed through Uazapi, used to send broker notifications when leads are assigned or created.
+
+**Business Rules**:
+- Each organization can have up to `Uazapi:MaxInstancesPerOrganization` instances (default: 1).
+- Instance tokens (`UazapiToken`) are persisted in the `WhatsAppInstances` table and are never exposed in API responses.
+- Lead assignment notifications resolve the token from the currently `Connected` instance for the lead's organization.
+- No static instance token is used as a fallback; if no connected instance exists, the notification is skipped and logged.
+- The frontend login URL for notifications is read from `Frontend:BaseUrl` (env: `Frontend__BaseUrl`).
+
+**Entities**:
+- `WhatsAppInstance`: `OrganizationId`, `Name`, `SystemName`, `UazapiInstanceId`, `UazapiToken`, `ConnectionStatus`, `ConnectedPhoneNumber`, `ProfileName`, `LastConnectedAt`, `LastStatusCheckAt`
+
+**Connection Status**:
+- `Disconnected=0`, `Connecting=1`, `Connected=2`, `Hibernated=3`
+
+**API Endpoints** (`/api/whatsapp-instances`):
+- `GET /api/whatsapp-instances` – List instances
+- `GET /api/whatsapp-instances/{id}` – Get by id
+- `POST /api/whatsapp-instances` – Create (calls Uazapi `/instance/create`)
+- `POST /api/whatsapp-instances/{id}/connect` – Start connection and get QR code
+- `GET /api/whatsapp-instances/{id}/status` – Refresh status
+- `POST /api/whatsapp-instances/{id}/disconnect` – Disconnect
+- `DELETE /api/whatsapp-instances/{id}` – Delete
+
+**Notification Message**:
+Default new-lead WhatsApp text sent to the assigned broker:
+```
+✨ Você recebeu um novo lead! ✨
+Oportunidade fresca esperando por você no nosso sistema.
+
+👉 Acesse o link abaixo para se conectar e aceitar:
+{Frontend:BaseUrl}/login
+```
+
+**Configuration**:
+- `Uazapi:Enabled` (env: `Uazapi__Enabled`) – Enable Uazapi notifications
+- `Uazapi:BaseUrl` (env: `Uazapi__BaseUrl`) – Uazapi API base URL
+- `Uazapi:AdminToken` (env: `Uazapi__AdminToken`) – Admin token for instance creation
+- `Uazapi:MaxInstancesPerOrganization` (env: `Uazapi__MaxInstancesPerOrganization`)
+- `Uazapi:SystemName` (env: `Uazapi__SystemName`)
+- `Uazapi:TimeoutSeconds` (env: `Uazapi__TimeoutSeconds`)
+- `Frontend:BaseUrl` (env: `Frontend__BaseUrl`) – Used to build the login link in notifications
+
+**Access Control**:
+- **WhatsApp Instance Management**: ADMIN only
+- **Notifications**: Triggered automatically on lead assignment/reassignment
+
 ---
 
 ## Section 10: Configuration & Secret Management
 
-### User Secrets Pattern
+### Environment Variables (Current Pattern - 2026-08-31)
 
 **Purpose**: Keep sensitive configuration values (connection strings, API keys, OAuth tokens) out of Git repository while maintaining local development workflow.
 
-**Setup**:
-1. Initialize User Secrets in project: `dotnet user-secrets init`
-2. This adds `<UserSecretsId>` to `.csproj` file
-3. Example UserSecretsId: `6d0e2634-a74f-42c7-ba9d-e5959e118b34`
+**Current Development Setup**:
+- **Database**: Neon NonProd (PostgreSQL)
+- **Host**: ep-damp-queen-apwm2v8e-pooler.c-7.us-east-1.aws.neon.tech
+- **Database**: neondb
+- **Environment Variable**: `PORTALHUB_CONNECTION_STRING`
 
-**Local Storage Location**:
-- Windows: `%APPDATA%\Microsoft\UserSecrets\<UserSecretsId>\secrets.json`
-- Linux/Mac: `~/.microsoft/usersecrets/<UserSecretsId>/secrets.json`
-- Example path: `C:\Users\arthur\AppData\Roaming\Microsoft\UserSecrets\6d0e2634-a74f-42c7-ba9d-e5959e118b34\secrets.json`
+**Quick Setup Scripts**:
 
-**Setting Secrets**:
-```bash
-dotnet user-secrets set "ConnectionStrings:portalhub_connection_string" "your-connection-string"
-dotnet user-secrets set "GoogleDrive:ClientId" "your-client-id"
-dotnet user-secrets set "GoogleDrive:ClientSecret" "your-client-secret"
+**Windows PowerShell**:
+```powershell
+# Run setup script to configure environment
+.\setup-dev-env.ps1
+
+# Then run the application
+dotnet run
+# or with watch mode
+dotnet watch run
 ```
 
-**Secrets File Format** (secrets.json):
-```json
-{
-  "ConnectionStrings:portalhub_connection_string": "Host=...",
-  "GoogleDrive:ClientId": "...",
-  "GoogleDrive:ClientSecret": "...",
-  "GoogleDrive:RefreshToken": "...",
-  "GoogleDrive:RootFolderId": "..."
-}
+**Linux/Mac**:
+```bash
+# Run setup script to configure environment
+source ./setup-dev-env.sh
+
+# Then run the application
+dotnet run
+# or with watch mode
+dotnet watch run
+```
+
+**Manual Configuration**:
+```powershell
+# Windows PowerShell
+$env:PORTALHUB_CONNECTION_STRING = "Host=ep-damp-queen-apwm2v8e-pooler.c-7.us-east-1.aws.neon.tech; Database=neondb; Username=neondb_owner; Password=npg_V8Tc7LnhfFzO; SSL Mode=VerifyFull; Channel Binding=Require;"
+```
+
+```bash
+# Linux/Mac
+export PORTALHUB_CONNECTION_STRING="Host=ep-damp-queen-apwm2v8e-pooler.c-7.us-east-1.aws.neon.tech; Database=neondb; Username=neondb_owner; Password=npg_V8Tc7LnhfFzO; SSL Mode=VerifyFull; Channel Binding=Require;"
 ```
 
 **Configuration Loading Order** (ASP.NET Core):
-1. appsettings.json
-2. appsettings.Development.json (if ASPNETCORE_ENVIRONMENT=Development)
-3. User Secrets (if Development and UserSecretsId exists)
-4. Environment variables
-5. Command-line arguments
+1. appsettings.json (empty/null for sensitive values)
+2. appsettings.Development.json (empty/null for sensitive values)
+3. Environment variables (primary source for secrets)
+4. Command-line arguments
 
-Later providers override earlier providers.
+**Environment Variables Reference**:
+```
+# Database (Required)
+PORTALHUB_CONNECTION_STRING=Host=...;Database=...;Username=...;Password=...;SSL Mode=VerifyFull;Channel Binding=Require;
 
-**Production Configuration (Render)**:
-- User Secrets are local-only (not deployed)
-- Production uses environment variables
-- Nested configuration uses double underscore: `GoogleDrive__ClientId`
-- Render environment variables:
-  - `ConnectionStrings__portalhub_connection_string`
-  - `GoogleDrive__AuthMode`
-  - `GoogleDrive__ClientId`
-  - `GoogleDrive__ClientSecret`
-  - `GoogleDrive__RefreshToken`
-  - `GoogleDrive__RootFolderId`
-  - `R2__AccountId`
-  - `R2__AccessKeyId`
-  - `R2__SecretAccessKey`
-  - `R2__BucketName`
-  - `R2__PublicBaseUrl`
+# Uazapi (Optional - WhatsApp notifications)
+Uazapi__Enabled=true
+Uazapi__BaseUrl=https://free.uazapi.com
+Uazapi__AdminToken=your_admin_token
+Uazapi__MaxInstancesPerOrganization=1
+Uazapi__SystemName=IMOB Manager
+Uazapi__TimeoutSeconds=30
+
+# R2 (Optional - Cloudflare storage)
+R2__AccountId=your_account_id
+R2__AccessKeyId=your_access_key_id
+R2__SecretAccessKey=your_secret_access_key
+R2__BucketName=your_bucket_name
+R2__PublicBaseUrl=https://your-public-url.com
+
+# Google Drive (Optional)
+GoogleDrive__AuthMode=OAuthUser
+GoogleDrive__ClientId=your_client_id
+GoogleDrive__ClientSecret=your_client_secret
+GoogleDrive__RefreshToken=your_refresh_token
+GoogleDrive__RootFolderId=your_root_folder_id
+
+# SMTP (Optional - Email)
+Smtp__Enabled=true
+Smtp__Host=smtp.gmail.com
+Smtp__Port=587
+Smtp__UseStartTls=true
+Smtp__User=your_email@gmail.com
+Smtp__Password=your_app_password
+Smtp__FromAddress=your_email@gmail.com
+Smtp__FromName=IMOB Manager
+
+# Frontend (Optional)
+Frontend__BaseUrl=https://your-frontend-url.com
+```
 
 **Security Considerations**:
-- User Secrets are NOT encrypted (protected by filesystem permissions)
-- Never commit secrets to Git repository
-- Rotate credentials if accidentally committed
-- For production, consider dedicated secret manager (Azure Key Vault, AWS Secrets Manager)
-- Historical Git commits may contain exposed secrets (rotate credentials)
+- Never commit environment variables or secrets to Git repository
+- Use `.env.example` as template for required variables
+- Rotate credentials if accidentally exposed
+- For production, use dedicated secret manager (Azure Key Vault, AWS Secrets Manager)
+- Connection strings are environment-specific and should never be in version control
 
 **Code Integration**:
 ```csharp
-// Program.cs - automatic configuration loading
-var builder = WebApplication.CreateBuilder(args);
-
-// ServiceExtensions.cs - bind configuration section
-services.Configure<GoogleDriveSettings>(
-    configuration.GetSection("GoogleDrive"));
-
-// Service constructor - inject IOptions
-public GoogleDriveFileSystemClient(IOptions<GoogleDriveSettings> settings)
+// ServiceExtensions.cs - automatic environment variable loading
+var connectionString = configuration.GetConnectionString("portalhub_connection_string");
+if (string.IsNullOrWhiteSpace(connectionString))
 {
-    _settings = settings.Value;
+    connectionString = Environment.GetEnvironmentVariable("PORTALHUB_CONNECTION_STRING");
+}
+
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException("No connection string configured. Provide ConnectionStrings:portalhub_connection_string or set the PORTALHUB_CONNECTION_STRING environment variable.");
 }
 ```
 
 **Current Secret Keys**:
-- ConnectionStrings:portalhub_connection_string (PostgreSQL/Neon)
-- R2:AccountId, R2:AccessKeyId, R2:SecretAccessKey, R2:BucketName, R2:PublicBaseUrl (Cloudflare R2)
-- GoogleDrive:AuthMode, GoogleDrive:ClientId, GoogleDrive:ClientSecret, GoogleDrive:RefreshToken, GoogleDrive:RootFolderId (Google Drive OAuth)
+- PORTALHUB_CONNECTION_STRING (PostgreSQL/Neon - Required)
+- Uazapi__AdminToken (WhatsApp instance creation)
+- R2__AccessKeyId, R2__SecretAccessKey (Cloudflare R2)
+- GoogleDrive__ClientSecret, GoogleDrive__RefreshToken (Google Drive OAuth)
+- Smtp__Password (Email)
+
+---
+
+## Section 10.1: Git Branches & Development Workflow
+
+### Branch Strategy
+
+**Production Branches**:
+- **`master`** (Backend API): Production-ready code
+  - Repository: `https://github.com/ArthurViegas/imob-manager.git`
+  - Only merged from `develop` after testing
+  - Protected branch - requires review
+
+- **`main`** (Frontend UI): Production-ready code
+  - Repository: `https://github.com/ArthurViegas/imob-manager-front.git`
+  - Only merged from `develop` after testing
+  - Protected branch - requires review
+
+**Development Branches**:
+- **`develop`** (Both repositories): Active development branch
+  - Backend: `https://github.com/ArthurViegas/imob-manager/tree/develop`
+  - Frontend: `https://github.com/ArthurViegas/imob-manager-front/tree/develop`
+  - **Always work on `develop` branch for new features**
+  - Merged to `master`/`main` when ready for production
+
+### Development Workflow
+
+1. **Create Feature Branch** (optional, from `develop`):
+   ```bash
+   git checkout develop
+   git pull origin develop
+   git checkout -b feature/your-feature-name
+   ```
+
+2. **Make Changes**:
+   - Commit frequently with semantic messages
+   - Follow commit strategy from Section 2
+
+3. **Push to Develop**:
+   ```bash
+   git push origin develop
+   # or if using feature branch
+   git push origin feature/your-feature-name
+   git checkout develop
+   git merge feature/your-feature-name
+   git push origin develop
+   ```
+
+4. **Testing & Verification**:
+   - Test on `develop` branch
+   - Verify all acceptance criteria met
+   - Run build and tests
+
+5. **Merge to Production**:
+   ```bash
+   # When ready for production
+   git checkout master  # or main for frontend
+   git pull origin master
+   git merge develop
+   git push origin master
+   ```
+
+### Production Deployment Workflow
+
+The production deploy is triggered by merging `develop` into the production branch through a descriptive Pull Request (PR/MR). Each platform watches its production branch and redeploys automatically.
+
+**Frontend - Vercel**:
+- Production branch: `main`
+- Source: `https://github.com/ArthurViegas/imob-manager-front.git`
+- Steps:
+  1. Open `https://github.com/ArthurViegas/imob-manager-front/pulls`
+  2. Click **New Pull Request**
+  3. Base: `main` ← Compare: `develop`
+  4. Fill title and description with the changes being promoted
+  5. Click **Create pull request**
+  6. After review, click **Merge pull request**
+  7. Vercel redeploys `main` automatically
+
+**Backend - Render**:
+- Production branch: `master`
+- Source: `https://github.com/ArthurViegas/imob-manager.git`
+- Steps:
+  1. Open `https://github.com/ArthurViegas/imob-manager/pulls`
+  2. Click **New Pull Request**
+  3. Base: `master` ← Compare: `develop`
+  4. Fill title and description with the changes being promoted
+  5. Click **Create pull request**
+  6. After review, click **Merge pull request**
+  7. Render redeploys `master` automatically
+
+**PR/MR Description Template**:
+```
+## Deploy to Production
+
+**Source branch:** `develop`
+**Target branch:** `main` / `master`
+
+### Changes included
+- [List the main commits / features / fixes]
+
+### Verification
+- [ ] Builds passing
+- [ ] Tests passing
+- [ ] Non-prod smoke test completed
+
+### Deployment impact
+- Frontend: Vercel auto-deploy on merge
+- Backend: Render auto-deploy on merge
+```
+
+### Current Development Status (2026-09-04)
+
+**Active Development**:
+- **Database**: Neon NonProd (PostgreSQL)
+- **Branch**: `develop` (both API and UI)
+- **Environment**: Development/NonProduction
+- **Connection String**: Via `PORTALHUB_CONNECTION_STRING` environment variable
+
+**Setup Instructions**:
+1. Clone repository
+2. Checkout `develop` branch: `git checkout develop`
+3. Run setup script: `.\setup-dev-env.ps1` (Windows) or `source ./setup-dev-env.sh` (Linux/Mac)
+4. Start development: `dotnet run` (API) or `npm run dev` (UI)
 
 ---
 
@@ -1505,3 +1722,29 @@ public class EntitiesController : ControllerBase
 
 For implementation spec templates, see `D:\projects\specs/templates/`
 For SDD workflow details, see `D:\projects\specs/SDD_PROCESS.md`
+
+---
+
+## External Lead Integration & Campaign Dashboard
+
+**Overview**: The `POST /api/integrations/leads` endpoint receives external leads from Make/n8n/Zapier and maps optional marketing fields (`CampaignId`, `CampaignName`, `AdSetId`, `AdSetName`, `AdId`, `AdName`, `FormId`) directly to the `Lead` entity as plain strings. It also resolves the lead roulette from an explicit `RouletteIdentifier` or from the `|| <identifier>` suffix embedded in `AdName`. If the identifier extracted from `AdName` cannot be resolved to a roulette, the lead falls back to the organization's default roulette for broker distribution; only an unresolved *explicit* `RouletteIdentifier` returns 400.
+
+**Key Behaviors**:
+- `RouletteIdentifier` has priority over `AdName` extraction.
+- `AdName` may contain `|| 115` or `|| NomeDaRoleta`; the text after `||` is used as the roulette identifier.
+- An unresolved explicit `RouletteIdentifier` returns 400; an unresolved extracted identifier falls back to the organization's default roulette so the lead is still distributed to an active broker.
+- The campaign dashboard (`/api/campaigns-dashboard`) aggregates leads by `Campaign > AdSet > Ad` and is ADMIN-only.
+
+**Deployment Note**: New `Lead` columns (`AdSetId`, `AdSetName`) are added via the manual SQL script `SQL/20260828_AddAdSetFieldsToLead.sql`.
+
+---
+
+## Commercial Funnel (Funil Comercial)
+
+**Overview**: The `/dashboard/management` endpoint returns a `corporateFunnel` collection used by the `DashboardFunnel` component on the **Management Dashboard**. The funnel displays the number of leads in each stage of the organization's lead pipeline.
+
+**Key Behaviors**:
+- The funnel shows only `PipelineType.Lead` stages, matching the lead kanban.
+- `PipelineType.Sale` stages (e.g., sales/vendas) are excluded from the funnel.
+- Lead counts are grouped by `PipelineStageId` to avoid collisions when multiple pipelines use the same `Order` value.
+- Stages are ordered by `PipelineStage.Order` and include stages with zero leads.

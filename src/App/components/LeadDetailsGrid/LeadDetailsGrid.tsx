@@ -36,7 +36,7 @@ export const LeadDetailsGrid: React.FC<LeadDetailsGridProps> = ({ title, fields 
     gridTemplateColumns: 'repeat(2, 1fr)',
     gap: '16px',
     padding: '12px',
-    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.02)',
+    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : token.colorBgContainer,
     borderRadius: '8px',
     border: `1px solid ${token.colorBorderSecondary}`,
   }

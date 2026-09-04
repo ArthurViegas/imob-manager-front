@@ -12,6 +12,7 @@ interface AuthContextProps {
   authenticated: boolean
   login: (email: string, password: string, tenantSlugOverride?: string) => Promise<void>
   logout: () => void
+  updateUser: (user: User) => void
   detectedTenantSlug: string | null
 }
 
@@ -91,8 +92,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     navigate('/login')
   }
 
+  const updateUser = (updatedUser: User) => {
+    setUser(updatedUser)
+    localStorage.setItem('user', JSON.stringify(updatedUser))
+  }
+
   return (
-    <AuthContext.Provider value={{ user, token, tenant, loading, authenticated, login, logout, detectedTenantSlug }}>
+    <AuthContext.Provider value={{ user, token, tenant, loading, authenticated, login, logout, updateUser, detectedTenantSlug }}>
       {children}
     </AuthContext.Provider>
   )

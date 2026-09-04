@@ -5,7 +5,6 @@ const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'https://localhost:7121/api',
   headers: {
     'Content-Type': 'application/json',
-
   },
 })
 
@@ -36,7 +35,7 @@ export interface AcceptInvitePayload {
 
 export const login = async (payload: LoginPayload): Promise<AuthResponse> => {
   try {
-    const { data } = await api.post<AuthResponse>('/Auth', payload)
+    const { data } = await api.post<AuthResponse>('/auth', payload)
     return data
   } catch (error) {
     if (axios.isAxiosError(error)) {

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Modal, Form, Input, Button, ColorPicker, List, Empty, Popconfirm, Tag as AntTag } from 'antd'
+import { Modal, Form, Input, Button, ColorPicker, Empty, Popconfirm, Tag as AntTag } from 'antd'
 import type { Color } from 'antd/es/color-picker'
 import { Trash, PencilSimple, Plus, X } from '@phosphor-icons/react'
 import type { Tag } from '../../../types/tag'
@@ -106,46 +106,55 @@ const TagManagementModal: React.FC<TagManagementModalProps> = ({
         </Form.Item>
       </Form>
 
-      <div style={{ marginTop: '20px', borderTop: '1px solid var(--app-surface)', paddingTop: '12px' }}>
+      <div
+        style={{
+          marginTop: '20px',
+          borderTop: '1px solid var(--app-surface)',
+          paddingTop: '12px',
+          maxHeight: '320px',
+          overflowY: 'auto',
+        }}
+      >
         {tags.length === 0 ? (
           <Empty description="Nenhuma tag cadastrada ainda" />
         ) : (
-          <List
-            size="small"
-            dataSource={tags}
-            renderItem={(tag) => (
-              <List.Item
-                actions={[
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {tags.map((tag) => (
+              <div
+                key={tag.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  background: 'var(--app-surface)',
+                }}
+              >
+                <AntTag color={tag.color} style={{ marginRight: 0 }}>
+                  {tag.name}
+                </AntTag>
+                <div style={{ display: 'flex', gap: '4px' }}>
                   <Button
-                    key="edit"
                     type="text"
                     size="small"
                     icon={<PencilSimple size={14} weight="regular" />}
                     onClick={() => startEditing(tag)}
-                  />,
+                    aria-label={`Editar tag ${tag.name}`}
+                  />
                   <Popconfirm
-                    key="delete"
                     title="Remover esta tag?"
                     description="Ela será removida de todos os leads que a possuem."
                     okText="Remover"
                     cancelText="Cancelar"
                     onConfirm={() => onDelete(tag.id)}
                   >
-                    <Button type="text" size="small" danger icon={<Trash size={14} weight="regular" />} />
-                  </Popconfirm>,
-                ]}
-              >
-                <AntTag color={tag.color} style={{ marginRight: '8px' }}>
-                  {tag.name}
-                </AntTag>
-                {tag.description && (
-                  <span style={{ fontSize: '12px', color: 'var(--app-base-text)', opacity: 0.6 }}>
-                    {tag.description}
-                  </span>
-                )}
-              </List.Item>
-            )}
-          />
+                    <Button type="text" size="small" danger icon={<Trash size={14} weight="regular" />} aria-label={`Remover tag ${tag.name}`} />
+                  </Popconfirm>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
       </div>
     </Modal>

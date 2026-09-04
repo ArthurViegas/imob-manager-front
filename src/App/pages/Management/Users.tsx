@@ -148,7 +148,8 @@ const UsersManagement: React.FC = () => {
       filtered = filtered.filter(
         (u) =>
           u.name.toLowerCase().includes(searchLower) ||
-          u.email.toLowerCase().includes(searchLower)
+          u.email.toLowerCase().includes(searchLower) ||
+          u.phoneNumber?.toLowerCase().includes(searchLower)
       )
     }
 
@@ -204,6 +205,16 @@ const UsersManagement: React.FC = () => {
       render: (email: string) => (
         <Text type="secondary" style={{ fontSize: 13 }}>
           {email}
+        </Text>
+      ),
+    },
+    {
+      title: 'Telefone',
+      dataIndex: 'phoneNumber',
+      key: 'phoneNumber',
+      render: (phoneNumber: string | null | undefined) => (
+        <Text type="secondary" style={{ fontSize: 13 }}>
+          {phoneNumber || '-'}
         </Text>
       ),
     },

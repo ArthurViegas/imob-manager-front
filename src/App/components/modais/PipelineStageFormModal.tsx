@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react'
 import { Modal, Form, Input, Button, ColorPicker, Select } from 'antd'
 import type { Color } from 'antd/es/color-picker'
+import { useThemeMode } from '../../../contexts/ThemeContext'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { RequiredStageType } from '../../../types/requiredStageType'
 import { PipelineType } from '../../../types/pipelineType'
@@ -27,6 +28,8 @@ const PipelineStageFormModal: React.FC<PipelineStageFormModalProps> = ({
   onCancel,
   onSubmit,
 }) => {
+  const { mode } = useThemeMode()
+  const isDark = mode === 'dark'
   const [form] = Form.useForm()
 
   useEffect(() => {
@@ -59,6 +62,14 @@ const PipelineStageFormModal: React.FC<PipelineStageFormModalProps> = ({
       onCancel={onCancel}
       footer={null}
       destroyOnHidden
+      styles={{
+        content: {
+          background: isDark ? '#0D1126' : '#f9fafc',
+          border: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(15,23,42,0.08)',
+          boxShadow: isDark ? '0 20px 60px rgba(0,0,0,0.65)' : '0 25px 80px rgba(15,23,42,0.25)',
+          borderRadius: 20,
+        },
+      }}
     >
       <Form form={form} layout="vertical" onFinish={handleFinish} initialValues={{ color: DEFAULT_COLOR }}>
         <Form.Item

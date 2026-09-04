@@ -10,6 +10,7 @@ type FeedbackOptions = {
   channel?: FeedbackChannel
   description?: ReactNode
   duration?: number
+  placement?: 'top' | 'topLeft' | 'topRight' | 'bottom' | 'bottomLeft' | 'bottomRight'
 }
 
 const DEFAULT_CHANNEL: FeedbackChannel = 'message'
@@ -30,6 +31,7 @@ export const useUiFeedback = () => {
           message: content,
           description: options?.description,
           duration: options?.duration,
+          placement: options?.placement ?? 'bottomRight',
         }
         notification[type](config)
         return

@@ -1,10 +1,3 @@
-export interface LeadDistributionSettings {
-  id?: string
-  acceptTimeoutMinutes: number
-  createdAt: string
-  updatedAt?: string
-}
-
 export interface LeadRoulette {
   id: string
   name: string
