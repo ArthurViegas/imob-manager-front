@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-09-04T13:46:20Z
+**Last Updated**: 2026-09-04T14:05:21Z
 **Version**: 1.4.1
 **Status**: Active
-**Last Synced**: 2026-09-04T13:46:20Z
+**Last Synced**: 2026-09-04T14:05:21Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-09-04T13:46:20Z
+**Last Synced**: 2026-09-04T14:05:21Z
 
 ---
 
@@ -620,6 +620,7 @@ export const REQUIRED_STAGE_CODES = {
 - **2026-08-13**: GERAR VENDA Refactor - Simplified sale generation process by removing customer profile data collection; added commission fields (propertyCommissionPercent, brokerCommissionPercent, bonus); implemented auto-fill of company, property, and VGV from lead data; updated validation to use pipeline stage instead of status; Sale now created with valid PipelineStageId from first sales stage (Spec: `2026-08-13-refactor-gerar-venda`)
 - **2026-08-13**: Commission Data Migration to Sale Entity - Moved commission-related properties (VGV, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) from Commission entity to Sale entity; removed automatic commission generation during sale creation; commissions must now be created separately; Commission entity properties marked as obsolete for backward compatibility; updated all DTOs and services to handle nullable commission properties with fallback to Sale entity data
 - **2026-09-04**: Management Lead Editing - Reused the shared `LeadFormModal` (already used by `LeadsKanban`) on the management leads list (`/administracao/leads`). The details modal now closes before opening the edit modal, preventing two overlapping modals; creation continues to use the simplified create form.
+- **2026-09-04**: Kanban Auto-Refresh - Added a 10-second polling refresh to `LeadsKanban` and `SalesKanban` so cards and stages stay in sync across users. Polling is skipped while a card is being dragged.
 
 *Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
 
@@ -760,6 +761,7 @@ public enum PipelineType
 
 **Implementation History**:
 - **2026-08-17**: Fixed "GERAR COMISSÃO" Button Not Appearing / Stale Stage After Drag - Replaced hardcoded `pipelineStage.order` checks with name-based matching (`src/utils/pipelineStageHelpers.ts`) for "Assinado Caixa"/"Concluído" detection, since admins can reorder mandatory Sales stages (shifting `order`); fixed `handleDragEnd` optimistic update to also refresh the full `pipelineStage` object (not just `pipelineStageId`) so stage-dependent UI updates immediately after a drag; added a guard in `handleDragEnd` preventing sales from being dropped directly into "Concluído" (only reachable via the commission-generation flow). See "Commission Generation Trigger & Stage Locking" above for details.
+- **2026-09-04**: Kanban Auto-Refresh - Added a 10-second polling refresh to `SalesKanban` so cards and stages stay in sync across users. Polling is skipped while a card is being dragged.
 
 
 ### Campaign & Ad Analytics Dashboard
