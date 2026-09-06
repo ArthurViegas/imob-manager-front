@@ -334,6 +334,7 @@ public class BaseEntity
 - The left sidebar (`Sidebar.tsx`) contains the application logo, collapsible navigation menu, theme toggle, and user profile card.
 - The sidebar only exposes navigation links and system-level toggles.
 - **Logout is intentionally not available in the sidebar.** The logout action is exposed exclusively through the topbar user menu (`TopBar.tsx`) to keep navigation focused and prevent accidental sign-out.
+- On mobile, the sidebar uses MUI's temporary `Drawer`. The Drawer provides its own backdrop and `onClose` handler; no custom overlay is used. Custom overlays must not be layered on top of the Drawer, as they block menu clicks and create duplicate dimming.
 
 ---
 
