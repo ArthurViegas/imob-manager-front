@@ -1371,12 +1371,14 @@ public enum ProfileType
 **Notification Message**:
 Default new-lead WhatsApp text sent to the assigned broker:
 ```
-✨ Você recebeu um novo lead! ✨
-Oportunidade fresca esperando por você no nosso sistema.
+🚀 Olá {brokerName}, chegou um novo lead para você.
 
-👉 Toque no link abaixo para aceitar e ver os dados do lead:
-{Frontend:BaseUrl}/leads/aceite/{leadId}
+Nome: {leadName}
+
+Você tem {acceptTimeoutMinutes} minutos para aceitá-lo antes dele ir para o próximo da roleta!
+Aceite agora: {Frontend:BaseUrl}/leads/aceite/{leadId}
 ```
+- `{acceptTimeoutMinutes}` vem de `LeadRoulette.AcceptanceTimeoutMinutes` (default 30); a linha do prazo é omitida em atribuições manuais (sem deadline).
 
 **Lead Acceptance Screen** (`/leads/aceite/{leadId}`):
 Standalone, mobile-first page (no `MainLayout`) opened from the notification link. Requires authentication — unauthenticated users are redirected to `/login?redirect=<path>` and return to the screen after logging in. `GET /api/leads/{id}` already returns masked data (`contactInfoRestricted`) for brokers who haven't accepted, so the page resolves its state from that single call:
