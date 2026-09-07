@@ -46,16 +46,21 @@ const LeadAcceptancePage: React.FC = () => {
   const [actionLoading, setActionLoading] = useState<'accept' | 'reject' | null>(null)
 
   const resolveState = useCallback((data: Lead): ScreenState => {
-    if (data.contactInfoRestricted !== true && data.acceptedAt) {
+    // Decidido por outro fluxo (perdido ou já em processo de venda) — independente de máscara
+    if (data.isLost || data.saleId || data.status === LeadStatus.Lost || data.status === LeadStatus.InSalesProcess) {
+      return 'unavailable'
+    }
+    // Já aceito (ADMIN sempre vê desmascarado; corretor vê após aceitar)
+    if (data.acceptedAt) {
       return 'accepted'
     }
-    if (data.contactInfoRestricted === true) {
-      if (data.isLost || data.saleId || data.status === LeadStatus.Lost || data.status === LeadStatus.InSalesProcess) {
-        return 'unavailable'
-      }
-      if (data.expiresAt && new Date(data.expiresAt).getTime() <= Date.now()) {
-        return 'expired'
-      }
+    // Janela de aceite expirada
+    if (data.expiresAt && new Date(data.expiresAt).getTime() <= Date.now()) {
+      return 'expired'
+    }
+    // Ainda aguardando aceite — vale tanto para o corretor (dados mascarados)
+    // quanto para ADMIN (dados visíveis, mas aceite ainda pendente)
+    if (data.status === LeadStatus.AwaitingAcceptance || data.contactInfoRestricted === true) {
       return 'awaiting'
     }
     return 'unavailable'
@@ -152,11 +157,7 @@ const LeadAcceptancePage: React.FC = () => {
   const handleCopyContact = async () => {
     if (!lead) return
     const phone = formatPhoneNumber(lead.phoneNumber ?? '')
-    const phoneText = phone !== '-' ? phone : ''
-    const parts = [lead.name]
-    if (phoneText) parts.push(phoneText)
-    if (lead.email) parts.push(lead.email)
-    const text = parts.join(' - ')
+    const text = phone !== '-' ? `${lead.name} - ${phone}` : lead.name
     try {
       await navigator.clipboard.writeText(text)
       ui.success('Dados do cliente copiados')
