@@ -168,7 +168,6 @@ const BrokerDashboardV1: React.FC = () => {
   return (
     <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
       {error && <Alert type="error" message={error} showIcon />}
-      {isMobile && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{refreshButton}</div>}
 
       {/* Row 1: 5 KPI Cards */}
       <DashboardMetricGrid>
