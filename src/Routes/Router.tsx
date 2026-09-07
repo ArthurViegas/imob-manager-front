@@ -57,8 +57,8 @@ const AntdConfigBridge = ({ children }: { children: ReactNode }) => {
             labelBg: isDark ? '#111529' : undefined,
           },
           Modal: {
-            contentBg: isDark ? '#0D1126' : undefined,
-            headerBg: isDark ? '#0D1126' : undefined,
+            contentBg: isDark ? '#0D1126' : '#FFFFFF',
+            headerBg: isDark ? '#0D1126' : '#FFFFFF',
           },
           Message: { zIndexPopup: 9999 },
           Notification: { zIndexPopup: 9999 },
