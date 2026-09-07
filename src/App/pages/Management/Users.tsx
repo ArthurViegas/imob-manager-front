@@ -402,9 +402,6 @@ const UsersManagement: React.FC = () => {
           <Form.Item name="phoneNumber" label="Telefone de contato">
             <Input placeholder="(51) 99999-9999" />
           </Form.Item>
-          <Form.Item name="crm" label="CRM">
-            <Input placeholder="Número do CRM" />
-          </Form.Item>
           <Form.Item name="profileType" label="Perfil" rules={[{ required: true, message: 'Selecione o perfil' }]}> 
             <Select placeholder="Selecione">
               <Select.Option value={ProfileType.ADMIN}>ADMIN</Select.Option>
