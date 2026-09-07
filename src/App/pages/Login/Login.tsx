@@ -1,12 +1,14 @@
 import React, { useState } from 'react'
 import { Form, Input, Button as AntButton, Modal, theme } from 'antd'
-import { Box, Paper, Typography, Stack, useMediaQuery, useTheme } from '@mui/material'
+import { Box, Paper, Typography, Stack, useTheme } from '@mui/material'
 import { EnvelopeSimple, Lock } from '@phosphor-icons/react'
 import logo from '../../../assets/logo.jpg'
 import { useAuth } from '../../../contexts/AuthContext'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { getSafeRedirect } from '../../../utils/redirect'
 import { Toaster, toast } from 'react-hot-toast'
 import { useThemeMode } from '../../../contexts/ThemeContext'
+import { useBreakpoint } from '../../../hooks/useBreakpoint'
 import * as authService from '../../../services/authService'
 
 const backgroundImage = 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80'
@@ -14,7 +16,8 @@ const backgroundImage = 'https://images.unsplash.com/photo-1506744038136-4627383
 const Login: React.FC = () => {
   const { token } = theme.useToken()
   const muiTheme = useTheme()
-  const isTabletDown = useMediaQuery(muiTheme.breakpoints.down('md'))
+  const { isMobile, isTablet } = useBreakpoint()
+  const isTabletDown = isMobile || isTablet
   const { login, loading, detectedTenantSlug } = useAuth()
   const [modalOpen, setModalOpen] = useState(false)
   const [recoverLoading, setRecoverLoading] = useState(false)
@@ -23,6 +26,7 @@ const Login: React.FC = () => {
   const [recoverTenantSlug, setRecoverTenantSlug] = useState(detectedTenantSlug || 'portal')
   const { mode } = useThemeMode()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const cardRadius = muiTheme.spacing(muiTheme.shape.borderRadius as number * 3)
   const sectionSpacing = muiTheme.spacing(3)
   const logoSize = muiTheme.spacing(9)
@@ -38,7 +42,7 @@ const Login: React.FC = () => {
         duration: 2600,
       })
 
-      navigate('/')
+      navigate(getSafeRedirect(searchParams.get('redirect')), { replace: true })
     } catch (err: any) {
       toast.error(err?.message || 'Erro ao realizar login. Verifique suas credenciais.', {
         duration: 2600,

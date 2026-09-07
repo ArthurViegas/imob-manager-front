@@ -1,5 +1,6 @@
 import type { RequiredStageType } from './requiredStageType'
 import type { Tag } from './tag'
+import { ProfileType, type User } from './auth'
 
 export enum LeadSource {
   Unknown = 0,
@@ -49,6 +50,7 @@ export interface Lead {
   createdAt: string
   updatedAt?: string
   organizationId?: string
+  contactInfoRestricted?: boolean
   // Personal Information - stored as strings to preserve original values
   gender?: string
   ageRange?: string
@@ -84,6 +86,11 @@ export interface Lead {
     isMandatory: boolean
     requiredStageType?: RequiredStageType | null
   }
+  // Campaign/origin information (Meta ads etc.)
+  campaignName?: string
+  adSetName?: string
+  adName?: string
+  externalLeadId?: string
   // Lead roulette information
   leadRouletteId?: string
   leadRouletteName?: string
@@ -141,4 +148,19 @@ export const LEAD_STATUS_COLORS: Record<LeadStatus, string> = {
   [LeadStatus.Lost]: '#ff4d4f',
   [LeadStatus.AwaitingManagerReview]: '#fadb14',
   [LeadStatus.Converted]: '#52c41a',
+}
+
+/**
+ * Returns true when the given user is allowed to see the lead's contact data
+ * (phone, email, notes and personal info). Mirrors the API masking rule:
+ * ADMIN always sees; a BROKER only sees after the lead is accepted and
+ * assigned to them. When in doubt, prefer `lead.contactInfoRestricted`
+ * returned by the API — this helper is a client-side convenience for
+ * enabling/disabling UI actions.
+ */
+export function canViewLeadContact(lead: Pick<Lead, 'acceptedAt' | 'assignedBrokerId' | 'contactInfoRestricted'>, user?: User | null): boolean {
+  if (lead.contactInfoRestricted) return false
+  if (!user) return false
+  if (user.profileType === ProfileType.ADMIN) return true
+  return !!lead.acceptedAt && !!lead.assignedBrokerId && lead.assignedBrokerId === user.id
 }
