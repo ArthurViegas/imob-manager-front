@@ -58,6 +58,7 @@ const SidebarItemCollapse = ({ item, toggleDrawer, isMobile = false }: Props) =>
             borderLeft: isActive ? `3px solid ${colors.sidebar.activeColor}` : "3px solid transparent",
             paddingY: "10px",
             paddingX: "21px",
+            minHeight: isMobile ? 48 : "auto",
             borderRadius: "0 8px 8px 0",
             transition: "background-color 0.15s ease, border-color 0.15s ease",
           }}

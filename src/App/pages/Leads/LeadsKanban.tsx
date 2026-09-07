@@ -4,7 +4,7 @@ import { arrayMove } from '@dnd-kit/sortable'
 import { Input, Select, Button, Modal, Tag, Spin, theme, Row, Col, Typography, Tooltip } from 'antd'
 import { MagnifyingGlass, Funnel, User as UserIcon, Briefcase, CurrencyDollar, Building, House, ArrowRight, Tag as TagIcon } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
-import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS, getLeadSourceLabel } from '../../../types/lead'
+import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS, getLeadSourceLabel, canViewLeadContact } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
 import { getLeads, moveLeadToStage, convertLeadToCustomer, generateSaleFromLead, updateLead, acceptLead, rejectLead, setLeadTags, type GenerateSaleDTO } from '../../../services/leadService'
@@ -464,6 +464,10 @@ const LeadsKanban: React.FC = () => {
   }
 
   const handleEdit = (lead: Lead) => {
+    if (!canViewLeadContact(lead, user)) {
+      ui.warning('Dados de contato restritos até o aceite do lead.')
+      return
+    }
     setEditingLead(lead)
     setEditModalOpen(true)
   }
@@ -814,9 +818,13 @@ const LeadsKanban: React.FC = () => {
           <Button key="tags" onClick={() => handleEditTags(selectedLead!)}>
             Editar Tags
           </Button>,
-          <Button key="edit" type="primary" onClick={() => handleEdit(selectedLead!)}>
-            Editar
-          </Button>,
+          ...(selectedLead && canViewLeadContact(selectedLead, user)
+            ? [
+                <Button key="edit" type="primary" onClick={() => handleEdit(selectedLead!)}>
+                  Editar
+                </Button>,
+              ]
+            : []),
         ]}
         width={800}
         title="Detalhes do Lead"
@@ -833,6 +841,11 @@ const LeadsKanban: React.FC = () => {
       >
         {selectedLead && (
           <>
+            {selectedLead.contactInfoRestricted && (
+              <div style={{ marginBottom: 16, padding: '10px 14px', borderRadius: 10, background: 'rgba(250, 173, 20, 0.12)', border: '1px solid rgba(250, 173, 20, 0.35)', fontSize: 13, color: token.colorText }}>
+                Dados de contato e informações pessoais ficam visíveis após o aceite do lead.
+              </div>
+            )}
             <FormSectionCard
               icon={<TagIcon size={16} />}
               title="Tags"

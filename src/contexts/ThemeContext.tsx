@@ -28,6 +28,9 @@ const LIGHT_TEXT = '#1A1A2E'
 function buildTheme(mode: ThemeMode) {
   const isDark = mode === 'dark'
   return createTheme({
+    breakpoints: {
+      values: { xs: 0, sm: 768, md: 1024, lg: 1280, xl: 1536 },
+    },
     palette: {
       mode,
       primary: { main: ORANGE },

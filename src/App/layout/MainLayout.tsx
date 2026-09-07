@@ -1,5 +1,5 @@
 import { Outlet } from "react-router-dom";
-import { Box, useMediaQuery, useTheme } from "@mui/material";
+import { Box } from "@mui/material";
 import { darkColorConfigs, lightColorConfigs } from "../../configs/colorConfigs.ts";
 import sizeConfigs from "../../configs/sizeConfigs.ts";
 import Sidebar from "../common/Sidebar.tsx";
@@ -7,15 +7,14 @@ import Topbar from "../common/TopBar.tsx";
 import { useState, type ReactNode, useEffect } from "react";
 import usePageTitle from "../../Routes/PageTitle.tsx";
 import { useThemeMode } from "../../contexts/ThemeContext.tsx";
+import { useBreakpoint } from "../../hooks/useBreakpoint.ts";
 
 interface MainLayoutProps {
   children?: ReactNode;
 }
 
 const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  const isTablet = useMediaQuery(theme.breakpoints.between('sm', 'md'));
+  const { isMobile, isTablet } = useBreakpoint();
   const { mode } = useThemeMode();
   const colors = mode === "dark" ? darkColorConfigs : lightColorConfigs;
 
@@ -36,8 +35,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     ? 0 // On mobile, sidebar will be overlay, so don't take space in layout
     : (open ? sizeConfigs.sidebar.width : "80px");
 
-  // Calculate content padding based on device size
-  const contentPadding = isMobile ? 1 : isTablet ? 2 : 3;
+  // Calculate content padding based on device size (12px horizontal on mobile)
+  const contentPadding = isMobile ? "8px 12px" : isTablet ? 2 : 3;
 
   return (
     <Box sx={{ display: 'flex', position: 'relative' }} className={open && isMobile ? 'sidebar-open' : ''}>
@@ -66,15 +65,18 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         sx={{
           flexGrow: 1,
           p: contentPadding,
-          paddingTop: "74px", // Add a bit more space for top bar
+          // AppBar height + safe-area (56px mobile / 64px tablet-desktop, + breathing room)
+          paddingTop: isMobile
+            ? "calc(64px + env(safe-area-inset-top, 0px))"
+            : "74px",
           width: {
             xs: "100%",
             sm: `calc(100% - ${open ? sizeConfigs.sidebar.width : "80px"})`,
           },
           transition: "width 0.3s ease, margin 0.3s ease",
           backgroundColor: colors.mainBg,
-          overflowX: "auto",
-          minHeight: "100vh",
+          overflowX: isMobile ? "hidden" : "auto",
+          minHeight: "100dvh",
           position: 'relative',
         }}
       >

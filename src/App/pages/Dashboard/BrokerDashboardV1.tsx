@@ -28,6 +28,7 @@ import { useBrokerDashboard } from '../../../hooks/useBrokerDashboard'
 import { formatBRL, formatPercent } from '../../common/helpers'
 import { useHeaderControls } from '../../../contexts/HeaderControlsContext'
 import { useThemeMode } from '../../../contexts/ThemeContext'
+import { useBreakpoint } from '../../../hooks/useBreakpoint'
 
 dayjs.locale('pt-br')
 
@@ -62,13 +63,14 @@ const BrokerDashboardV1: React.FC = () => {
   const { data, loading, error, refresh } = useBrokerDashboard()
   const { setControls } = useHeaderControls()
   const { mode } = useThemeMode()
+  const { isMobile } = useBreakpoint()
   const isDark = mode === 'dark'
 
   const periodLabel = useMemo(() => `Mês Atual · ${dayjs().format('MMMM [de] YYYY')}`, [])
 
-  // Set header controls on mount, clear on unmount
-  useEffect(() => {
-    const refreshButton = (
+  // On mobile the TopBar hides header controls, so render the refresh button in the page body
+  const refreshButton = useMemo(
+    () => (
       <Button
         icon={<ArrowsClockwise size={16} />}
         onClick={refresh}
@@ -77,12 +79,16 @@ const BrokerDashboardV1: React.FC = () => {
       >
         Atualizar
       </Button>
-    )
+    ),
+    [refresh, loading],
+  )
 
+  // Set header controls on mount, clear on unmount
+  useEffect(() => {
     setControls({ refreshButton })
 
     return () => setControls({})
-  }, [refresh, loading, setControls])
+  }, [refreshButton, setControls])
 
   const kpis = data?.kpIs
   const leadFunnel = data?.leadFunnel
@@ -162,6 +168,7 @@ const BrokerDashboardV1: React.FC = () => {
   return (
     <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
       {error && <Alert type="error" message={error} showIcon />}
+      {isMobile && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{refreshButton}</div>}
 
       {/* Row 1: 5 KPI Cards */}
       <DashboardMetricGrid>

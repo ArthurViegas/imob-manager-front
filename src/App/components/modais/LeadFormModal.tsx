@@ -58,6 +58,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
   const [draftBrokerId, setDraftBrokerId] = useState<string | undefined>()
 
   const isAdmin = user?.profileType === ProfileType.ADMIN
+  // Sensitive contact/personal fields are disabled when the API masked them
+  // (lead not accepted by the current broker). The API also rejects writes (403).
+  const contactRestricted = !isAdmin && initialValues?.contactInfoRestricted === true
 
   const formInitialValues = useMemo(() => {
     if (!initialValues) return {}
@@ -239,13 +242,18 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         <Button key="cancel" onClick={onCancel}>
           Cancelar
         </Button>,
-        <Button key="submit" type="primary" loading={loading} onClick={handleSave}>
+        <Button key="submit" type="primary" loading={loading} onClick={handleSave} disabled={contactRestricted} title={contactRestricted ? 'Dados de contato restritos até o aceite do lead' : undefined}>
           Salvar
         </Button>,
       ]}
       style={{ maxHeight: '90vh' }}
       styles={{ body: { maxHeight: 'calc(90vh - 120px)', overflowY: 'auto' } }}
     >
+      {contactRestricted && (
+        <div style={{ marginBottom: 16, padding: '8px 12px', borderRadius: 8, background: 'rgba(250, 173, 20, 0.12)', border: '1px solid rgba(250, 173, 20, 0.35)', fontSize: 13 }}>
+          Dados de contato restritos até o aceite do lead.
+        </div>
+      )}
       <Form
         key={initialValues?.id}
         form={form}
@@ -269,12 +277,12 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           <Row gutter={16}>
             <Col xs={24} md={12}>
               <Form.Item name="phoneNumber" label="Telefone">
-                <Input placeholder="(00) 00000-0000" />
+                <Input placeholder="(00) 00000-0000" disabled={contactRestricted} />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
               <Form.Item name="email" label="E-mail" rules={[{ type: 'email', message: 'E-mail inválido' }]}>
-                <Input placeholder="email@exemplo.com" />
+                <Input placeholder="email@exemplo.com" disabled={contactRestricted} />
               </Form.Item>
             </Col>
           </Row>
@@ -282,7 +290,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           <Row gutter={16}>
             <Col xs={24} md={12}>
               <Form.Item name="gender" label="Gênero">
-                <Select placeholder="Selecione" allowClear>
+                <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
                   {GENDER_OPTIONS.map((option) => (
                     <Select.Option key={option.value} value={option.value}>
                       {option.label}
@@ -293,7 +301,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
             </Col>
             <Col xs={24} md={12}>
               <Form.Item name="ageRange" label="Faixa Etária">
-                <Select placeholder="Selecione" allowClear>
+                <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
                   {AGE_RANGE_OPTIONS.map((option) => (
                     <Select.Option key={option.value} value={option.value}>
                       {option.label}
@@ -307,7 +315,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           <Row gutter={16}>
             <Col xs={24} md={12}>
               <Form.Item name="city" label="Cidade">
-                <Select placeholder="Selecione" allowClear>
+                <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
                   {CITY_OPTIONS.map((option) => (
                     <Select.Option key={option.value} value={option.value}>
                       {option.label}
@@ -359,7 +367,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           <Row gutter={16}>
             <Col xs={24} md={12}>
               <Form.Item name="incomeRange" label="Renda">
-                <Select placeholder="Selecione" allowClear>
+                <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
                   {INCOME_RANGE_OPTIONS.map((option) => (
                     <Select.Option key={option.value} value={option.value}>
                       {option.label}
@@ -370,7 +378,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
             </Col>
             <Col xs={24} md={12}>
               <Form.Item name="employmentType" label="Tipo de Emprego">
-                <Select placeholder="Selecione" allowClear>
+                <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
                   {EMPLOYMENT_TYPE_OPTIONS.map((option) => (
                     <Select.Option key={option.value} value={option.value}>
                       {option.label}
@@ -429,7 +437,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           <Row gutter={16}>
             <Col span={24}>
               <Form.Item name="analysisNotes" label="Observações">
-                <Input.TextArea rows={3} placeholder="Observações sobre a análise" />
+                <Input.TextArea rows={3} placeholder="Observações sobre a análise" disabled={contactRestricted} />
               </Form.Item>
             </Col>
           </Row>

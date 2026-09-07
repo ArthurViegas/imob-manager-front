@@ -15,6 +15,7 @@ html, body, #root {
   background: var(--app-base-bg, #080C1A);
   color: var(--app-base-text, #E6ECFF);
   min-height: 100vh;
+  min-height: 100dvh;
   transition: background 0.25s ease, color 0.25s ease;
 }
 
@@ -54,8 +55,8 @@ input:focus {
   background: rgba(255,255,255,0.20);
 }
 
-/* Responsividade para telas pequenas */
-@media (max-width: 600px) {
+/* Responsividade para telas pequenas (mobile breakpoint: 768px — alinhado a useBreakpoint) */
+@media (max-width: 767px) {
   html, body, #root {
     font-size: 15px;
   }
