@@ -14,6 +14,7 @@ import {
   LeadStatus,
   LEAD_STATUS_LABELS,
   LEAD_STATUS_COLORS,
+  canViewLeadContact,
 } from '../../../types/lead'
 import {
   GENDER_OPTIONS,
@@ -136,6 +137,10 @@ const LeadsManagement: React.FC = () => {
   }
 
   const handleEdit = (lead: Lead) => {
+    if (!canViewLeadContact(lead, user)) {
+      ui.warning('Dados de contato restritos até o aceite do lead.')
+      return
+    }
     setEditingLead(lead)
     setEditModalOpen(true)
   }
@@ -255,9 +260,9 @@ const LeadsManagement: React.FC = () => {
       title: 'E-mail',
       dataIndex: 'email',
       key: 'email',
-      render: (email: string) => (
+      render: (email: string, record: Lead) => (
         <Text type="secondary" style={{ fontSize: 13 }}>
-          {email || '-'}
+          {record.contactInfoRestricted ? '🔒 Restrito' : email || '-'}
         </Text>
       ),
     },
@@ -514,12 +519,16 @@ const LeadsManagement: React.FC = () => {
           <Button key="tags" onClick={() => handleEditTags(selectedLead!)}>
             Editar Tags
           </Button>,
-          <Button key="edit" type="primary" onClick={() => {
-            setDetailsModalOpen(false)
-            handleEdit(selectedLead!)
-          }}>
-            Editar
-          </Button>,
+          ...(selectedLead && canViewLeadContact(selectedLead, user)
+            ? [
+                <Button key="edit" type="primary" onClick={() => {
+                  setDetailsModalOpen(false)
+                  handleEdit(selectedLead!)
+                }}>
+                  Editar
+                </Button>,
+              ]
+            : []),
         ]}
         width={900}
         destroyOnClose
@@ -535,6 +544,11 @@ const LeadsManagement: React.FC = () => {
       >
         {selectedLead && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+            {selectedLead.contactInfoRestricted && (
+              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(250, 173, 20, 0.12)', border: '1px solid rgba(250, 173, 20, 0.35)', fontSize: 13 }}>
+                Dados de contato e informações pessoais ficam visíveis após o aceite do lead.
+              </div>
+            )}
             <LeadDetailsGrid
               title="Informações Básicas"
               fields={[

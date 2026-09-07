@@ -76,7 +76,11 @@ const Sidebar: React.FC<SidebarProps> = ({ open, toggleDrawer, isMobile = false 
           width: open ? sizeConfigs.sidebar.width : "80px",
           flexShrink: 0,
           "& .MuiDrawer-paper": {
-            width: open ? sizeConfigs.sidebar.width : "80px",
+            width: isMobile
+              ? `min(${sizeConfigs.sidebar.width}, 85vw)`
+              : open
+                ? sizeConfigs.sidebar.width
+                : "80px",
             boxSizing: "border-box",
             borderRight: `1px solid ${colors.sidebar.borderColor}`,
             backgroundColor: colors.sidebar.bg,
@@ -90,7 +94,8 @@ const Sidebar: React.FC<SidebarProps> = ({ open, toggleDrawer, isMobile = false 
               height: "100%",
               position: "fixed",
               top: 0,
-              paddingTop: 0,
+              paddingTop: "env(safe-area-inset-top, 0px)",
+              paddingBottom: "env(safe-area-inset-bottom, 0px)",
               boxShadow: "0 0 24px rgba(0,0,0,0.4)",
             }),
           },

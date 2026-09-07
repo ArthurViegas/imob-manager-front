@@ -32,7 +32,7 @@ const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
   loading = false,
   disabled = false,
   position = 'fixed',
-  bottom = 32,
+  bottom = 'calc(32px + env(safe-area-inset-bottom, 0px))',
   right = 32,
   zIndex = 1050,
   className,

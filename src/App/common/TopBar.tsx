@@ -1,4 +1,4 @@
-import { AppBar, Toolbar, Typography, IconButton, Menu, MenuItem, Box, Divider } from "@mui/material";
+import { AppBar, Toolbar, Typography, IconButton, Menu, MenuItem, Box, Divider, Popover } from "@mui/material";
 import { useState } from 'react';
 import { darkColorConfigs, lightColorConfigs } from "../../configs/colorConfigs";
 import sizeConfigs from "../../configs/sizeConfigs";
@@ -23,6 +23,7 @@ const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile
   const { logout, user, tenant, token } = useAuth();
   const [auth, setAuth] = useState(true);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+  const [tenantAnchor, setTenantAnchor] = useState<null | HTMLElement>(null);
   const { mode } = useThemeMode();
   const colors = mode === "dark" ? darkColorConfigs : lightColorConfigs;
   const navigate = useNavigate();
@@ -82,6 +83,7 @@ const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile
         color: colors.topbar.color,
         transition: "width 0.3s ease, margin-left 0.3s ease",
         zIndex: isMobile && open ? 1200 : 1300,
+        paddingTop: isMobile ? "env(safe-area-inset-top, 0px)" : 0,
       }}
     >
       <Toolbar sx={{
@@ -123,9 +125,60 @@ const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile
           gap: 2,
           ml: "auto"
         }}>
-          {controls.periodSelector}
-          {controls.refreshButton}
-          {tenant && (
+          {!isMobile && (
+            <>
+              {controls.periodSelector}
+              {controls.refreshButton}
+            </>
+          )}
+          {tenant && isMobile ? (
+            <>
+              <Box
+                component="button"
+                onClick={(e: React.MouseEvent<HTMLElement>) => setTenantAnchor(e.currentTarget)}
+                aria-label={`Organização: ${tenant.organizationName}`}
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minWidth: 44,
+                  minHeight: 44,
+                  px: 1,
+                  borderRadius: '8px',
+                  border: `1px solid ${colors.topbar.color}33`,
+                  background: 'transparent',
+                  color: 'inherit',
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                }}
+              >
+                <Typography variant="subtitle2" sx={{ fontWeight: 700, lineHeight: 1 }}>
+                  {tenant.organizationName
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((w: string) => w[0].toUpperCase())
+                    .join('')}
+                </Typography>
+              </Box>
+              <Popover
+                open={Boolean(tenantAnchor)}
+                anchorEl={tenantAnchor}
+                onClose={() => setTenantAnchor(null)}
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+              >
+                <Box sx={{ p: 2, maxWidth: 260 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 600, lineHeight: 1.2 }}>
+                    {tenant.organizationName}
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                    {tenant.organizationSlug}
+                  </Typography>
+                </Box>
+              </Popover>
+            </>
+          ) : tenant && (
             <Box sx={{
               textAlign: 'right',
               mr: 1,

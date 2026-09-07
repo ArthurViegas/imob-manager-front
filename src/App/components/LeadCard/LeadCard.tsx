@@ -1,9 +1,10 @@
 import React, { memo, useEffect, useMemo, useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Info, Phone, Envelope, Calendar, User, Lock, Check, X, Tag as TagIcon } from '@phosphor-icons/react'
+import { Info, Phone, Envelope, Calendar, User, Lock, Check, X, Tag as TagIcon, Copy } from '@phosphor-icons/react'
 import { Lead, LeadSource, LeadStatus, getLeadSourceLabel } from '../../../types/lead'
 import { Spin, theme } from 'antd'
+import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import 'dayjs/locale/pt-br'
@@ -38,6 +39,33 @@ interface LeadCardProps {
 
 const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags }) => {
   const { token } = theme.useToken()
+  const ui = useUiFeedback()
+  const contactRestricted = lead.contactInfoRestricted === true
+  const canCopyContact = !contactRestricted && Boolean(lead.phoneNumber)
+
+  const handleCopyContact = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    const phone = formatPhoneNumber(lead.phoneNumber ?? '')
+    const text = phone ? `${lead.name} - ${phone}` : lead.name
+    try {
+      await navigator.clipboard.writeText(text)
+      ui.success('Nome e telefone copiados')
+    } catch {
+      try {
+        const textarea = document.createElement('textarea')
+        textarea.value = text
+        textarea.style.position = 'fixed'
+        textarea.style.opacity = '0'
+        document.body.appendChild(textarea)
+        textarea.select()
+        document.execCommand('copy')
+        document.body.removeChild(textarea)
+        ui.success('Nome e telefone copiados')
+      } catch {
+        ui.error('Não foi possível copiar')
+      }
+    }
+  }
   const {
     attributes,
     listeners,
@@ -260,17 +288,31 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
         <h3 style={titleStyle}>
           {lead.name}
         </h3>
-        <button
-          style={buttonStyle}
-          onClick={(e) => {
-            e.stopPropagation()
-            onViewDetails(lead)
-          }}
-          onMouseDown={(e) => e.stopPropagation()}
-          aria-label="Ver detalhes"
-        >
-          <Info size={18} weight="regular" />
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
+          {canCopyContact && (
+            <button
+              type="button"
+              style={{ ...buttonStyle, minWidth: 40, minHeight: 40 }}
+              onClick={handleCopyContact}
+              onMouseDown={(e) => e.stopPropagation()}
+              aria-label="Copiar nome e telefone"
+              title="Copiar nome e telefone"
+            >
+              <Copy size={18} weight="regular" />
+            </button>
+          )}
+          <button
+            style={{ ...buttonStyle, minWidth: 40, minHeight: 40 }}
+            onClick={(e) => {
+              e.stopPropagation()
+              onViewDetails(lead)
+            }}
+            onMouseDown={(e) => e.stopPropagation()}
+            aria-label="Ver detalhes"
+          >
+            <Info size={18} weight="regular" />
+          </button>
+        </div>
       </div>
 
       {(lead.tags && lead.tags.length > 0) || onEditTags ? (
@@ -303,14 +345,21 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
       ) : null}
 
       <div style={contentStyle}>
-        {lead.phoneNumber && (
+        {contactRestricted && (
+          <div style={{ ...infoRowStyle, color: token.colorTextSecondary }}>
+            <Lock size={14} weight="regular" />
+            <span style={{ fontSize: '12px', fontStyle: 'italic' }}>Dados de contato liberados após aceite</span>
+          </div>
+        )}
+
+        {!contactRestricted && lead.phoneNumber && (
           <div style={infoRowStyle}>
             <Phone size={14} weight="regular" />
             <span>{formatPhoneNumber(lead.phoneNumber)}</span>
           </div>
         )}
 
-        {lead.email && (
+        {!contactRestricted && lead.email && (
           <div style={infoRowStyle}>
             <Envelope size={14} weight="regular" />
             <span style={emailTextStyle}>

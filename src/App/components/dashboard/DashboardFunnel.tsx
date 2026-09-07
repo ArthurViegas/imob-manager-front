@@ -1,6 +1,7 @@
 import React from 'react'
 import { theme } from 'antd'
 import { useThemeMode } from '../../../contexts/ThemeContext'
+import { useBreakpoint } from '../../../hooks/useBreakpoint'
 import { getSeriesColor } from './dashboardColors'
 import type { FunnelStage, FunnelSummary } from '../../../services/dashboardService'
 
@@ -20,6 +21,7 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
   const { token } = theme.useToken()
   const { mode } = useThemeMode()
   const isDark = mode === 'dark'
+  const { isMobile } = useBreakpoint()
 
   const funnelLevels = stages.map((stage, index) => ({
     label: stageLabels?.[stage.stage] ?? stage.stage,
@@ -36,9 +38,9 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Funnel body with legend and visualization */}
-      <div style={{ display: 'flex', gap: 24, alignItems: 'center' }}>
+      <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: isMobile ? 12 : 24, alignItems: isMobile ? 'stretch' : 'center' }}>
         {/* Legend - compact table layout */}
-        <div style={{ width: 200, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div style={{ width: isMobile ? '100%' : 200, display: 'flex', flexDirection: 'column', gap: 6 }}>
           {funnelLevels.map((level, index) => (
             <div
               key={`legend-${index}`}
@@ -59,7 +61,7 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
                 }}
               />
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1 }}>
-                <div style={{ fontSize: 12, fontWeight: 500, color: token.colorText, minWidth: 120, whiteSpace: 'nowrap' }}>{level.label}</div>
+                <div style={{ fontSize: 12, fontWeight: 500, color: token.colorText, minWidth: isMobile ? 0 : 120, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{level.label}</div>
                 <div style={{ fontSize: 12, fontWeight: 600, color: token.colorText, width: 24, textAlign: 'right', flexShrink: 0 }}>{level.count}</div>
                 <div style={{ fontSize: 11, color: token.colorTextSecondary, width: 36, textAlign: 'right', flexShrink: 0 }}>
                   {level.percentage.toFixed(1)}%
@@ -72,7 +74,7 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
         {/* Trapezoid Funnel */}
         <div
           style={{
-            width: maxFunnelWidth,
+            width: isMobile ? '100%' : maxFunnelWidth,
             height,
             display: 'flex',
             flexDirection: 'column',
@@ -84,7 +86,9 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
           {funnelLevels.map((level, index) => {
             // Calculate width: wider at bottom, narrower at top
             const progress = index / (funnelLevels.length - 1)
-            const width = maxFunnelWidth - (maxFunnelWidth - minFunnelWidth) * progress
+            const width = isMobile
+              ? `${100 - (100 - (minFunnelWidth / maxFunnelWidth) * 100) * progress}%`
+              : maxFunnelWidth - (maxFunnelWidth - minFunnelWidth) * progress
 
             return (
               <div
@@ -116,8 +120,9 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
       {showSummary && (
         <div
           style={{
-            display: 'flex',
-            gap: 12,
+            display: 'grid',
+            gridTemplateColumns: isMobile ? 'repeat(3, 1fr)' : 'repeat(3, auto)',
+            gap: isMobile ? 8 : 12,
             justifyContent: 'flex-start',
           }}
         >
@@ -127,11 +132,11 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
               borderRadius: 8,
               background: `${token.colorPrimary}1A`,
               border: `1px solid ${token.colorPrimary}33`,
-              minWidth: 140,
+              minWidth: isMobile ? 0 : 140,
             }}
           >
-            <div style={{ fontSize: 10, fontWeight: 600, color: token.colorTextSecondary, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.02em' }}>CONVERSÃO GERAL</div>
-            <div style={{ fontSize: 18, fontWeight: 700, color: token.colorText }}>
+            <div style={{ fontSize: isMobile ? 9 : 10, fontWeight: 600, color: token.colorTextSecondary, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.02em' }}>CONVERSÃO GERAL</div>
+            <div style={{ fontSize: isMobile ? 15 : 18, fontWeight: 700, color: token.colorText }}>
               {funnelSummary?.overallConversionRate ? funnelSummary.overallConversionRate.toFixed(1) : '0.0'}%
             </div>
           </div>
@@ -141,11 +146,11 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
               borderRadius: 8,
               background: token.colorFillTertiary,
               border: `1px solid ${token.colorBorderSecondary}`,
-              minWidth: 140,
+              minWidth: isMobile ? 0 : 140,
             }}
           >
-            <div style={{ fontSize: 10, fontWeight: 600, color: token.colorTextSecondary, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.02em' }}>TEMPO MÉDIO</div>
-            <div style={{ fontSize: 18, fontWeight: 700, color: token.colorText }}>
+            <div style={{ fontSize: isMobile ? 9 : 10, fontWeight: 600, color: token.colorTextSecondary, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.02em' }}>TEMPO MÉDIO</div>
+            <div style={{ fontSize: isMobile ? 15 : 18, fontWeight: 700, color: token.colorText }}>
               {funnelSummary?.averageSalesCycleDays ? `${funnelSummary.averageSalesCycleDays.toFixed(0)} dias` : '-- dias'}
             </div>
           </div>
@@ -155,11 +160,11 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
               borderRadius: 8,
               background: token.colorFillTertiary,
               border: `1px solid ${token.colorBorderSecondary}`,
-              minWidth: 140,
+              minWidth: isMobile ? 0 : 140,
             }}
           >
-            <div style={{ fontSize: 10, fontWeight: 600, color: token.colorTextSecondary, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.02em' }}>TOTAL VENDAS</div>
-            <div style={{ fontSize: 18, fontWeight: 700, color: token.colorText }}>
+            <div style={{ fontSize: isMobile ? 9 : 10, fontWeight: 600, color: token.colorTextSecondary, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.02em' }}>TOTAL VENDAS</div>
+            <div style={{ fontSize: isMobile ? 15 : 18, fontWeight: 700, color: token.colorText }}>
               {funnelSummary?.completedSalesCount ?? 0}
             </div>
           </div>

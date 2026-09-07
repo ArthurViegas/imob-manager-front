@@ -2,6 +2,7 @@ import React from 'react'
 import { Skeleton, theme } from 'antd'
 import { TrendUp, TrendDown } from '@phosphor-icons/react'
 import DashboardSparkline from './DashboardSparkline'
+import { useBreakpoint } from '../../../hooks/useBreakpoint'
 
 export interface DashboardMetricTrend {
   value: number
@@ -36,6 +37,7 @@ const DashboardMetricCard: React.FC<DashboardMetricCardProps> = ({
   onClick,
 }) => {
   const { token } = theme.useToken()
+  const { isMobile } = useBreakpoint()
   const accent = color ?? token.colorPrimary
 
   return (
@@ -43,9 +45,12 @@ const DashboardMetricCard: React.FC<DashboardMetricCardProps> = ({
       onClick={onClick}
       style={{
         display: 'flex',
+        flexDirection: isMobile ? 'column' : 'row',
         alignItems: 'center',
-        gap: 12,
-        padding: 12,
+        justifyContent: isMobile ? 'center' : 'flex-start',
+        textAlign: isMobile ? 'center' : undefined,
+        gap: isMobile ? 6 : 12,
+        padding: isMobile ? 10 : 12,
         borderRadius: 12,
         border: `1px solid ${token.colorBorderSecondary}`,
         background: token.colorBgContainer,
@@ -53,14 +58,15 @@ const DashboardMetricCard: React.FC<DashboardMetricCardProps> = ({
         cursor: onClick ? 'pointer' : 'default',
         transition: 'border-color 0.2s ease, transform 0.2s ease',
         height: '100%',
+        overflow: isMobile ? 'hidden' : undefined,
       }}
     >
       {/* Left: Circular Icon */}
       {icon && (
         <div
           style={{
-            width: 40,
-            height: 40,
+            width: isMobile ? 28 : 40,
+            height: isMobile ? 28 : 40,
             borderRadius: '50%',
             display: 'flex',
             alignItems: 'center',
@@ -75,10 +81,10 @@ const DashboardMetricCard: React.FC<DashboardMetricCardProps> = ({
       )}
 
       {/* Center: Content */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, alignItems: isMobile ? 'center' : 'stretch' }}>
         <span
           style={{
-            fontSize: 10,
+            fontSize: isMobile ? 9 : 10,
             fontWeight: 600,
             letterSpacing: '0.02em',
             color: token.colorTextSecondary,
@@ -91,11 +97,11 @@ const DashboardMetricCard: React.FC<DashboardMetricCardProps> = ({
         {loading ? (
           <Skeleton active title={false} paragraph={{ rows: 1, width: '60%' }} />
         ) : (
-          <div style={{ fontSize: 20, fontWeight: 700, color: token.colorText, lineHeight: 1.2 }}>{value}</div>
+          <div style={{ fontSize: isMobile ? 15 : 20, fontWeight: 700, color: token.colorText, lineHeight: 1.2 }}>{value}</div>
         )}
 
         {(subtitle || trend || secondaryMetric) && !loading && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: isMobile ? 'center' : 'flex-start', gap: isMobile ? 4 : 6, fontSize: isMobile ? 10 : 11, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
             {trend && (
               <span
                 style={{
@@ -116,8 +122,8 @@ const DashboardMetricCard: React.FC<DashboardMetricCardProps> = ({
         )}
       </div>
 
-      {/* Right: Sparkline */}
-      {sparklineData && !loading && (
+      {/* Right: Sparkline (desktop only) */}
+      {sparklineData && !loading && !isMobile && (
         <div style={{ width: 60, flexShrink: 0 }}>
           <DashboardSparkline data={sparklineData} color={accent} height={32} />
         </div>

@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react'
 import { Form, Input, Button as AntButton, theme, Spin } from 'antd'
-import { Box, Paper, Typography, Stack, useMediaQuery, useTheme } from '@mui/material'
+import { Box, Paper, Typography, Stack, useTheme } from '@mui/material'
 import { EnvelopeSimple, Lock } from '@phosphor-icons/react'
 import logo from '../../../assets/logo.jpg'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Toaster, toast } from 'react-hot-toast'
 import { useThemeMode } from '../../../contexts/ThemeContext'
+import { useBreakpoint } from '../../../hooks/useBreakpoint'
 import * as authService from '../../../services/authService'
 
 const backgroundImage = 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80'
@@ -13,7 +14,8 @@ const backgroundImage = 'https://images.unsplash.com/photo-1506744038136-4627383
 const PrimeiroAcesso: React.FC = () => {
   const { token } = theme.useToken()
   const muiTheme = useTheme()
-  const isTabletDown = useMediaQuery(muiTheme.breakpoints.down('md'))
+  const { isMobile, isTablet } = useBreakpoint()
+  const isTabletDown = isMobile || isTablet
   const [searchParams] = useSearchParams()
   const [loading, setLoading] = useState(false)
   const [inviteToken, setInviteToken] = useState('')

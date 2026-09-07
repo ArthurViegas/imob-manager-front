@@ -24,6 +24,7 @@ import { useManagementDashboard } from '../../../hooks/useManagementDashboard'
 import { formatBRL, formatPercent } from '../../common/helpers'
 import type { BrokerRanking, CategoryDistribution } from '../../../services/dashboardService'
 import { useHeaderControls } from '../../../contexts/HeaderControlsContext'
+import { useBreakpoint } from '../../../hooks/useBreakpoint'
 
 dayjs.locale('pt-br')
 
@@ -55,12 +56,13 @@ const LEAD_SOURCE_LABELS: Record<string, string> = {
 const ManagementDashboard: React.FC = () => {
   const { data, loading, error, refresh } = useManagementDashboard()
   const { setControls } = useHeaderControls()
+  const { isMobile } = useBreakpoint()
 
   const periodLabel = useMemo(() => `Mês Atual · ${dayjs().format('MMMM [de] YYYY')}`, [])
 
-  // Set header controls on mount, clear on unmount
-  useEffect(() => {
-    const refreshButton = (
+  // On mobile the TopBar hides header controls, so render the refresh button in the page body
+  const refreshButton = useMemo(
+    () => (
       <Button
         icon={<ArrowsClockwise size={16} />}
         onClick={refresh}
@@ -69,12 +71,16 @@ const ManagementDashboard: React.FC = () => {
       >
         Atualizar
       </Button>
-    )
+    ),
+    [refresh, loading],
+  )
 
+  // Set header controls on mount, clear on unmount
+  useEffect(() => {
     setControls({ refreshButton })
 
     return () => setControls({})
-  }, [refresh, loading, setControls])
+  }, [refreshButton, setControls])
 
   const kpis = data?.kpIs
   const corporateFunnel = data?.corporateFunnel

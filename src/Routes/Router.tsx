@@ -1,5 +1,6 @@
-import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate, useLocation } from "react-router-dom";
 import LoginPage from "../App/pages/Login/Login";
+import LeadAcceptancePage from "../App/pages/LeadAcceptance/LeadAcceptance";
 import PrimeiroAcesso from "../App/pages/PrimeiroAcesso/PrimeiroAcesso";
 import { routes } from ".";
 import MainLayout from "../App/layout/MainLayout";
@@ -56,8 +57,8 @@ const AntdConfigBridge = ({ children }: { children: ReactNode }) => {
             labelBg: isDark ? '#111529' : undefined,
           },
           Modal: {
-            contentBg: isDark ? '#0D1126' : undefined,
-            headerBg: isDark ? '#0D1126' : undefined,
+            contentBg: isDark ? '#0D1126' : '#FFFFFF',
+            headerBg: isDark ? '#0D1126' : '#FFFFFF',
           },
           Message: { zIndexPopup: 9999 },
           Notification: { zIndexPopup: 9999 },
@@ -72,12 +73,14 @@ const AntdConfigBridge = ({ children }: { children: ReactNode }) => {
 function Router() {
   const Private = ({ children }: any) => {
     const { authenticated, loading } = useAuth();
+    const location = useLocation();
 
     if (loading) {
       return <Spinner />
     }
     if (!authenticated) {
-      return <Navigate to="/login" />
+      const redirect = encodeURIComponent(location.pathname + location.search);
+      return <Navigate to={`/login?redirect=${redirect}`} replace />
     }
     return children;
   }
@@ -91,6 +94,11 @@ function Router() {
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/primeiro-acesso" element={<PrimeiroAcesso />} />
+              <Route path="/leads/aceite/:id" element={
+                <Private>
+                  <LeadAcceptancePage />
+                </Private>
+              } />
 
               <Route path="/" element={
                 <Private>

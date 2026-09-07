@@ -37,6 +37,8 @@ const UsersManagement: React.FC = () => {
       email: user.email,
       password: '',
       profileType: user.profileType,
+      phoneNumber: user.phoneNumber,
+      crm: user.crm,
     })
   }
 
@@ -396,6 +398,12 @@ const UsersManagement: React.FC = () => {
           </Form.Item>
           <Form.Item name="email" label="E-mail" rules={[{ required: true, message: 'Informe o e-mail' }]}> 
             <Input type="email" />
+          </Form.Item>
+          <Form.Item name="phoneNumber" label="Telefone de contato">
+            <Input placeholder="(51) 99999-9999" />
+          </Form.Item>
+          <Form.Item name="crm" label="CRM">
+            <Input placeholder="Número do CRM" />
           </Form.Item>
           <Form.Item name="profileType" label="Perfil" rules={[{ required: true, message: 'Selecione o perfil' }]}> 
             <Select placeholder="Selecione">

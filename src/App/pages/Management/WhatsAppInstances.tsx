@@ -7,12 +7,12 @@ import { useAuth } from '../../../contexts/AuthContext'
 import whatsappInstanceService from '../../../services/whatsappInstanceService'
 import { WhatsAppInstanceDTO, WhatsAppConnectionStatus, getStatusLabel, getStatusColor } from '../../../types/whatsapp'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
+import { useBreakpoint } from '../../../hooks/useBreakpoint'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import WhatsAppInstanceFormModal from '../../components/modais/WhatsAppInstanceFormModal'
 
 const ACCENT = '#FF7A18'
 const POLL_INTERVAL_MS = 3000
-const NARROW_BREAKPOINT = 700
 
 interface QrState {
   qrCode: string | null
@@ -71,24 +71,12 @@ const DataItem: React.FC<DataItemProps> = ({ label, mutedColor, children }) => (
   </div>
 )
 
-const useIsNarrow = (breakpoint: number) => {
-  const [isNarrow, setIsNarrow] = useState(() => window.innerWidth < breakpoint)
-
-  useEffect(() => {
-    const handleResize = () => setIsNarrow(window.innerWidth < breakpoint)
-    window.addEventListener('resize', handleResize)
-    return () => window.removeEventListener('resize', handleResize)
-  }, [breakpoint])
-
-  return isNarrow
-}
-
 const WhatsAppInstances: React.FC = () => {
   const ui = useUiFeedback()
   const { token } = useAuth()
   const { mode } = useThemeMode()
   const isDark = mode === 'dark'
-  const isNarrow = useIsNarrow(NARROW_BREAKPOINT)
+  const { isMobile: isNarrow } = useBreakpoint()
 
   const [instances, setInstances] = useState<WhatsAppInstanceDTO[]>([])
   const [loading, setLoading] = useState(false)

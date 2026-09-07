@@ -518,6 +518,19 @@ Cross-cutting infrastructure:
 - `ThemeModeProvider` / `useThemeMode`
 - Ant Design token bridge (`AntdConfigBridge`)
 
+### Card copy-to-clipboard action
+- Purpose: quick "copy entity data" shortcut on compact card surfaces (e.g. Kanban lead cards) so users can copy values (like `Nome - Telefone`) without opening a modal.
+- Location/reference implementation: `src/App/components/LeadCard/LeadCard.tsx` (header action next to the `Info` button).
+- Behavior:
+  - Icon-only ghost button using `Copy` from `@phosphor-icons/react`, placed in the card header action group, styled with the shared `buttonStyle` (transparent, `colorTextSecondary`).
+  - Minimum touch target of 40x40px (`minWidth`/`minHeight`) so it remains tappable on mobile.
+  - Must call `e.stopPropagation()` on `onClick` **and** `onMouseDown` so it never triggers card click or drag-and-drop.
+  - Uses `navigator.clipboard.writeText` with a hidden-`textarea` + `document.execCommand('copy')` fallback for non-secure contexts.
+  - Feedback via `useUiFeedback()` (`ui.success(...)` / `ui.error(...)`) — never `message.*` directly.
+  - Only rendered when the underlying data is actually available/visible (e.g. not rendered when `contactInfoRestricted` masks the field).
+- When to use: cards where users frequently need to copy one or two fields (contact info, IDs, codes) and opening a detail modal would be unnecessary friction.
+- When not to use: dense multi-field copying (use the details modal instead), or when the field may be masked/restricted for the current user.
+
 ### FormSectionCard
 - Purpose: wrap a group of related form fields into an independent, elevated card (icon + title header), replacing divider-only section separation in create/edit modals.
 - Location: `src/App/components/forms/FormSectionCard.tsx`.
@@ -546,6 +559,18 @@ Cross-cutting infrastructure:
 - When to use: entities with a hard or near-hard cap of 1 (or a very small fixed number) per tenant, where a full list/table would be mostly empty chrome around a single row, and there's a "connect"-style secondary artifact (QR/pairing code) that benefits from staying visible next to the entity's data instead of a popup.
 - When not to use: any resource that can realistically grow beyond a handful of rows per tenant, or any connect flow without a persistent visual artifact — keep using `PageHeader` + `DataTable`/`EmptyState` + `FloatingActionButton` (see `Users.tsx`, `Customers.tsx`) for those, and a regular modal for one-off actions without ongoing polling.
 - Migration guidance: if a capped-count screen later needs to support more than ~2-3 entities, migrate back to the standard `DataTable` + `FloatingActionButton` pattern rather than stacking multiple large squares in a grid; if the connect artifact stops needing live polling/persistence, a simple modal is simpler than this split-square layout.
+
+### Standalone action screen pattern
+- Purpose: for single-purpose flows entered from an external deep link (e.g. a WhatsApp notification URL like `/leads/aceite/{id}`), where the user must complete exactly one decision/task and app chrome (sidebar, header, breadcrumbs) would be noise — especially on mobile.
+- Location/reference implementation: `src/App/pages/LeadAcceptance/LeadAcceptance.tsx` (route registered directly in `src/Routes/Router.tsx`, outside the `MainLayout` route group and absent from `AppRoutes.tsx` so it never appears in the menu).
+- Behavior:
+  - Page is a `minHeight: 100vh` flex-centered shell rendering a single card (`maxWidth ~480`, `borderRadius 16`, `colorBgContainer` + `colorBorderSecondary`) — works on desktop but is designed mobile-first; primary actions are stacked full-width `Button`s with `height ≥ 48px`.
+  - Authentication is still enforced by the `Private` guard, which appends `?redirect=<current path>` to `/login`; `Login.tsx` returns the user via `getSafeRedirect` (validates internal relative paths, rejects `//`/`scheme:` open redirects). The axios 401 interceptor also preserves the current path.
+  - Screen state is resolved once per fetch into an explicit union (`loading` / `notFound` / `forbidden` / `error` / `awaiting` / `expired` / `accepted` / `unavailable`) from the API response's masking flags (`contactInfoRestricted`, `acceptedAt`, `expiresAt`, `isLost`, `saleId`) plus HTTP status (404/403). Action failures (400) show the backend message via `useUiFeedback` and re-fetch to resync.
+  - Buttons carry a per-action loading flag and are disabled while any action is in flight, preventing double submits.
+  - External links open with `window.open(url, '_blank', 'noopener,noreferrer')`; clipboard writes use `navigator.clipboard` with the `document.execCommand('copy')` fallback (see `LeadCard.handleCopyContact`).
+- When to use: authenticated one-shot flows triggered by links outside the app (notifications, e-mails, QR codes) where the target user may not be logged in and may be on a phone.
+- When not to use: any screen that's part of normal in-app navigation or needs surrounding context/navigation — keep those inside `MainLayout` and register them in `AppRoutes.tsx`.
 
 ---
 
@@ -653,6 +678,44 @@ Priority 3 (global consistency):
   - For data fetching: use Spin component or skeleton loaders for content areas
   - Maintain loading state until the async operation completes (success or error)
   - Provide error feedback when loading fails (via useUiFeedback hook)
+
+---
+
+## Mobile UI standards
+
+Single source of truth for responsive behavior (mirrors `MAIN_SPEC.md` → Section 8 → "Mobile UI Standards & Guidelines").
+
+### Strategy and breakpoints
+
+- Adaptive strategy — no mobile-first rewrite of existing desktop UI.
+- **Only source of responsive JS state**: `useBreakpoint()` from `src/hooks/useBreakpoint.ts` → `{ isMobile (<768), isTablet (768–1023), isDesktop (≥1024) }`, built on MUI `useMediaQuery` + theme breakpoints.
+- MUI theme breakpoints are overridden in `buildTheme()` (`src/contexts/ThemeContext.tsx`): `{ xs: 0, sm: 768, md: 1024, lg: 1280, xl: 1536 }`.
+- **Forbidden**: ad-hoc `useMediaQuery`, `window.innerWidth`/`resize` listeners, and inline CSS media queries in components. Use the hook or Antd `Row`/`Col` breakpoints.
+- Antd `Col` breakpoints are independent of MUI (`xs` < 576, `md` ≥ 768, `lg` ≥ 992) — treat `xs`/`sm` as "compact"; prefer `xs={24}` to stack on mobile.
+
+### Layout
+
+- Mobile content is single-column; page padding 12px horizontal (`MainLayout`), 16px vertical between sections.
+- Gutter: `xs: 8`, `sm+: 16`. No fixed widths on cards/tables.
+- Full-screen containers use `100dvh` (never `100vh` alone). With `viewport-fit=cover` (in `index.html`), apply `env(safe-area-inset-*)` padding to full-screen containers and floating actions.
+
+### Touch and interaction
+
+- Touch targets: minimum 44×44px, preferred 48px. Primary buttons full-width `height ≥ 48px` (reference: `LeadAcceptance`). List/menu items `minHeight 48px` on mobile. Icon-only actions `minWidth/minHeight ≥ 44px` on mobile.
+- No hover-dependent actions on mobile — always provide a tap equivalent (⋯ menu, visible button, or detail modal).
+- Feedback always via `useUiFeedback`; transitions ≤ 200ms.
+
+### Mobile navigation
+
+- MUI `Drawer` (temporary) is the official mobile nav — no bottom nav. Width `min(300px, 85vw)`, items `minHeight 48px`, closes on navigation, applies safe-area padding.
+- TopBar on mobile: hamburger + truncated title + tenant chip (initials → `Popover` with full name/slug) + user menu. `HeaderControls` never render in the TopBar on mobile; the page renders its own controls in the body (reference: `BrokerDashboardV1`, `ManagementDashboard`).
+- Tenant identity is never fully hidden on mobile.
+
+### Content rules
+
+- First fold = primary action + key info; secondary metadata goes to expansion/detail.
+- Tables: 2–3 essential columns on mobile or a card list; audit columns and secondary actions move to ⋯/detail.
+- Portrait is primary; landscape works without dedicated optimization. Max ~2 elevation levels; lazy-load images; avoid heavy shadows in long lists.
 
 ---
 

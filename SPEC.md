@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-09-04T14:31:52Z
-**Version**: 1.4.1
+**Last Updated**: 2026-09-07T05:45:00Z
+**Version**: 1.5.0
 **Status**: Active
-**Last Synced**: 2026-09-04T14:31:52Z
+**Last Synced**: 2026-09-07T05:45:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-09-04T14:31:52Z
+**Last Synced**: 2026-09-07T05:45:00Z
 
 ---
 
@@ -335,6 +335,66 @@ public class BaseEntity
 - The sidebar only exposes navigation links and system-level toggles.
 - **Logout is intentionally not available in the sidebar.** The logout action is exposed exclusively through the topbar user menu (`TopBar.tsx`) to keep navigation focused and prevent accidental sign-out.
 - On mobile, the sidebar uses MUI's temporary `Drawer`. The Drawer provides its own backdrop and `onClose` handler; no custom overlay is used. Custom overlays must not be layered on top of the Drawer, as they block menu clicks and create duplicate dimming.
+
+### Mobile UI Standards & Guidelines
+
+**Strategy**: adaptive (breakpoint-driven), not mobile-first rewrite. A single shared hook `useBreakpoint()` (`src/hooks/useBreakpoint.ts`) is the only source of responsive JS state — built on MUI `useMediaQuery` over the theme breakpoints. Never create ad-hoc `useMediaQuery` calls, `window.innerWidth` listeners, or inline media queries in components; use the hook or Antd `Row`/`Col` breakpoints (`xs/sm/md`).
+
+#### Breakpoints
+
+- The MUI theme overrides `breakpoints.values` in `buildTheme()` (`src/contexts/ThemeContext.tsx`): `{ xs: 0, sm: 768, md: 1024, lg: 1280, xl: 1536 }`.
+- **Mobile: `< 768px`** (`theme.breakpoints.down('sm')`). Tablet: `768–1023`. Desktop: `≥ 1024`.
+- Antd `Col` breakpoints map independently (`xs` < 576, `sm` ≥ 576, `md` ≥ 768, `lg` ≥ 992, `xl` ≥ 1200) — treat `xs`/`sm` in `Col` props as "compact" and prefer `xs={24}` for mobile stacking.
+
+#### Grid & spacing
+
+- Mobile content is **single-column** (stacked); Antd `xs={24}`.
+- Page padding: 12px horizontal on mobile (`MainLayout`), 16px vertical between sections.
+- Gutter: `xs: 8`, `sm+ : 16`. Cards/tables must not use fixed widths.
+
+#### Typography
+
+- Body: **14px minimum** (never < 12px for readable content). Section labels keep 11px uppercase.
+- TopBar page title: 16–18px with ellipsis. Modal title: 16px.
+
+#### Touch targets
+
+- Minimum **44×44px**; preferred 48px.
+- Primary buttons: full-width, `height ≥ 48px` (reference: `LeadAcceptance`).
+- List/menu/drawer items: `minHeight: 48px` on mobile (applied in `SidebarItem`/`SidebarItemCollapse`).
+- Icon-only actions: `minWidth`/`minHeight ≥ 44px` on mobile (see `LeadCard` copy button pattern).
+
+#### Icons
+
+- Phosphor `size={20–24}` on mobile, `weight="regular"`. Icon-only controls always carry `aria-label`.
+
+#### Mobile navigation
+
+- **MUI `Drawer` (temporary variant) is the official mobile navigation pattern** — no bottom nav.
+- Drawer width: `min(300px, 85vw)`; items `minHeight 48px`; closes on navigation; hamburger always visible; Drawer applies `env(safe-area-inset-top/bottom)` padding.
+- TopBar mobile: hamburger + truncated title + tenant chip + user menu. `HeaderControls` (`HeaderControlsContext`) **must not render in the TopBar on mobile** — each page renders its own controls (e.g. refresh button) at the top of its body (reference: `BrokerDashboardV1`, `ManagementDashboard`).
+- Tenant identity is never hidden on mobile: a compact chip (organization initials) opens a `Popover` with the full name and slug.
+
+#### Content prioritization
+
+- First mobile fold: primary action + key information. Secondary metadata goes into expansion/detail views.
+- Tables: reduce to 2–3 essential columns on mobile or convert to a card list; hide audit columns, long texts, and secondary actions (move to ⋯ menu or detail modal).
+- No interaction may depend on hover — every hover-revealed action needs a tap-accessible equivalent.
+
+#### Interactions & feedback
+
+- Visible `active/pressed` states; transitions ≤ 200ms; feedback always via `useUiFeedback` (never static `Modal.*`/`message.*`).
+- dnd-kit on touch requires an explicit spike before refactoring (TouchSensor `activationConstraint: { delay: 250, tolerance: 5 }`, `touch-action` on scroll containers). Fallback: replace drag with a "Move to..." menu calling the same stage PATCH endpoint.
+
+#### Orientation & safe-area
+
+- **Portrait is the primary mode**; landscape must work without dedicated optimization.
+- Full-screen containers use **`100dvh` (never `100vh` alone)** to avoid mobile browser chrome clipping.
+- With `viewport-fit=cover` (set in `index.html`), full-screen containers **must** apply `env(safe-area-inset-*)` padding (top/bottom/left/right) — applies to `LeadAcceptance`, the mobile Drawer, and the floating `FloatingActionButton` (which already offsets `bottom` by the bottom inset).
+
+#### Visual performance
+
+- Max ~2 simultaneous elevation levels; Kanban 10s polling preserved; lazy-load Drive/gallery images; avoid heavy shadows in long lists.
 
 ---
 
@@ -1311,12 +1371,20 @@ public enum ProfileType
 **Notification Message**:
 Default new-lead WhatsApp text sent to the assigned broker:
 ```
-✨ Você recebeu um novo lead! ✨
-Oportunidade fresca esperando por você no nosso sistema.
+🚀 Olá {brokerName}, chegou um novo lead para você.
 
-👉 Acesse o link abaixo para se conectar e aceitar:
-{Frontend:BaseUrl}/login
+Nome: {leadName}
+
+Você tem {acceptTimeoutMinutes} minutos para aceitá-lo antes dele ir para o próximo da roleta!
+Aceite agora: {Frontend:BaseUrl}/leads/aceite/{leadId}
 ```
+- `{acceptTimeoutMinutes}` vem de `LeadRoulette.AcceptanceTimeoutMinutes` (default 30); a linha do prazo é omitida em atribuições manuais (sem deadline).
+
+**Lead Acceptance Screen** (`/leads/aceite/{leadId}`):
+Standalone, mobile-first page (no `MainLayout`) opened from the notification link. Requires authentication — unauthenticated users are redirected to `/login?redirect=<path>` and return to the screen after logging in. `GET /api/leads/{id}` already returns masked data (`contactInfoRestricted`) for brokers who haven't accepted, so the page resolves its state from that single call:
+- `awaiting` (`contactInfoRestricted` and not decided): generic "aceite o lead para ver os dados" screen with the acceptance SLA countdown and **Aceitar** (`POST /api/leads/{id}/accept`) / **Não aceitar** (`POST /api/leads/{id}/reject`, confirmed) buttons.
+- `accepted` (data unmasked + `acceptedAt`): contact summary (name, phone, email, source) plus campaign/roulette info (`campaignName`, `adSetName`, `adName`, `leadRouletteName`, `sourceRaw`), with actions: copy client data to clipboard, open `wa.me` chat with the lead's phone, and go to `/leads/kanban`.
+- `expired` (`expiresAt` in the past), `unavailable` (`isLost`/`saleId`/already decided), `notFound` (404/invalid GUID) and `forbidden` (403 — not the assigned broker) show explanatory messages with a pipeline shortcut.
 
 **Configuration**:
 - `Uazapi:Enabled` (env: `Uazapi__Enabled`) – Enable Uazapi notifications
@@ -1325,7 +1393,7 @@ Oportunidade fresca esperando por você no nosso sistema.
 - `Uazapi:MaxInstancesPerOrganization` (env: `Uazapi__MaxInstancesPerOrganization`)
 - `Uazapi:SystemName` (env: `Uazapi__SystemName`)
 - `Uazapi:TimeoutSeconds` (env: `Uazapi__TimeoutSeconds`)
-- `Frontend:BaseUrl` (env: `Frontend__BaseUrl`) – Used to build the login link in notifications
+- `Frontend:BaseUrl` (env: `Frontend__BaseUrl`) – Used to build the lead-acceptance deep link in notifications (`/leads/aceite/{leadId}`)
 
 **Access Control**:
 - **WhatsApp Instance Management**: ADMIN only
