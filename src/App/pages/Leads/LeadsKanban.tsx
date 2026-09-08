@@ -370,8 +370,10 @@ const LeadsKanban: React.FC = () => {
       return
     }
 
-    // Prevent dragging assigned leads that haven't been accepted yet
+    // Prevent dragging assigned leads that haven't been accepted yet (unless admin)
+    const isAdmin = user?.profileType === ProfileType.ADMIN
     if (
+      !isAdmin &&
       activeLead.assignedBrokerId &&
       activeLead.status === LeadStatus.AwaitingAcceptance &&
       !activeLead.acceptedAt
@@ -671,13 +673,6 @@ const LeadsKanban: React.FC = () => {
     borderBottom: `1px solid ${token.colorBorderSecondary}`,
   }
 
-  const titleStyle: React.CSSProperties = {
-    margin: '0 0 16px 0',
-    fontSize: '24px',
-    fontWeight: 700,
-    color: 'var(--app-base-text)',
-    letterSpacing: '-0.01em',
-  }
 
   const filtersStyle: React.CSSProperties = {
     display: 'flex',
@@ -726,7 +721,6 @@ const LeadsKanban: React.FC = () => {
   return (
     <div style={containerStyle}>
       <div style={headerStyle}>
-        <h1 style={titleStyle}>Funil de Leads</h1>
         <div style={filtersStyle}>
           <Input
             placeholder="Buscar por nome, e-mail ou telefone..."
@@ -837,6 +831,7 @@ const LeadsKanban: React.FC = () => {
               canMoveRight={index < stages.length - 1}
               canManageStages={user?.profileType === ProfileType.ADMIN}
               onEditTags={handleEditTags}
+              isAdmin={user?.profileType === ProfileType.ADMIN}
             />
           ))}
 
@@ -856,6 +851,7 @@ const LeadsKanban: React.FC = () => {
               currentUserId={user?.id}
               canManageStages={false}
               onEditTags={handleEditTags}
+              isAdmin={user?.profileType === ProfileType.ADMIN}
             />
           )}
 

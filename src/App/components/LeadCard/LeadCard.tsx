@@ -46,7 +46,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
   const handleCopyContact = async (e: React.MouseEvent) => {
     e.stopPropagation()
     const phone = formatPhoneNumber(lead.phoneNumber ?? '')
-    const text = phone ? `${lead.name} - ${phone}` : lead.name
+    const text = phone ? `${lead.name} – ${phone}` : lead.name
     try {
       await navigator.clipboard.writeText(text)
       ui.success('Nome e telefone copiados')

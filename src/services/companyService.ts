@@ -21,9 +21,6 @@ export const getCompanies = async (): Promise<Company[]> => {
 export interface CompanyPayload {
   name: string
   cnpj: string
-  isActive: boolean
-  enableScraping: boolean
-  websiteUrl?: string | null
 }
 
 export const createCompany = async (company: CompanyPayload) => {

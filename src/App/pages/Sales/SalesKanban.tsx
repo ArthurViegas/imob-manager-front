@@ -596,12 +596,14 @@ const SalesKanban: React.FC = () => {
             style={{ ...inputStyle, width: '200px' }}
           />
 
-          <Input
-            placeholder="Filtrar por corretor"
-            value={brokerFilter}
-            onChange={(e) => setBrokerFilter(e.target.value)}
-            style={{ ...inputStyle, width: '200px' }}
-          />
+          {user?.profileType === ProfileType.ADMIN && (
+            <Input
+              placeholder="Filtrar por corretor"
+              value={brokerFilter}
+              onChange={(e) => setBrokerFilter(e.target.value)}
+              style={{ ...inputStyle, width: '200px' }}
+            />
+          )}
 
           <Select
             placeholder="Filtrar por etapa"
