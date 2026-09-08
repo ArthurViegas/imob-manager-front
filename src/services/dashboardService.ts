@@ -131,6 +131,7 @@ export interface FunnelStage {
   order: number
   count: number
   percentage: number
+  requiredStageTypeCode?: string
 }
 
 export interface FunnelSummary {
