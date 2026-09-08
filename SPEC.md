@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-09-07T05:45:00Z
-**Version**: 1.5.0
+**Last Updated**: 2026-09-08T18:38:00Z
+**Version**: 1.5.1
 **Status**: Active
-**Last Synced**: 2026-09-07T05:45:00Z
+**Last Synced**: 2026-09-08T18:38:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -91,6 +91,7 @@ For detailed workflow information, see `D:\projects\specs\SDD_PROCESS.md`
 - Don't forget to handle error cases
 - Don't create overly complex components - split them up
 - Don't ignore accessibility - use proper ARIA labels
+- Don't duplicate page titles inside page content — page titles are already displayed in the topbar
 
 ### Git Commit Strategy
 
@@ -594,7 +595,10 @@ All lead entry, redistribution, and reset flows are resolved by the `LEAD_ENTRY`
 
 - **Lead creation**: `LeadsService.CreateAsync` (used by webhooks, external integrations, manual creation, and import) assigns `PipelineStageId` to the stage with `RequiredStageType.Code == LEAD_ENTRY`. Missing stage throws a controlled `BusinessException`.
 - **Lead distribution / roulette**: `LeadDistributionService` loads the `LEAD_ENTRY` stage before assigning a broker and starting the acceptance timeout. When the roulette restarts or the broker is replaced, the lead is reset to `LEAD_ENTRY`.
-- **Broker reassignment**: `LeadsService` resets the lead to `LEAD_ENTRY` when a new broker is assigned and acceptance is pending.
+- **Broker reassignment**: `LeadsService` intelligently handles broker reassignment:
+  - If lead is in `LEAD_ENTRY` stage (awaiting acceptance): Resets to `LEAD_ENTRY`, new broker must accept
+  - If lead is in any other stage (already accepted): Preserves stage and acceptance state; new broker inherits lead in current state
+  - New `LeadAssignment` is created with status matching lead's acceptance state (Pending if awaiting, Accepted if already accepted)
 - **Dashboard alerts**: "Aguardando Aceite" and "Leads Expirados" metrics count leads whose `PipelineStage.RequiredStageType.Code == LEAD_ENTRY` and `AcceptedAt` is null.
 
 **API Endpoints**:
@@ -1817,3 +1821,30 @@ For SDD workflow details, see `D:\projects\specs/SDD_PROCESS.md`
 - `PipelineType.Sale` stages (e.g., sales/vendas) are excluded from the funnel.
 - Lead counts are grouped by `PipelineStageId` to avoid collisions when multiple pipelines use the same `Order` value.
 - Stages are ordered by `PipelineStage.Order` and include stages with zero leads.
+
+---
+
+## Recent Changes (v1.5.1 - 2026-09-08)
+
+### Lead Rejection & Reassignment Improvements
+
+**Backend Changes** (`imob-manager`):
+1. **Allow rejection of manually assigned leads**: Removed the restriction that prevented brokers from rejecting leads without a `leadRouletteId`. Leads can now be rejected regardless of how they were assigned (manual or roulette).
+2. **Intelligent broker reassignment**: 
+   - When reassigning a lead in `LEAD_ENTRY` stage: Lead resets to entry, new broker must accept
+   - When reassigning a lead in any other stage: Stage and acceptance state are preserved, new broker inherits lead as-is
+   - New `LeadAssignment` records are created with appropriate status (Pending or Accepted) matching the lead's current state
+3. **Removed redundant pipeline stage checks**: Eliminated duplicate `PipelineStageId` validation in `AcceptLead` and `RejectLead` controller actions
+
+**Frontend Changes** (`imob-manager-front`):
+1. **Remove leadRouletteId requirement for rejection**: Updated `KanbanColumn` to allow rejection of leads without `leadRouletteId`
+2. **Admin unrestricted lead movement**: Admins can now move leads between any stages without acceptance restrictions. Brokers still cannot move unaccepted leads.
+3. **Improved drag-and-drop UX**: Added `isAdmin` prop to `KanbanColumn` to conditionally disable drag restrictions for administrators
+
+**Files Modified**:
+- Backend: `LeadsService.cs` (ValidateLeadRejectionPreconditions, HandleBrokerReassignmentAsync), `LeadsController.cs`
+- Frontend: `KanbanColumn.tsx`, `LeadsKanban.tsx`
+
+**Commits**:
+- `b0461bc`: fix: allow lead rejection for manually assigned leads
+- `2e8c5e7`: fix: allow lead rejection without leadRouletteId requirement

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { Table, Tag, Button, Modal, Form, Input, Switch, Tooltip } from 'antd'
-import { EditOutlined, EyeOutlined, DeleteOutlined } from '@ant-design/icons'
+import { Table, Tag, Button, Modal, Form, Input, Tooltip } from 'antd'
+import { EditOutlined, DeleteOutlined } from '@ant-design/icons'
 import { Row, Col, Typography } from 'antd'
 import { getPropertiesByCompany, Property } from '../../../services/propertyService'
 import { getCompanies, Company, updateCompany, createCompany, deleteCompany, CompanyPayload } from '../../../services/companyService'
@@ -35,15 +35,6 @@ const columns = (
         )
       }
     },
-    { title: 'Scraping', dataIndex: 'enableScraping', key: 'enableScraping',
-      render: function renderScraping(enableScraping: boolean) {
-        return (
-          <Tag color={enableScraping ? 'blue' : 'default'}>
-            {enableScraping ? 'Habilitado' : 'Desabilitado'}
-          </Tag>
-        )
-      }
-    },
   ]
   if (isAdmin) {
     baseColumns.push({
@@ -51,14 +42,6 @@ const columns = (
       key: 'actions',
       render: (_: any, record: Company) => (
         <div style={{ display: 'flex', gap: 8 }}>
-          <Tooltip title="Imóveis">
-            <Button
-              type="text"
-              icon={<EyeOutlined />}
-              onClick={() => onDetails(record)}
-              aria-label="Ver Imóveis"
-            />
-          </Tooltip>
           <Tooltip title="Editar">
             <Button
               type="text"
@@ -97,6 +80,7 @@ const CompaniesManagement: React.FC = () => {
   const [selectedCompanyForProps, setSelectedCompanyForProps] = useState<Company | null>(null)
   const [form] = Form.useForm()
   const [editingCompany, setEditingCompany] = useState<Company | null>(null)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     const fetchCompanies = async () => {
@@ -137,12 +121,10 @@ const CompaniesManagement: React.FC = () => {
   const normalizeCnpj = (cnpj: string) => cnpj.replace(/\D/g, '')
 
   const handleSave = async (values: any) => {
+    setSaving(true)
     const payload: CompanyPayload = {
       name: values.name,
       cnpj: normalizeCnpj(values.cnpj ?? ''),
-      isActive: values.isActive ?? true,
-      enableScraping: values.enableScraping ?? false,
-      websiteUrl: values.websiteUrl || null,
     }
 
     try {
@@ -160,6 +142,8 @@ const CompaniesManagement: React.FC = () => {
       setCompanies(data)
     } catch (e) {
       ui.error('Erro ao salvar construtora')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -169,9 +153,6 @@ const CompaniesManagement: React.FC = () => {
     form.setFieldsValue({
       name: company.name,
       cnpj: company.cnpj,
-      isActive: company.isActive,
-      enableScraping: company.enableScraping,
-      websiteUrl: company.websiteUrl,
     })
   }
 
@@ -224,27 +205,25 @@ const CompaniesManagement: React.FC = () => {
       <Modal
         title={editingCompany ? 'Editar Construtora' : 'Cadastrar Construtora'}
         open={modalOpen}
-        onCancel={() => { setModalOpen(false); setEditingCompany(null); }}
+        onCancel={() => { setModalOpen(false); setEditingCompany(null); form.resetFields() }}
         onOk={() => form.submit()}
         okText={editingCompany ? 'Salvar' : 'Cadastrar'}
         cancelText="Cancelar"
+        confirmLoading={saving}
       >
         <Form form={form} layout="vertical" onFinish={handleSave}>
-          <Form.Item name="name" label="Nome" rules={[{ required: true, message: 'Informe o nome' }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="cnpj" label="CNPJ" rules={[{ required: true, message: 'Informe o CNPJ' }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="isActive" label="Status" valuePropName="checked">
-            <Switch checkedChildren="Ativo" unCheckedChildren="Inativo" />
-          </Form.Item>
-          <Form.Item name="websiteUrl" label="URL do Site (para Scraping)">
-            <Input placeholder="https://www.construtora.com.br/empreendimentos" />
-          </Form.Item>
-          <Form.Item name="enableScraping" label="Habilitar Scraping" valuePropName="checked">
-            <Switch checkedChildren="Habilitado" unCheckedChildren="Desabilitado" />
-          </Form.Item>
+          <Row gutter={16}>
+            <Col xs={24} md={12}>
+              <Form.Item name="name" label="Nome" rules={[{ required: true, message: 'Informe o nome' }]}>
+                <Input placeholder="Nome da construtora" />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item name="cnpj" label="CNPJ" rules={[{ required: true, message: 'Informe o CNPJ' }]}>
+                <Input placeholder="00.000.000/0000-00" maxLength={18} />
+              </Form.Item>
+            </Col>
+          </Row>
         </Form>
       </Modal>
 

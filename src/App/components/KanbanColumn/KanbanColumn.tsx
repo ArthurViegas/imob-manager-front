@@ -33,9 +33,10 @@ interface KanbanColumnProps {
   canMoveRight?: boolean
   canManageStages?: boolean
   onEditTags?: (lead: Lead) => void
+  isAdmin?: boolean
 }
 
-const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onEditTags }) => {
+const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onEditTags, isAdmin }) => {
   const { setNodeRef, isOver } = useDroppable({
     id: stage.id,
   })
@@ -221,12 +222,14 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
               canAcceptLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId}
               isAcceptingLead={acceptingLeadId === lead.id}
               onRejectLead={onRejectLead}
-              canRejectLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId && Boolean(lead.leadRouletteId)}
+              canRejectLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId}
               isRejectingLead={rejectingLeadId === lead.id}
               isAwaitingAcceptance={
-                lead.status === LeadStatus.AwaitingAcceptance &&
-                Boolean(lead.assignedBrokerId) &&
-                !lead.acceptedAt
+                !isAdmin && (
+                  lead.status === LeadStatus.AwaitingAcceptance &&
+                  Boolean(lead.assignedBrokerId) &&
+                  !lead.acceptedAt
+                )
               }
               onEditTags={onEditTags}
             />
