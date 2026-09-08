@@ -397,6 +397,7 @@ const LeadsManagement: React.FC = () => {
           ))}
         </Select>
 
+        {isAdmin && (
         <Select
           mode="multiple"
           placeholder="Corretores"
@@ -415,6 +416,7 @@ const LeadsManagement: React.FC = () => {
             </Option>
           ))}
         </Select>
+        )}
 
         <Select
           placeholder="Status"

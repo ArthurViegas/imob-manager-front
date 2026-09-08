@@ -750,6 +750,7 @@ const LeadsKanban: React.FC = () => {
             ))}
           </Select>
 
+          {user?.profileType === ProfileType.ADMIN && (
           <Select
             placeholder="Filtrar por Corretor"
             value={brokerFilter}
@@ -763,6 +764,7 @@ const LeadsKanban: React.FC = () => {
               </Select.Option>
             ))}
           </Select>
+          )}
 
           <Button
             icon={<Funnel size={18} weight="regular" />}
