@@ -1,7 +1,7 @@
 import { FC, useEffect, useState } from 'react'
 import { Form, Input, Button as AntButton, theme, Card, Tabs } from 'antd'
 import { Box, Typography, Stack, Container } from '@mui/material'
-import { User, Envelope, Phone, Lock } from '@phosphor-icons/react'
+import { User, Envelope, Phone, IdentificationCard, Lock } from '@phosphor-icons/react'
 import { Toaster } from 'react-hot-toast'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useAuth } from '../../../contexts/AuthContext'
@@ -23,6 +23,7 @@ const EditarPerfil: FC = () => {
         name: user.name,
         email: user.email,
         phoneNumber: user.phoneNumber,
+        creci: user.creci,
       })
     }
   }, [user, profileForm])
@@ -31,6 +32,7 @@ const EditarPerfil: FC = () => {
     name: string
     email: string
     phoneNumber?: string
+    creci?: string
   }) => {
     setLoadingProfile(true)
     try {
@@ -38,6 +40,7 @@ const EditarPerfil: FC = () => {
         name: values.name.trim(),
         email: values.email.trim(),
         phoneNumber: values.phoneNumber?.trim() || undefined,
+        creci: values.creci?.trim() || undefined,
       })
       updateUser(updated)
       ui.success('Perfil atualizado com sucesso!')
@@ -148,6 +151,15 @@ const EditarPerfil: FC = () => {
                       prefix={<Phone size={18} weight="bold" style={{ color: token.colorTextSecondary }} />}
                       placeholder="(XX) XXXXX-XXXX"
                       autoComplete="tel"
+                    />
+                  </Form.Item>
+
+                  <Form.Item label="CRECI" name="creci">
+                    <Input
+                      size="large"
+                      prefix={<IdentificationCard size={18} weight="bold" style={{ color: token.colorTextSecondary }} />}
+                      placeholder="Seu CRECI"
+                      autoComplete="off"
                     />
                   </Form.Item>
 

@@ -11,12 +11,12 @@ export const getBrokers = async (): Promise<User[]> => {
   return data
 }
 
-export const createUser = async (user: { name: string; email: string; password?: string; profileType: number; phoneNumber?: string; crm?: string }) => {
+export const createUser = async (user: { name: string; email: string; password?: string; profileType: number; phoneNumber?: string; creci?: string }) => {
   const { data } = await api.post('/user', user)
   return data
 }
 
-export const updateUser = async (id: string | number, user: { name: string; email: string; password?: string; profileType: number; phoneNumber?: string; crm?: string }) => {
+export const updateUser = async (id: string | number, user: { name: string; email: string; password?: string; profileType: number; phoneNumber?: string; creci?: string }) => {
   const { data } = await api.put(`/user/${id}`, user)
   return data
 }
@@ -43,7 +43,7 @@ export const updateProfile = async (profile: {
   name: string
   email: string
   phoneNumber?: string
-  crm?: string
+  creci?: string
 }): Promise<User> => {
   const { data } = await api.put<User>('/user/profile', profile)
   return data
