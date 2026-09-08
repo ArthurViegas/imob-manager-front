@@ -88,8 +88,8 @@ const ManagementDashboard: React.FC = () => {
   const trends = data?.trends
   const brokerRanking = data?.brokerRanking ?? []
 
-  // Calculate leads accepted from funnel data (AcceptedLead stage)
-  const leadsAccepted = corporateFunnel?.find((s) => s.stage === 'AcceptedLead')?.count ?? 0
+  // Calculate leads accepted from funnel data (LEAD_ACCEPTED stage)
+  const leadsAccepted = corporateFunnel?.find((s) => s.requiredStageTypeCode === 'LEAD_ACCEPTED')?.count ?? 0
 
   // Transform lead source distribution for donut chart
   const leadSourceChartData = useMemo(() => {
