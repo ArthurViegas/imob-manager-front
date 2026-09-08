@@ -3,7 +3,7 @@ export interface User {
   name: string
   email: string
   phoneNumber?: string
-  crm?: string
+  creci?: string
   profileType: ProfileType
   status: boolean
   organizationId?: string

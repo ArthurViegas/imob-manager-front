@@ -38,7 +38,7 @@ const UsersManagement: React.FC = () => {
       password: '',
       profileType: user.profileType,
       phoneNumber: user.phoneNumber,
-      crm: user.crm,
+      creci: user.creci,
     })
   }
 
