@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from 'react'
-import { Button, Modal, Form, Input, Tooltip, Space, Typography, Select, theme, Row, Col, Tag } from 'antd'
+import { Button, Modal, Input, Tooltip, Space, Typography, Select, theme, Row, Col, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { EditOutlined, ReloadOutlined, SearchOutlined, EyeOutlined } from '@ant-design/icons'
-import { MagnifyingGlass, Target } from '@phosphor-icons/react'
-import { getLeads, createLead, setLeadTags } from '../../../services/leadService'
+import { getLeads, setLeadTags } from '../../../services/leadService'
 import { getTags } from '../../../services/tagService'
 import type { Tag as TagModel } from '../../../types/tag'
 import { getBrokers } from '../../../services/userService'
 import type { User } from '../../../types/auth'
+import { getPipelineStagesByType } from '../../../services/pipelineStageService'
+import type { PipelineStage } from '../../../types/pipelineStage'
+import { PipelineType } from '../../../types/pipelineType'
 import {
   Lead,
-  LeadSource,
   LeadStatus,
   LEAD_STATUS_LABELS,
   LEAD_STATUS_COLORS,
@@ -31,12 +32,9 @@ import {
 } from '../../../constants/leadConstants'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
-import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { PageHeader, DataTable, Avatar, EmptyState } from '../../components/management'
 import { useThemeMode } from '../../../contexts/ThemeContext'
-import FormSectionCard from '../../components/forms/FormSectionCard'
-import ToggleFormItem from '../../components/forms/ToggleFormItem'
 import { LeadDetailsGrid } from '../../components/LeadDetailsGrid'
 import LeadFormModal from '../../components/modais/LeadFormModal'
 import LeadTagsDisplay, { LeadTagsEmptyState } from '../../components/LeadTags/LeadTagsDisplay'
@@ -55,8 +53,6 @@ const LeadsManagement: React.FC = () => {
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const [leads, setLeads] = useState<Lead[]>([])
   const [loading, setLoading] = useState(false)
-  const [createModalOpen, setCreateModalOpen] = useState(false)
-  const [createForm] = Form.useForm()
   const [editingLead, setEditingLead] = useState<Lead | null>(null)
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
@@ -71,6 +67,8 @@ const LeadsManagement: React.FC = () => {
   const [savingLeadTags, setSavingLeadTags] = useState(false)
   const [brokerFilter, setBrokerFilter] = useState<string[]>([])
   const [brokers, setBrokers] = useState<User[]>([])
+  const [stages, setStages] = useState<PipelineStage[]>([])
+  const [pageSize, setPageSize] = useState(10)
 
   useEffect(() => {
     const fetchLeads = async () => {
@@ -105,31 +103,17 @@ const LeadsManagement: React.FC = () => {
       }
     }
     fetchBrokers()
-  }, [])
 
-  const handleCreateSave = async (values: { name: string; email?: string; phoneNumber?: string; notes?: string; active?: boolean }) => {
-    try {
-      const payload = {
-        ...values,
-        source: LeadSource.Other,
-        status: LeadStatus.New,
-        pipelineStageId: '',
-        visitScheduled: false,
-        isLost: false,
-        active: values.active ?? true,
-        organizationId: user?.organizationId,
+    const fetchStages = async () => {
+      try {
+        const data = await getPipelineStagesByType(PipelineType.Lead)
+        setStages(data)
+      } catch {
+        // silently ignore, stage filter is not critical
       }
-
-      await createLead(payload)
-      ui.success('Lead criado com sucesso!')
-      setCreateModalOpen(false)
-      createForm.resetFields()
-      const data = await getLeads()
-      setLeads(data)
-    } catch {
-      ui.error('Erro ao criar lead')
     }
-  }
+    fetchStages()
+  }, [])
 
   const handleViewDetails = (lead: Lead) => {
     setSelectedLead(lead)
@@ -174,12 +158,6 @@ const LeadsManagement: React.FC = () => {
     }
   }
 
-  const handleOpenCreateModal = () => {
-    setCreateModalOpen(true)
-    createForm.resetFields()
-    createForm.setFieldsValue({ active: true })
-  }
-
   const handleRefresh = async () => {
     setLoading(true)
     try {
@@ -221,10 +199,7 @@ const LeadsManagement: React.FC = () => {
     }
 
     if (statusFilter) {
-      const statusNum = parseInt(statusFilter)
-      if (!isNaN(statusNum)) {
-        filtered = filtered.filter((l) => l.status === statusNum)
-      }
+      filtered = filtered.filter((l) => l.pipelineStageId === statusFilter)
     }
 
     if (sortValue) {
@@ -419,18 +394,18 @@ const LeadsManagement: React.FC = () => {
         )}
 
         <Select
-          placeholder="Status"
+          placeholder="Etapa"
           value={statusFilter || undefined}
           onChange={setStatusFilter}
           allowClear
           style={{
-            width: 200,
+            width: 220,
             background: token.colorBgContainer,
           }}
         >
-          {Object.entries(LEAD_STATUS_LABELS).map(([key, label]) => (
-            <Option key={key} value={key}>
-              {label}
+          {stages.map((stage) => (
+            <Option key={stage.id} value={stage.id}>
+              {stage.name}
             </Option>
           ))}
         </Select>
@@ -475,9 +450,7 @@ const LeadsManagement: React.FC = () => {
       {filteredLeads.length === 0 && !loading ? (
         <EmptyState
           title="Nenhum lead encontrado"
-          description="Comece importando ou criando seus primeiros leads."
-          actionLabel="+ Novo Lead"
-          onActionClick={handleOpenCreateModal}
+          description="Comece importando seus primeiros leads."
         />
       ) : (
         <DataTable<Lead>
@@ -486,9 +459,10 @@ const LeadsManagement: React.FC = () => {
           dataSource={filteredLeads}
           loading={loading}
           pagination={{
-            pageSize: 10,
+            pageSize,
             showSizeChanger: true,
             pageSizeOptions: ['10', '20', '50'],
+            onShowSizeChange: (current, size) => setPageSize(size),
           }}
           onRow={(record: Lead) => {
             console.log('onRow chamado para lead:', record.id)
@@ -662,89 +636,6 @@ const LeadsManagement: React.FC = () => {
         )}
       </Modal>
 
-      <Modal
-        title={
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <span style={{ fontSize: 16, fontWeight: 700 }}>Cadastrar Lead</span>
-            <Text style={{ fontSize: 12, fontWeight: 400, color: isDark ? '#9da8c8' : '#6b7280' }}>
-              Complete as informações do novo lead
-            </Text>
-          </div>
-        }
-        open={createModalOpen}
-        onCancel={() => {
-          setCreateModalOpen(false)
-          createForm.resetFields()
-        }}
-        footer={
-          <Space style={{ width: '100%', justifyContent: 'space-between' }}>
-            <Button
-              onClick={() => {
-                setCreateModalOpen(false)
-                createForm.resetFields()
-              }}
-              size="large"
-            >
-              Cancelar
-            </Button>
-            <FloatingActionButton
-              label="Salvar Lead"
-              icon={null}
-              alwaysShowLabel
-              onClick={() => createForm.submit()}
-              variant="inline"
-              style={{ position: 'relative' }}
-            />
-          </Space>
-        }
-        width={720}
-        destroyOnClose
-        styles={{
-          content: {
-            background: isDark ? '#0D1126' : '#f9fafc',
-            border: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(15,23,42,0.08)',
-            boxShadow: isDark ? '0 20px 60px rgba(0,0,0,0.65)' : '0 25px 80px rgba(15,23,42,0.25)',
-            borderRadius: 20,
-          },
-          body: { maxHeight: '68vh', overflowY: 'auto', paddingRight: 4 },
-        }}
-      >
-        <Form form={createForm} layout="vertical" onFinish={handleCreateSave} style={{ marginTop: 12 }}>
-          <FormSectionCard icon={<MagnifyingGlass size={18} weight="bold" />} title="Informações Básicas">
-            <Row gutter={16}>
-              <Col xs={24} md={12}>
-                <Form.Item name="name" label="Nome" rules={[{ required: true, message: 'Informe o nome' }]}>
-                  <Input />
-                </Form.Item>
-              </Col>
-              <Col xs={24} md={12}>
-                <Form.Item name="email" label="E-mail">
-                  <Input type="email" />
-                </Form.Item>
-              </Col>
-            </Row>
-            <Row gutter={16}>
-              <Col xs={24} md={12}>
-                <Form.Item name="phoneNumber" label="Telefone">
-                  <Input />
-                </Form.Item>
-              </Col>
-            </Row>
-          </FormSectionCard>
-
-          <FormSectionCard icon={<Target size={18} weight="bold" />} title="Notas e Status">
-            <Row gutter={16}>
-              <Col xs={24}>
-                <Form.Item name="notes" label="Notas">
-                  <Input.TextArea rows={3} placeholder="Adicione observações sobre o lead" />
-                </Form.Item>
-              </Col>
-            </Row>
-            <ToggleFormItem name="active" label="Ativo" />
-          </FormSectionCard>
-        </Form>
-      </Modal>
-
       <LeadFormModal
         open={editModalOpen}
         onCancel={() => {
@@ -754,16 +645,6 @@ const LeadsManagement: React.FC = () => {
         onSaved={handleLeadSaved}
         initialValues={editingLead || undefined}
       />
-
-      {isAdmin && (
-        <FloatingActionButton
-          label="Cadastrar Lead"
-          onClick={handleOpenCreateModal}
-          position="absolute"
-          bottom={24}
-          right={24}
-        />
-      )}
 
       <LeadTagsModal
         open={tagsModalOpen}
