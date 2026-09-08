@@ -40,6 +40,7 @@ import LeadFormModal from '../../components/modais/LeadFormModal'
 import LeadTagsDisplay, { LeadTagsEmptyState } from '../../components/LeadTags/LeadTagsDisplay'
 import LeadTagsModal from '../../components/modais/LeadTagsModal'
 import dayjs from 'dayjs'
+import { toTitleCase } from '../../common/helpers'
 
 const { Text } = Typography
 const { Option } = Select
@@ -258,12 +259,12 @@ const LeadsManagement: React.FC = () => {
       ),
     },
     {
-      title: 'Status',
-      dataIndex: 'status',
-      key: 'status',
-      render: (status: LeadStatus) => (
-        <Tag color={LEAD_STATUS_COLORS[status]}>
-          {LEAD_STATUS_LABELS[status]}
+      title: 'Etapa',
+      dataIndex: 'pipelineStageName',
+      key: 'pipelineStageName',
+      render: (stageName: string | undefined, record: Lead) => (
+        <Tag color={LEAD_STATUS_COLORS[record.status]}>
+          {toTitleCase(stageName)}
         </Tag>
       ),
     },
@@ -405,7 +406,7 @@ const LeadsManagement: React.FC = () => {
         >
           {stages.map((stage) => (
             <Option key={stage.id} value={stage.id}>
-              {stage.name}
+              {toTitleCase(stage.name)}
             </Option>
           ))}
         </Select>
@@ -532,10 +533,10 @@ const LeadsManagement: React.FC = () => {
                 { label: 'E-mail', value: selectedLead.email || '-' },
                 { label: 'Telefone', value: selectedLead.phoneNumber || '-' },
                 {
-                  label: 'Status',
+                  label: 'Etapa',
                   value: (
                     <Tag color={LEAD_STATUS_COLORS[selectedLead.status]}>
-                      {LEAD_STATUS_LABELS[selectedLead.status]}
+                      {toTitleCase(selectedLead.pipelineStageName)}
                     </Tag>
                   ),
                 },
