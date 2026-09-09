@@ -9,14 +9,12 @@ const api = axios.create({
 })
 
 export interface LoginPayload {
-  tenantSlug: string
   email: string
   password: string
 }
 
 export interface ForgotPasswordPayload {
   email: string
-  tenantSlug: string
 }
 
 export interface ResetPasswordPayload {
