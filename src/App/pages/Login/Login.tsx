@@ -18,12 +18,11 @@ const Login: React.FC = () => {
   const muiTheme = useTheme()
   const { isMobile, isTablet } = useBreakpoint()
   const isTabletDown = isMobile || isTablet
-  const { login, loading, detectedTenantSlug } = useAuth()
+  const { login, loading } = useAuth()
   const [modalOpen, setModalOpen] = useState(false)
   const [recoverLoading, setRecoverLoading] = useState(false)
   const [recoverStep, setRecoverStep] = useState<'email' | 'reset'>('email')
   const [recoverEmail, setRecoverEmail] = useState('')
-  const [recoverTenantSlug, setRecoverTenantSlug] = useState(detectedTenantSlug || 'portal')
   const { mode } = useThemeMode()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -35,9 +34,9 @@ const Login: React.FC = () => {
     ? 'linear-gradient(135deg, rgba(8,12,26,0.82) 0%, rgba(8,12,26,0.6) 65%)'
     : 'linear-gradient(135deg, rgba(12,18,38,0.55) 0%, rgba(12,18,38,0.38) 65%)'
 
-  const handleFinish = async (values: { email: string; password: string; tenantSlug?: string }) => {
+  const handleFinish = async (values: { email: string; password: string }) => {
     try {
-      await login(values.email, values.password, values.tenantSlug?.trim() || undefined)
+      await login(values.email, values.password)
       toast.success('Login realizado com sucesso! Bem-vindo ao Portal do Primeiro Imóvel.', {
         duration: 2600,
       })
@@ -56,16 +55,13 @@ const Login: React.FC = () => {
     setRecoverEmail('')
   }
 
-  const handleRequestReset = async (values: { email: string; tenantSlug?: string }) => {
+  const handleRequestReset = async (values: { email: string }) => {
     setRecoverLoading(true)
     try {
-      const tenantSlug = values.tenantSlug?.trim() || detectedTenantSlug || 'portal'
       await authService.requestPasswordReset({
         email: values.email,
-        tenantSlug,
       })
       setRecoverEmail(values.email)
-      setRecoverTenantSlug(tenantSlug)
       setRecoverStep('reset')
       toast.success('Código de redefinição enviado para seu e-mail!', {
         duration: 2600,
@@ -209,19 +205,14 @@ const Login: React.FC = () => {
                 style={{ width: '100%' }}
                 requiredMark={false}
                 onFinish={handleFinish}
-                initialValues={{ tenantSlug: 'portal' }}
               >
-                <Form.Item
-                  name="tenantSlug"
-                  hidden
-                >
-                  <Input />
-                </Form.Item>
-
                 <Form.Item
                   label="E-mail *"
                   name="email"
-                  rules={[{ required: true, message: 'Digite seu e-mail!' }]}
+                  rules={[
+                    { required: true, message: 'Digite seu e-mail!' },
+                    { type: 'email', message: 'Digite um e-mail válido!' },
+                  ]}
                 >
                   <Input
                     size="large"
@@ -307,13 +298,6 @@ const Login: React.FC = () => {
               ]}
             >
               <Input placeholder="E-mail cadastrado" />
-            </Form.Item>
-            <Form.Item
-              label="Tenant (opcional)"
-              name="tenantSlug"
-              initialValue={detectedTenantSlug || 'portal'}
-            >
-              <Input placeholder="portal" />
             </Form.Item>
             <Form.Item style={{ marginBottom: 0 }}>
               <AntButton

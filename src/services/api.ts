@@ -14,18 +14,6 @@ api.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
-    const tenantRaw = localStorage.getItem('tenant')
-    if (tenantRaw) {
-      try {
-        const tenant = JSON.parse(tenantRaw)
-        if (tenant?.organizationSlug) {
-          config.headers['X-Tenant-Slug'] = tenant.organizationSlug
-        }
-      } catch (error) {
-        console.warn('Falha ao ler tenant do storage, limpando cache', error)
-        localStorage.removeItem('tenant')
-      }
-    }
     return config
   },
   (error) => {

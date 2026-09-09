@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-09-08T18:38:00Z
-**Version**: 1.5.1
+**Last Updated**: 2026-09-09T00:00:00Z
+**Version**: 1.6.0
 **Status**: Active
-**Last Synced**: 2026-09-08T18:38:00Z
+**Last Synced**: 2026-09-09T00:00:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-09-07T05:45:00Z
+**Last Synced**: 2026-09-09T00:00:00Z
 
 ---
 
@@ -1300,7 +1300,10 @@ public enum ProfileType
 - Login attempt tracking
 
 **API Endpoints**:
-- `POST /api/auth` - Authenticate user and receive JWT token (Anonymous)
+- `POST /api/auth` - Authenticate user and receive JWT token (Anonymous, Email + Password only)
+- `POST /api/auth/forgot-password` - Request password reset code (Anonymous, Email only)
+- `POST /api/auth/reset-password` - Reset password with code (Anonymous, Email + Code + NewPassword)
+- `POST /api/auth/accept-invite` - Accept first-access invite (Anonymous, Token + Email + Password)
 - `GET /api/auth/health` - Service health check (Anonymous)
 - `GET /api/user` - List users (ADMIN only, currently commented out)
 - `GET /api/user/{id}` - Get user by ID (ADMIN only, currently commented out)
@@ -1309,33 +1312,48 @@ public enum ProfileType
 - `DELETE /api/user/{id}` - Delete user (ADMIN only, currently commented out)
 
 **Access Control**:
-- **Authentication**: POST /api/auth (anonymous access)
+- **Authentication**: POST /api/auth (anonymous access, tenant resolved from user record)
 - **User Management**: ADMIN only (most endpoints currently disabled)
 
 **Authentication Flow**:
-1. User submits credentials to `/api/auth`
-2. Password hashed with SHA512 and validated against stored hash
-3. JWT token generated with user claims (Sub, Email, Name, profile_type)
-4. Token returned with user information in TokensDTO
-5. Subsequent requests include Bearer token in Authorization header
-6. Token validated on each request
+1. User submits email and password to `/api/auth` (no tenant slug required)
+2. Backend normalizes email (case-insensitive) and searches globally for the user
+3. Password hashed with SHA512 and validated against stored hash
+4. User's organization is loaded from the database
+5. User and organization status are validated
+6. JWT token generated with organization claims (org_id, org_slug, org_name)
+7. Token and organization info returned in TokensDTO
+8. Subsequent requests include Bearer token in Authorization header
+9. TenantContextMiddleware reads org_id from JWT to establish tenant context
+10. Token validated on each request
+
+**Email Uniqueness**:
+- Email addresses are globally unique across all organizations
+- Case-insensitive comparison (joao@example.com and JOAO@EXAMPLE.COM are identical)
+- Enforced by database partial unique index: `UQ_Users_Email_Active` on `LOWER("Email")` WHERE `Status = true OR Password IS NULL`
+- Soft-deleted users (Status=false with password set) can have their email reused in another organization
+- Application-level validation in UserService prevents duplicate emails during create/update operations
 
 **Frontend Components**:
-- Login form with email/password
+- Login form with email/password (no tenant field required)
+- Password recovery flow (email-only, no tenant field required)
 - JWT token storage and management
 - Token refresh handling
 - User management interface (admin, currently disabled)
 - Security dashboard (future enhancement)
 
 **Validation Rules**:
-- Email: Required, valid email format, unique
+- Email: Required, valid email format, globally unique (case-insensitive)
 - Password: Required, hashed with SHA512 before storage
 - Name: Required
 - ProfileType: Required, must be valid enum value
 
 **DTOs**:
-- `AuthenticatedDTO`: Login request (Email, Password, ProfileType)
-- `TokensDTO`: Auth response (User: PublicUserDTO, Token: string)
+- `AuthenticatedDTO`: Login request (Email, Password) — no TenantSlug
+- `ForgotPasswordDTO`: Password reset request (Email) — no TenantSlug
+- `ResetPasswordDTO`: Password reset confirmation (Email, Code, NewPassword, ConfirmNewPassword) — no TenantSlug
+- `TokensDTO`: Auth response (User: PublicUserDTO, Token: string, Tenant: TenantInfoDTO)
+- `TenantInfoDTO`: Organization info (OrganizationId, OrganizationSlug, OrganizationName)
 - `PublicUserDTO`: User output (excludes password)
 - `PrivateUserDTO`: User input (includes password for create/update)
 

@@ -2,7 +2,6 @@ import { createContext, useContext, useState, useEffect, type ReactNode } from '
 import { useNavigate } from 'react-router-dom'
 import type { AuthResponse, TenantInfo, User } from '../types/auth'
 import * as authService from '../services/authService'
-import { getTenantSlugFromHostname } from '../utils/tenant'
 
 interface AuthContextProps {
   user: User | null
@@ -10,10 +9,9 @@ interface AuthContextProps {
   tenant: TenantInfo | null
   loading: boolean 
   authenticated: boolean
-  login: (email: string, password: string, tenantSlugOverride?: string) => Promise<void>
+  login: (email: string, password: string) => Promise<void>
   logout: () => void
   updateUser: (user: User) => void
-  detectedTenantSlug: string | null
 }
 
 export const AuthContext = createContext<AuthContextProps | undefined>(undefined)
@@ -22,7 +20,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null)
   const [token, setToken] = useState<string | null>(null)
   const [tenant, setTenant] = useState<TenantInfo | null>(null)
-  const [detectedTenantSlug, setDetectedTenantSlug] = useState<string | null>(null)
   const [loading, setLoading] = useState(true) // inicia true para carregar do storage
   const [authenticated, setAuthenticated] = useState(false)
   const navigate = useNavigate()
@@ -32,8 +29,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const storedUser = localStorage.getItem('user')
     const storedToken = localStorage.getItem('token')
     const storedTenant = localStorage.getItem('tenant')
-    const detectedSlug = getTenantSlugFromHostname(window.location.hostname)
-    setDetectedTenantSlug(detectedSlug)
     if (storedUser && storedToken) {
       try {
         setUser(JSON.parse(storedUser))
@@ -55,10 +50,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setLoading(false)
   }, [])
 
-  const resolveTenantSlug = (override?: string): string => {
-    return override ?? detectedTenantSlug ?? tenant?.organizationSlug ?? 'portal'
-  }
-
   const applyAuthResponse = (response: AuthResponse) => {
     setUser(response.user)
     setToken(response.token)
@@ -69,11 +60,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     localStorage.setItem('tenant', JSON.stringify(response.tenant))
   }
 
-  const login = async (email: string, password: string, tenantSlugOverride?: string) => {
+  const login = async (email: string, password: string) => {
     setLoading(true)
     try {
-      const payloadTenant = resolveTenantSlug(tenantSlugOverride)
-      const res: AuthResponse = await authService.login({ tenantSlug: payloadTenant, email, password })
+      const res: AuthResponse = await authService.login({ email, password })
       applyAuthResponse(res)
     } finally {
       setLoading(false)
@@ -98,7 +88,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, tenant, loading, authenticated, login, logout, updateUser, detectedTenantSlug }}>
+    <AuthContext.Provider value={{ user, token, tenant, loading, authenticated, login, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   )
