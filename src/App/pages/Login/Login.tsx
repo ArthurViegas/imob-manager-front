@@ -332,7 +332,7 @@ const Login: React.FC = () => {
               name="newPassword"
               rules={[
                 { required: true, message: 'Digite a nova senha!' },
-                { min: 6, message: 'Senha deve ter no mínimo 6 caracteres!' },
+                { min: 8, message: 'Senha deve ter no mínimo 8 caracteres!' },
               ]}
             >
               <Input.Password placeholder="Nova senha" />
