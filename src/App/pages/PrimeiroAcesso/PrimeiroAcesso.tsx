@@ -208,7 +208,7 @@ const PrimeiroAcesso: React.FC = () => {
                   name="password"
                   rules={[
                     { required: true, message: 'Digite uma senha!' },
-                    { min: 6, message: 'Senha deve ter no mínimo 6 caracteres!' },
+                    { min: 8, message: 'Senha deve ter no mínimo 8 caracteres!' },
                   ]}
                 >
                   <Input.Password
