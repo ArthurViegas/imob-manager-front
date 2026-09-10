@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-09-09T00:00:00Z
-**Version**: 1.6.0
+**Last Updated**: 2026-09-10T00:00:00Z
+**Version**: 1.7.0
 **Status**: Active
-**Last Synced**: 2026-09-09T00:00:00Z
+**Last Synced**: 2026-09-10T00:00:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-09-09T00:00:00Z
+**Last Synced**: 2026-09-10T00:00:00Z
 
 ---
 
@@ -1813,6 +1813,111 @@ public class EntitiesController : ControllerBase
 
 For implementation spec templates, see `D:\projects\specs/templates/`
 For SDD workflow details, see `D:\projects\specs/SDD_PROCESS.md`
+
+---
+
+## Integration Token Management (v1.7.0 - 2026-09-10)
+
+**Overview**: Redesigned integration authentication with version-based token revocation. Each organization has a single active integration token that can be regenerated, immediately invalidating the previous token.
+
+### Backend Implementation
+
+**New Components**:
+1. **IntegrationTokenMetadata Entity**: Stores organization-scoped metadata (version, generation timestamp, admin user)
+2. **IntegrationTokenMetadataRepository**: Manages metadata persistence with atomic version increment
+3. **IntegrationTokenRequirement & IntegrationTokenHandler**: Custom ASP.NET Core authorization handler for token version validation
+4. **New Endpoints**:
+   - `POST /api/auth/integration-token/generate`: Generate new token (admin-only)
+   - `GET /api/auth/integration-token`: Retrieve token metadata without plaintext (admin-only)
+
+**Key Behaviors**:
+- Token is generated as a JWT with `token_version` claim matching the current metadata version
+- Token does not expire (100-year expiration as per project JWT constraints)
+- Plaintext token is never persisted; only metadata is stored
+- Generating a new token increments the version, immediately invalidating all previous tokens
+- Token validation checks both signature and version; stale versions return 403 Forbidden
+- Organization isolation enforced: tokens from org A cannot access org B resources
+
+**Database Schema**:
+```sql
+CREATE TABLE "IntegrationTokenMetadata" (
+    "Id" UUID PRIMARY KEY,
+    "OrganizationId" UUID NOT NULL UNIQUE,
+    "Version" INTEGER NOT NULL DEFAULT 1,
+    "GeneratedByUserId" UUID NOT NULL,
+    "GeneratedAt" TIMESTAMP WITH TIME ZONE NOT NULL,
+    "CreatedAt" TIMESTAMP WITH TIME ZONE NOT NULL,
+    "UpdatedAt" TIMESTAMP WITH TIME ZONE,
+    CONSTRAINT "FK_IntegrationTokenMetadata_Organizations_OrganizationId" 
+        FOREIGN KEY ("OrganizationId") REFERENCES "Organizations"("Id") ON DELETE RESTRICT,
+    CONSTRAINT "FK_IntegrationTokenMetadata_Users_GeneratedByUserId" 
+        FOREIGN KEY ("GeneratedByUserId") REFERENCES "Users"("Id") ON DELETE RESTRICT
+);
+```
+
+**Manual SQL**: `SQL/20260910_AddIntegrationTokenMetadata.sql`
+
+### Frontend Implementation
+
+**New Components**:
+1. **Integration Management Page** (`/administracao/integracao`): Admin-only page for token management
+2. **Integration Service**: API client for token generation and metadata retrieval
+3. **Webhook Documentation**: Complete endpoint documentation with payload examples and field descriptions
+
+**Key Features**:
+- Generate new token with confirmation dialog warning about invalidation
+- Display plaintext token once after generation with copy-to-clipboard (with fallback for older browsers)
+- Show current token metadata (version, generation time, admin who generated it)
+- Complete webhook documentation including:
+  - Endpoint URL (derived from API configuration)
+  - Authentication header format
+  - JSON payload example
+  - Field descriptions (required vs optional)
+  - Response codes (200, 400, 401, 403)
+- Theme-aware UI (dark/light mode support)
+
+**Configuration**:
+- API base URL extracted to `src/config/apiConfig.ts` for reuse
+- Webhook URL derived from API configuration automatically
+
+### Deployment Impact
+
+**Breaking Change**: The old fixed integration token (if any) will stop working after deployment because:
+1. Old token lacks the `token_version` claim
+2. New authorization handler validates `token_version` against database metadata
+3. No metadata exists for the old token, so validation fails with 403
+
+**Migration Path**:
+1. Deploy new backend
+2. Admin generates new token via `/administracao/integracao`
+3. Admin updates integration in Make/n8n/Zapier with new token
+4. Integration resumes working
+
+### Files Modified
+
+**Backend**:
+- `Data/Entities/IntegrationTokenMetadata.cs` (new)
+- `Repository/IntegrationTokenMetadataRepository/` (new interface and implementation)
+- `Authorization/IntegrationTokenRequirement.cs` (new)
+- `Authorization/IntegrationTokenHandler.cs` (new)
+- `Services/Auth/AuthService.cs` (added `GenerateIntegrationTokenV2Async`, `GetIntegrationTokenInfoAsync`)
+- `Services/Auth/IAuthService.cs` (added new method signatures)
+- `Controllers/AuthController.cs` (added `/integration-token/generate` and `/integration-token` endpoints)
+- `Controllers/IntegrationController.cs` (added `[Authorize(Policy = "IntegrationToken")]`)
+- `Extensions/ServiceExtensions.cs` (registered repository, handler, and policy)
+- `Persistence/AppDbContext.cs` (added DbSet and entity configuration)
+- `DTO/IntegrationTokenGenerateResponseDTO.cs` (new)
+- `DTO/IntegrationTokenInfoDTO.cs` (new)
+- `Repository/UserRepository/UserRepository.cs` (improved `UpdateIgnoreFiltersAsync` to not mask BusinessException)
+- `SQL/20260910_AddIntegrationTokenMetadata.sql` (new manual migration)
+
+**Frontend**:
+- `src/config/apiConfig.ts` (new, exports `API_BASE_URL` and `getWebhookUrl()`)
+- `src/services/api.ts` (updated to use `API_BASE_URL`)
+- `src/services/integrationService.ts` (new)
+- `src/types/integration.ts` (new)
+- `src/App/pages/Management/Integration.tsx` (new)
+- `src/Routes/AppRoutes.tsx` (added `/administracao/integracao` route)
 
 ---
 
