@@ -1,5 +1,5 @@
 import { Outlet } from "react-router-dom";
-import { Buildings, Factory, Users, User, CurrencyDollar, ChartLine, Kanban, CheckCircle, CirclesThree, FolderOpen, WhatsappLogo } from "@phosphor-icons/react";
+import { Buildings, Factory, Users, User, CurrencyDollar, ChartLine, Kanban, CheckCircle, CirclesThree, FolderOpen, WhatsappLogo, Plug } from "@phosphor-icons/react";
 import type { RouteType } from "./config";
 import UsersManagement from "../App/pages/Management/Users";
 import LeadDistribution from "../App/pages/Management/LeadDistribution";
@@ -15,35 +15,11 @@ import Drive from "../App/pages/Drive/Drive";
 import SalesDashboardPage from "../App/pages/SalesDashboardPage";
 import CampaignDashboardPage from "../App/pages/CampaignDashboardPage";
 import WhatsAppInstances from "../App/pages/Management/WhatsAppInstances";
+import Integration from "../App/pages/Management/Integration";
 import EditarPerfil from "../App/pages/Profile/EditarPerfil";
 
 
 const AppRoutes: RouteType[] = [
-    // ── Dashboard (home index) ──────────────────────────────────────────
-    {
-        index: true,
-        path: "/",
-        element: <MainHome />,
-        state: "home",
-        group: "IMÓVEIS & VENDAS",
-        sidebarProps: {
-            displayText: "Dashboard",
-            icon: <ChartLine size={20} weight="regular" />,
-        },
-    },
-
-    // ── Dashboard de Vendas ────────────────────────────────────────────
-    {
-        path: "/vendas/dashboard",
-        state: "vendas.dashboard",
-        element: <SalesDashboardPage />,
-        group: "IMÓVEIS & VENDAS",
-        sidebarProps: {
-            displayText: "Dashboard de Vendas",
-            icon: <ChartLine size={20} weight="regular" />,
-        },
-    },
-
     // ── Pipeline de Leads ──────────────────────────────────────────────
     {
         path: "/leads/kanban",
@@ -101,6 +77,40 @@ const AppRoutes: RouteType[] = [
         sidebarProps: {
             displayText: "Empreendimentos",
             icon: <Buildings size={20} weight="regular" />,
+        },
+    },
+
+    // ── Dashboards ───────────────────────────────────────────────────────
+    {
+        index: true,
+        path: "/",
+        element: <MainHome />,
+        state: "home",
+        group: "DASHBOARDS",
+        sidebarProps: {
+            displayText: "Dashboard Analítico",
+            icon: <ChartLine size={20} weight="regular" />,
+        },
+    },
+    {
+        path: "/vendas/dashboard",
+        state: "vendas.dashboard",
+        element: <SalesDashboardPage />,
+        group: "DASHBOARDS",
+        sidebarProps: {
+            displayText: "Dashboard Vendas",
+            icon: <ChartLine size={20} weight="regular" />,
+        },
+    },
+    {
+        path: "/administracao/campanhas",
+        state: "administracao.campanhas",
+        element: <CampaignDashboardPage />,
+        group: "DASHBOARDS",
+        adminOnly: true,
+        sidebarProps: {
+            displayText: "Dashboard Campanhas",
+            icon: <ChartLine size={20} weight="regular" />,
         },
     },
 
@@ -168,22 +178,23 @@ const AppRoutes: RouteType[] = [
                 path: "/administracao/whatsapp",
                 state: "administracao.whatsapp",
                 element: <WhatsAppInstances />,
-                group: "GESTÃO",
+                group: "INTEGRAÇÕES",
                 adminOnly: true,
                 sidebarProps: {
                     displayText: "WhatsApp",
                     icon: <WhatsappLogo size={20} weight="regular" />,
                 },
             },
+
             {
-                path: "/administracao/campanhas",
-                state: "administracao.campanhas",
-                element: <CampaignDashboardPage />,
-                group: "GESTÃO",
+                path: "/administracao/integracao",
+                state: "administracao.integracao",
+                element: <Integration />,
+                group: "INTEGRAÇÕES",
                 adminOnly: true,
                 sidebarProps: {
-                    displayText: "Dashboard de Campanhas",
-                    icon: <ChartLine size={20} weight="regular" />,
+                    displayText: "Integração Leads",
+                    icon: <Plug size={20} weight="regular" />,
                 },
             },
         ],
