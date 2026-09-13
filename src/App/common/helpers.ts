@@ -5,6 +5,17 @@ export function roundCurrency(value: number, fractionDigits = 2): number {
   return value < 0 ? -roundedAbs : roundedAbs
 }
 
+export function parseCurrencyToNumber(value?: string | number | null): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined
+  const cleaned = value.replace(/[^\d,.-]/g, '')
+  const normalized = cleaned.includes(',')
+    ? cleaned.replace(/\./g, '').replace(',', '.')
+    : cleaned
+  const parsed = parseFloat(normalized)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
 export function formatBRL(value: number, fractionDigits = 2): string {
   const safeValue = roundCurrency(value, fractionDigits)
   return safeValue.toLocaleString('pt-BR', {

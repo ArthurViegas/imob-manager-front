@@ -35,6 +35,7 @@ import { useAuth } from '../../../contexts/AuthContext'
 import type { User } from '../../../types/auth'
 import { ProfileType } from '../../../types/auth'
 import FormSectionCard from '../forms/FormSectionCard'
+import { parseCurrencyToNumber } from '../../common/helpers'
 
 const { Text } = Typography
 
@@ -75,7 +76,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
       employmentType: initialValues.employmentType,
       leadOrigin: initialValues.leadOrigin,
       priority: initialValues.priority,
-      vgv: initialValues.vgv,
+      vgv: parseCurrencyToNumber(initialValues.vgv),
       analysisNotes: initialValues.analysisNotes,
       builderName: initialValues.builderName,
       projectName: initialValues.projectName,
@@ -104,7 +105,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         employmentType: initialValues.employmentType,
         leadOrigin: initialValues.leadOrigin,
         priority: initialValues.priority,
-        vgv: initialValues.vgv,
+        vgv: parseCurrencyToNumber(initialValues.vgv),
         analysisNotes: initialValues.analysisNotes,
         builderName: initialValues.builderName,
         projectName: initialValues.projectName,
@@ -174,22 +175,13 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         throw new Error('Lead ID is required')
       }
 
-      // Update basic lead fields
+      // Update basic lead fields. The PUT replaces the whole entity server-side,
+      // so spread initialValues to avoid wiping fields not present in the payload.
       await updateLead(initialValues.id, {
+        ...initialValues,
         name: values.name,
         email: values.email,
         phoneNumber: values.phoneNumber,
-        active: initialValues.active,
-        assignedBrokerId: initialValues.assignedBrokerId,
-        customerId: initialValues.customerId,
-        saleId: initialValues.saleId,
-        organizationId: initialValues.organizationId,
-        source: initialValues.source,
-        status: initialValues.status,
-        visitScheduled: initialValues.visitScheduled,
-        pipelineStageId: initialValues.pipelineStageId,
-        isLost: initialValues.isLost,
-        lostAt: initialValues.lostAt,
       })
 
       // Update analysis fields

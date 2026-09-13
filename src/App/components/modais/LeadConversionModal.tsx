@@ -8,6 +8,7 @@ import type { Property } from '../../../services/propertyService'
 import InputMoney from '../inputs/inputMoney/InputMoney'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import FormSectionCard from '../forms/FormSectionCard'
+import { parseCurrencyToNumber } from '../../common/helpers'
 import FloatingActionButton from '../FloatingActionButton/FloatingActionButton'
 
 const { Text } = Typography
@@ -60,8 +61,7 @@ const LeadConversionModal: React.FC<Props> = ({
         
         if (lead.vgv) {
           // Parse Brazilian number format (e.g., "347.000,00" -> 347000.00)
-          const parsedValue = parseFloat(lead.vgv.replace(/\./g, '').replace(',', '.'))
-          form.setFieldValue('saleValue', parsedValue || 0)
+          form.setFieldValue('saleValue', parseCurrencyToNumber(lead.vgv) || 0)
         }
 
         // Try to find property by project name if company was matched
