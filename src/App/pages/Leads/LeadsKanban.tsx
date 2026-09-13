@@ -16,7 +16,6 @@ import { getCompanies, Company } from '../../../services/companyService'
 import { getProperties, Property } from '../../../services/propertyService'
 import { getTags, createTag, updateTag, deleteTag } from '../../../services/tagService'
 import type { Tag as TagModel } from '../../../types/tag'
-import InputMoney from '../../components/inputs/inputMoney/InputMoney'
 import { ProfileType, type User } from '../../../types/auth'
 import KanbanColumn from '../../components/KanbanColumn/KanbanColumn'
 import LeadCard from '../../components/LeadCard/LeadCard'
@@ -385,6 +384,19 @@ const LeadsKanban: React.FC = () => {
     const targetStage = stages.find((s) => s.id === targetStageId)
 
     if (!targetStage) return
+
+    // Entry-stage lock: leads in the LEAD_ENTRY stage can only move to the
+    // LEAD_ACCEPTED stage (they must be accepted first) - applies to every
+    // profile, including ADMIN.
+    const currentStage = stages.find((s) => s.id === currentStageId)
+    if (
+      currentStageId !== targetStageId &&
+      currentStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry &&
+      targetStage.requiredStageType?.code !== REQUIRED_STAGE_CODES.LeadAccepted
+    ) {
+      ui.error('Este lead precisa ser aceito antes de ser movido para outra etapa')
+      return
+    }
 
     // Special handling for LEAD_REQUIRES_UPDATE stage - open modal first
     if (targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadRequiresUpdate) {
@@ -1073,9 +1085,9 @@ const LeadsKanban: React.FC = () => {
               <Row gutter={16} style={{ marginTop: '16px' }}>
                 <Col span={24}>
                   <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Notas</Typography.Text>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Observações</Typography.Text>
                     <div style={{ fontSize: '14px', marginTop: '4px', whiteSpace: 'pre-wrap' }}>
-                      {selectedLead.notes && typeof selectedLead.notes === 'string' ? selectedLead.notes : '-'}
+                      {selectedLead.analysisNotes || '-'}
                     </div>
                   </div>
                 </Col>
