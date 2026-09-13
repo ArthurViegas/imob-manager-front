@@ -4,9 +4,9 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { theme, Dropdown, type MenuProps } from 'antd'
 import { DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight } from '@phosphor-icons/react'
 import { useThemeMode } from '../../../contexts/ThemeContext'
-import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
 import { Lead, LeadStatus } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
+import { stageFunctionMenuItems } from '../../../utils/pipelineStageMenu'
 import LeadCard from '../LeadCard/LeadCard'
 
 interface KanbanColumnProps {
@@ -50,6 +50,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
   const leadCount = leads.length
 
   const menuItems: MenuProps['items'] = [
+    ...stageFunctionMenuItems(stage),
     {
       key: 'move-left',
       label: 'Mover para a esquerda',

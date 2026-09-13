@@ -10,6 +10,7 @@ import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, up
 import { PipelineType } from '../../../types/pipelineType'
 import type { RequiredStageType } from '../../../types/requiredStageType'
 import { findStageByName, SALE_STAGE_CONCLUIDO } from '../../../utils/pipelineStageHelpers'
+import { stageFunctionMenuItems } from '../../../utils/pipelineStageMenu'
 import CommissionForm, { SaleContext } from '../../components/modais/CommissionForm'
 import SaleCard from '../../components/SaleCard/SaleCard'
 import PipelineStageFormModal from '../../components/modais/PipelineStageFormModal'
@@ -656,6 +657,7 @@ const SalesKanban: React.FC = () => {
         >
           {stages.map((stage, index) => {
             const menuItems: MenuProps['items'] = [
+              ...stageFunctionMenuItems(stage),
               {
                 key: 'move-left',
                 label: 'Mover para a esquerda',
