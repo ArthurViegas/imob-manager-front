@@ -559,6 +559,7 @@ Admins can create new `RequiredStageType` catalog entries directly from the Kanb
 - New leads are assigned to the stage with `LEAD_ENTRY`
 - Leads with sales cannot be moved
 - Stage deletion requires moving leads first
+- **Entry Stage Lock**: A lead sitting in a stage with `LEAD_ENTRY` can only be moved to a stage with `LEAD_ACCEPTED` — it must be accepted first. This applies to every profile, including ADMIN (supersedes the earlier admin exemption for entry-stage leads). Moving into a `LEAD_ACCEPTED` stage still follows the normal acceptance rules (broker-only auto-accept; assigned leads must use the accept button).
 - **Acceptance**: When a lead is accepted, it is moved to the stage with `LEAD_ACCEPTED`
 - **Required Update**: When a lead is dragged to the stage with `LEAD_REQUIRES_UPDATE`, the lead update modal opens first. The lead is only moved after a successful save
 - **Sale Generation**: The "GERAR VENDA" button appears on the lead card when the lead is in the stage with `SALE_ALLOWED` and does not yet have a `saleId`
