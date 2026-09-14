@@ -82,7 +82,6 @@ export interface UpdateLeadAnalysisDTO {
   incomeRange?: number
   employmentType?: number
   leadOrigin?: number
-  priority?: number
   analysisStatus?: number
   vgv?: string
   analysisNotes?: string
@@ -91,7 +90,6 @@ export interface UpdateLeadAnalysisDTO {
   cca?: string
   visitScheduled: boolean
   visitDate?: string
-  leadReceivedDate?: string
 }
 
 export const updateLeadAnalysis = async (id: string, body: UpdateLeadAnalysisDTO): Promise<Lead> => {

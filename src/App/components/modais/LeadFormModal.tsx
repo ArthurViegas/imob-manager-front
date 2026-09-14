@@ -22,7 +22,6 @@ import {
   INCOME_RANGE_OPTIONS,
   EMPLOYMENT_TYPE_OPTIONS,
   LEAD_ORIGIN_OPTIONS,
-  PRIORITY_OPTIONS,
   CCA_OPTIONS,
 } from '../../../constants/leadConstants'
 import { updateLeadAnalysis, UpdateLeadAnalysisDTO, updateLead, assignBroker } from '../../../services/leadService'
@@ -35,6 +34,7 @@ import { useAuth } from '../../../contexts/AuthContext'
 import type { User } from '../../../types/auth'
 import { ProfileType } from '../../../types/auth'
 import FormSectionCard from '../forms/FormSectionCard'
+import { parseCurrencyToNumber } from '../../common/helpers'
 
 const { Text } = Typography
 
@@ -74,14 +74,12 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
       incomeRange: initialValues.incomeRange,
       employmentType: initialValues.employmentType,
       leadOrigin: initialValues.leadOrigin,
-      priority: initialValues.priority,
-      vgv: initialValues.vgv,
+      vgv: parseCurrencyToNumber(initialValues.vgv),
       analysisNotes: initialValues.analysisNotes,
       builderName: initialValues.builderName,
       projectName: initialValues.projectName,
       visitScheduled: initialValues.visitScheduled || false,
       visitDate: initialValues.visitDate ? dayjs(initialValues.visitDate) : undefined,
-      leadReceivedDate: initialValues.leadReceivedDate ? dayjs(initialValues.leadReceivedDate) : undefined,
     }
   }, [initialValues])
 
@@ -103,15 +101,13 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         incomeRange: initialValues.incomeRange,
         employmentType: initialValues.employmentType,
         leadOrigin: initialValues.leadOrigin,
-        priority: initialValues.priority,
-        vgv: initialValues.vgv,
+        vgv: parseCurrencyToNumber(initialValues.vgv),
         analysisNotes: initialValues.analysisNotes,
         builderName: initialValues.builderName,
         projectName: initialValues.projectName,
         cca: initialValues.cca,
         visitScheduled: initialValues.visitScheduled || false,
         visitDate: initialValues.visitDate ? dayjs(initialValues.visitDate) : undefined,
-        leadReceivedDate: initialValues.leadReceivedDate ? dayjs(initialValues.leadReceivedDate) : undefined,
       })
       setDraftBrokerId(initialValues.assignedBrokerId)
     }
@@ -174,22 +170,13 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         throw new Error('Lead ID is required')
       }
 
-      // Update basic lead fields
+      // Update basic lead fields. The PUT replaces the whole entity server-side,
+      // so spread initialValues to avoid wiping fields not present in the payload.
       await updateLead(initialValues.id, {
+        ...initialValues,
         name: values.name,
         email: values.email,
         phoneNumber: values.phoneNumber,
-        active: initialValues.active,
-        assignedBrokerId: initialValues.assignedBrokerId,
-        customerId: initialValues.customerId,
-        saleId: initialValues.saleId,
-        organizationId: initialValues.organizationId,
-        source: initialValues.source,
-        status: initialValues.status,
-        visitScheduled: initialValues.visitScheduled,
-        pipelineStageId: initialValues.pipelineStageId,
-        isLost: initialValues.isLost,
-        lostAt: initialValues.lostAt,
       })
 
       // Update analysis fields
@@ -200,7 +187,6 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         incomeRange: values.incomeRange,
         employmentType: values.employmentType,
         leadOrigin: values.leadOrigin,
-        priority: values.priority,
         vgv: values.vgv ? values.vgv.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : undefined,
         analysisNotes: values.analysisNotes,
         builderName: values.builderName,
@@ -208,7 +194,6 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         cca: values.cca,
         visitScheduled: values.visitScheduled || false,
         visitDate: values.visitDate ? values.visitDate.toISOString() : undefined,
-        leadReceivedDate: values.leadReceivedDate ? values.leadReceivedDate.toISOString() : undefined,
       }
 
       const updatedLead = await updateLeadAnalysis(initialValues.id, analysisPayload)
@@ -407,17 +392,6 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
                 </Select>
               </Form.Item>
             </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="priority" label="Prioridade">
-                <Select placeholder="Selecione" allowClear>
-                  {PRIORITY_OPTIONS.map((option) => (
-                    <Select.Option key={option.value} value={option.value}>
-                      {option.label}
-                    </Select.Option>
-                  ))}
-                </Select>
-              </Form.Item>
-            </Col>
           </Row>
 
           <Row gutter={16}>
@@ -504,11 +478,6 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           <Row gutter={16}>
             <Col xs={24} md={12}>
               <Form.Item name="visitDate" label="Data da Visita">
-                <DatePicker format="DD/MM/YYYY" placeholder="Selecione" style={{ width: '100%' }} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="leadReceivedDate" label="Data que Recebeu o Lead">
                 <DatePicker format="DD/MM/YYYY" placeholder="Selecione" style={{ width: '100%' }} />
               </Form.Item>
             </Col>

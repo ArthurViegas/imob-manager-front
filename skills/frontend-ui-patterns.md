@@ -572,6 +572,13 @@ Cross-cutting infrastructure:
 - When to use: authenticated one-shot flows triggered by links outside the app (notifications, e-mails, QR codes) where the target user may not be logged in and may be on a phone.
 - When not to use: any screen that's part of normal in-app navigation or needs surrounding context/navigation — keep those inside `MainLayout` and register them in `AppRoutes.tsx`.
 
+### Stage function menu label (pipeline columns)
+- Purpose: show the pipeline stage's assigned "função" (`requiredStageType`) as a non-clickable header item inside the column's 3-dots dropdown, before the action items.
+- Location/reference implementation: `src/utils/pipelineStageMenu.tsx` (`stageFunctionMenuItems`); consumed by `src/App/components/KanbanColumn/KanbanColumn.tsx` (Leads kanban) and `src/App/pages/Sales/SalesKanban.tsx` (Sales kanban inline column menu).
+- Behavior: returns a `disabled` menu item (keeps the dropdown open on click; inner spans set explicit `token.colorText`/`colorTextSecondary` so the disabled greying does not hurt readability) followed by a `divider`. Falls back to `Nenhuma função` when the stage has no function.
+- When to use: column-level option menus in kanban boards (Leads and Sales pipelines) — spread the returned items at the top of `menuItems`.
+- When not to use: menus unrelated to pipeline stages, or as a substitute for a real info section — it is a compact contextual hint only.
+
 ---
 
 ## Screens to migrate to this design system

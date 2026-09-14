@@ -47,6 +47,8 @@ export interface Lead {
   saleId?: string
   expiresAt?: string
   acceptedAt?: string
+  // When the lead entered its current pipeline stage (kanban column ordering)
+  stageEnteredAt?: string
   createdAt: string
   updatedAt?: string
   organizationId?: string
@@ -60,7 +62,6 @@ export interface Lead {
   employmentType?: string
   // Origin and Analysis Information - stored as strings to preserve original values
   leadOrigin?: string
-  priority?: string
   analysisStatus?: string
   vgv?: string
   analysisNotes?: string
@@ -72,7 +73,6 @@ export interface Lead {
   // Visit Information
   visitScheduled: boolean
   visitDate?: string
-  leadReceivedDate?: string
   // Analysis Completion timestamp
   analysisCompletedAt?: string
   // Lost lead tracking

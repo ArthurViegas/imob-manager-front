@@ -77,18 +77,6 @@ export const LEAD_ORIGIN_OPTIONS = [
   { value: 'ACAO_EXTERNA', label: 'Ação Externa' },
 ]
 
-export const PRIORITY_OPTIONS = [
-  { value: 'BAIXA', label: 'Baixa' },
-  { value: 'MEDIA', label: 'Média' },
-  { value: 'ALTA', label: 'Alta' },
-]
-
-export const PRIORITY_COLORS: Record<string, string> = {
-  'BAIXA': '#52c41a',
-  'MEDIA': '#faad14',
-  'ALTA': '#f5222d',
-}
-
 export const ANALYSIS_STATUS_OPTIONS = [
   { value: 'EM_ANALISE', label: 'Em Análise' },
   { value: 'OUTRO', label: 'Outro' },

@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
-import { arrayMove } from '@dnd-kit/sortable'
 import { Input, Select, Button, Modal, Tag, Spin, theme, Row, Col, Typography, Tooltip } from 'antd'
 import { MagnifyingGlass, Funnel, Plus, User as UserIcon, Briefcase, CurrencyDollar, Building, House, ArrowRight, Tag as TagIcon } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
@@ -16,7 +15,6 @@ import { getCompanies, Company } from '../../../services/companyService'
 import { getProperties, Property } from '../../../services/propertyService'
 import { getTags, createTag, updateTag, deleteTag } from '../../../services/tagService'
 import type { Tag as TagModel } from '../../../types/tag'
-import InputMoney from '../../components/inputs/inputMoney/InputMoney'
 import { ProfileType, type User } from '../../../types/auth'
 import KanbanColumn from '../../components/KanbanColumn/KanbanColumn'
 import LeadCard from '../../components/LeadCard/LeadCard'
@@ -219,21 +217,18 @@ const LeadsKanban: React.FC = () => {
     console.log('[LeadsKanban] Available stages:', stages.map(s => ({ id: s.id, name: s.name })))
     console.log('[LeadsKanban] Filtered leads:', filteredLeads.map(l => ({ id: l.id, name: l.name, stageId: l.pipelineStageId, stageName: l.pipelineStageName })))
 
-    // Apply broker prioritization for the LEAD_ENTRY stage
-    const entryStage = stages.find((s) => s.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)
-    if (entryStage && user?.profileType === ProfileType.BROKER) {
-      const stageLeads = grouped[entryStage.id] ?? []
-      const ownLeads = stageLeads.filter(lead => lead.assignedBrokerId === user.id)
-      const otherLeads = stageLeads.filter(lead => lead.assignedBrokerId !== user.id)
+    // Order every column by stage-entry recency: the last lead to enter a
+    // stage stays on top. In the LEAD_ACCEPTED stage this equals the order of
+    // acceptance (StageEnteredAt is stamped together with AcceptedAt).
+    const byStageEntryDesc = (a: Lead, b: Lead) =>
+      new Date(b.stageEnteredAt ?? b.createdAt).getTime() - new Date(a.stageEnteredAt ?? a.createdAt).getTime()
 
-      ownLeads.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-      otherLeads.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-
-      grouped[entryStage.id] = [...ownLeads, ...otherLeads]
-    }
+    Object.keys(grouped).forEach((stageId) => {
+      grouped[stageId].sort(byStageEntryDesc)
+    })
 
     return grouped
-  }, [filteredLeads, stages, user, orphanStage])
+  }, [filteredLeads, stages, orphanStage])
 
   const loadLeads = async () => {
     setLoading(true)
@@ -386,6 +381,19 @@ const LeadsKanban: React.FC = () => {
 
     if (!targetStage) return
 
+    // Entry-stage lock: leads in the LEAD_ENTRY stage can only move to the
+    // LEAD_ACCEPTED stage (they must be accepted first) - applies to every
+    // profile, including ADMIN.
+    const currentStage = stages.find((s) => s.id === currentStageId)
+    if (
+      currentStageId !== targetStageId &&
+      currentStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry &&
+      targetStage.requiredStageType?.code !== REQUIRED_STAGE_CODES.LeadAccepted
+    ) {
+      ui.error('Este lead precisa ser aceito antes de ser movido para outra etapa')
+      return
+    }
+
     // Special handling for LEAD_REQUIRES_UPDATE stage - open modal first
     if (targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadRequiresUpdate) {
       setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
@@ -395,11 +403,8 @@ const LeadsKanban: React.FC = () => {
     }
 
     if (currentStageId === targetStageId) {
-      // Same-column reordering: purely local, no API call
-      const activeIndex = leads.findIndex((l) => l.id === activeId)
-      const overIndex = leads.findIndex((l) => l.id === overId)
-      if (overIndex === -1 || activeIndex === -1 || activeIndex === overIndex) return
-      setLeads((prev) => arrayMove(prev, activeIndex, overIndex))
+      // Column order is deterministic (stageEnteredAt desc): same-column
+      // reordering is not allowed.
       return
     }
 
@@ -411,7 +416,8 @@ const LeadsKanban: React.FC = () => {
           ? { 
               ...lead, 
               pipelineStageId: targetStage.id,
-              pipelineStage: targetStage
+              pipelineStage: targetStage,
+              stageEnteredAt: new Date().toISOString()
             }
           : lead
       )
@@ -979,12 +985,6 @@ const LeadsKanban: React.FC = () => {
                     <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{toTitleCase(selectedLead.leadOrigin) || '-'}</div>
                   </div>
                 </Col>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Prioridade</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{toTitleCase(selectedLead.priority) || '-'}</div>
-                  </div>
-                </Col>
               </Row>
 
               <Row gutter={16} style={{ marginTop: '16px' }}>
@@ -1073,23 +1073,15 @@ const LeadsKanban: React.FC = () => {
               <Row gutter={16} style={{ marginTop: '16px' }}>
                 <Col span={24}>
                   <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Notas</Typography.Text>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Observações</Typography.Text>
                     <div style={{ fontSize: '14px', marginTop: '4px', whiteSpace: 'pre-wrap' }}>
-                      {selectedLead.notes && typeof selectedLead.notes === 'string' ? selectedLead.notes : '-'}
+                      {selectedLead.analysisNotes || '-'}
                     </div>
                   </div>
                 </Col>
               </Row>
 
               <Row gutter={16} style={{ marginTop: '16px' }}>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Data que Recebeu o Lead</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
-                      {selectedLead.leadReceivedDate ? dayjs(selectedLead.leadReceivedDate).format('DD/MM/YYYY') : '-'}
-                    </div>
-                  </div>
-                </Col>
                 <Col xs={24} md={12}>
                   <div>
                     <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Venda Gerada</Typography.Text>
