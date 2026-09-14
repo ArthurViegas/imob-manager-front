@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-09-10T00:00:00Z
-**Version**: 1.7.0
+**Last Updated**: 2026-09-12T00:00:00Z
+**Version**: 1.8.0
 **Status**: Active
-**Last Synced**: 2026-09-10T00:00:00Z
+**Last Synced**: 2026-09-12T00:00:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-09-10T00:00:00Z
+**Last Synced**: 2026-09-12T00:00:00Z
 
 ---
 
@@ -487,6 +487,8 @@ This section contains comprehensive documentation of all implemented features.
 - Stages are organization-scoped (each org has its own stages)
 - New organizations automatically get default stages seeded
 - Stage names must be unique per organization
+- **Kanban column ordering**: every column is ordered by `Lead.StageEnteredAt` descending — the last lead to enter a stage always appears on top. In the stage with `LEAD_ACCEPTED` function this equals the acceptance order (`StageEnteredAt` is stamped together with `AcceptedAt`)
+- `StageEnteredAt` is server-managed: stamped on every `PipelineStageId` transition (creation, acceptance, stage move, sale generation, distribution/expiration resets). Editing a lead does not change its position in the column
 - **Stage names and order are presentation data**: business logic must use `RequiredStageType.Code`
 - A required stage type can only be assigned to **one** stage per (Organization, PipelineType)
 
@@ -693,6 +695,7 @@ export const REQUIRED_STAGE_CODES = {
 - **2026-08-13**: Commission Data Migration to Sale Entity - Moved commission-related properties (VGV, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) from Commission entity to Sale entity; removed automatic commission generation during sale creation; commissions must now be created separately; Commission entity properties marked as obsolete for backward compatibility; updated all DTOs and services to handle nullable commission properties with fallback to Sale entity data
 - **2026-09-04**: Management Lead Editing - Reused the shared `LeadFormModal` (already used by `LeadsKanban`) on the management leads list (`/administracao/leads`). The details modal now closes before opening the edit modal, preventing two overlapping modals; creation continues to use the simplified create form.
 - **2026-09-04**: Kanban Auto-Refresh - Added a 10-second polling refresh to `LeadsKanban` and `SalesKanban` so cards and stages stay in sync across users. Polling is skipped while a card is being dragged.
+- **2026-09-12**: Kanban Column Ordering by Stage Entry - Added `Lead.StageEnteredAt` (SQL script `SQL/20260912_AddStageEnteredAtToLead.sql`, backfilled via `COALESCE(AcceptedAt, UpdatedAt, CreatedAt)`); stamped on every stage transition in `LeadsService` (Create, Update, Accept, ConvertToCustomer, MoveToStage), `SalesService.GenerateSaleFromLeadAsync`, and `LeadDistributionService` resets. `LeadsKanban` now sorts every column by `stageEnteredAt ?? createdAt` desc so the last lead to enter stays on top; removed the obsolete `LEAD_ENTRY` broker-prioritization block and same-column local reordering (Spec: `2026-09-12-kanban-stage-entry-ordering`)
 
 *Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
 
