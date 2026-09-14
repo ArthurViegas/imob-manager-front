@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
-import { arrayMove } from '@dnd-kit/sortable'
 import { Input, Select, Button, Modal, Tag, Spin, theme, Row, Col, Typography, Tooltip } from 'antd'
 import { MagnifyingGlass, Funnel, Plus, User as UserIcon, Briefcase, CurrencyDollar, Building, House, ArrowRight, Tag as TagIcon } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
@@ -218,21 +217,18 @@ const LeadsKanban: React.FC = () => {
     console.log('[LeadsKanban] Available stages:', stages.map(s => ({ id: s.id, name: s.name })))
     console.log('[LeadsKanban] Filtered leads:', filteredLeads.map(l => ({ id: l.id, name: l.name, stageId: l.pipelineStageId, stageName: l.pipelineStageName })))
 
-    // Apply broker prioritization for the LEAD_ENTRY stage
-    const entryStage = stages.find((s) => s.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)
-    if (entryStage && user?.profileType === ProfileType.BROKER) {
-      const stageLeads = grouped[entryStage.id] ?? []
-      const ownLeads = stageLeads.filter(lead => lead.assignedBrokerId === user.id)
-      const otherLeads = stageLeads.filter(lead => lead.assignedBrokerId !== user.id)
+    // Order every column by stage-entry recency: the last lead to enter a
+    // stage stays on top. In the LEAD_ACCEPTED stage this equals the order of
+    // acceptance (StageEnteredAt is stamped together with AcceptedAt).
+    const byStageEntryDesc = (a: Lead, b: Lead) =>
+      new Date(b.stageEnteredAt ?? b.createdAt).getTime() - new Date(a.stageEnteredAt ?? a.createdAt).getTime()
 
-      ownLeads.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-      otherLeads.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-
-      grouped[entryStage.id] = [...ownLeads, ...otherLeads]
-    }
+    Object.keys(grouped).forEach((stageId) => {
+      grouped[stageId].sort(byStageEntryDesc)
+    })
 
     return grouped
-  }, [filteredLeads, stages, user, orphanStage])
+  }, [filteredLeads, stages, orphanStage])
 
   const loadLeads = async () => {
     setLoading(true)
@@ -407,11 +403,8 @@ const LeadsKanban: React.FC = () => {
     }
 
     if (currentStageId === targetStageId) {
-      // Same-column reordering: purely local, no API call
-      const activeIndex = leads.findIndex((l) => l.id === activeId)
-      const overIndex = leads.findIndex((l) => l.id === overId)
-      if (overIndex === -1 || activeIndex === -1 || activeIndex === overIndex) return
-      setLeads((prev) => arrayMove(prev, activeIndex, overIndex))
+      // Column order is deterministic (stageEnteredAt desc): same-column
+      // reordering is not allowed.
       return
     }
 
@@ -423,7 +416,8 @@ const LeadsKanban: React.FC = () => {
           ? { 
               ...lead, 
               pipelineStageId: targetStage.id,
-              pipelineStage: targetStage
+              pipelineStage: targetStage,
+              stageEnteredAt: new Date().toISOString()
             }
           : lead
       )
