@@ -24,8 +24,6 @@ import {
   INCOME_RANGE_OPTIONS,
   EMPLOYMENT_TYPE_OPTIONS,
   LEAD_ORIGIN_OPTIONS,
-  PRIORITY_OPTIONS,
-  PRIORITY_COLORS,
   ANALYSIS_STATUS_OPTIONS,
   BUILDER_NAME_OPTIONS,
   getLabelFromValue,
@@ -573,17 +571,6 @@ const LeadsManagement: React.FC = () => {
               title="Origem e Análise"
               fields={[
                 { label: 'Origem do Lead', value: getLabelFromValue(LEAD_ORIGIN_OPTIONS, selectedLead.leadOrigin) },
-                {
-                  label: 'Prioridade',
-                  value:
-                    selectedLead.priority !== undefined ? (
-                      <Tag color={PRIORITY_COLORS[selectedLead.priority] || 'default'}>
-                        {getLabelFromValue(PRIORITY_OPTIONS, selectedLead.priority)}
-                      </Tag>
-                    ) : (
-                      '-'
-                    ),
-                },
                 { label: 'Status da Análise', value: getLabelFromValue(ANALYSIS_STATUS_OPTIONS, selectedLead.analysisStatus) },
                 { label: 'VGV', value: selectedLead.vgv || '-' },
                 {
@@ -610,10 +597,6 @@ const LeadsManagement: React.FC = () => {
                 {
                   label: 'Data da Visita',
                   value: selectedLead.visitDate ? dayjs(selectedLead.visitDate).format('DD/MM/YYYY HH:mm') : '-',
-                },
-                {
-                  label: 'Data que Recebeu o Lead',
-                  value: selectedLead.leadReceivedDate ? dayjs(selectedLead.leadReceivedDate).format('DD/MM/YYYY HH:mm') : '-',
                 },
                 {
                   label: 'Análise Concluída em',

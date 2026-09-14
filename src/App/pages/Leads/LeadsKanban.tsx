@@ -985,12 +985,6 @@ const LeadsKanban: React.FC = () => {
                     <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{toTitleCase(selectedLead.leadOrigin) || '-'}</div>
                   </div>
                 </Col>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Prioridade</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{toTitleCase(selectedLead.priority) || '-'}</div>
-                  </div>
-                </Col>
               </Row>
 
               <Row gutter={16} style={{ marginTop: '16px' }}>
@@ -1088,14 +1082,6 @@ const LeadsKanban: React.FC = () => {
               </Row>
 
               <Row gutter={16} style={{ marginTop: '16px' }}>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Data que Recebeu o Lead</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
-                      {selectedLead.leadReceivedDate ? dayjs(selectedLead.leadReceivedDate).format('DD/MM/YYYY') : '-'}
-                    </div>
-                  </div>
-                </Col>
                 <Col xs={24} md={12}>
                   <div>
                     <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Venda Gerada</Typography.Text>
