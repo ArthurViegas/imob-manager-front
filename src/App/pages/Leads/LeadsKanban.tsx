@@ -394,8 +394,20 @@ const LeadsKanban: React.FC = () => {
       return
     }
 
-    // Special handling for LEAD_REQUIRES_UPDATE stage - open modal first
-    if (targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadRequiresUpdate) {
+    // Block manual movement into SALE_IN_PROGRESS
+    if (
+      currentStageId !== targetStageId &&
+      targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.SaleInProgress
+    ) {
+      ui.error('Um lead só pode entrar em "Em Processo de Venda" após a geração de uma venda')
+      return
+    }
+
+    // Special handling for LEAD_REQUIRES_UPDATE and LEAD_IN_ANALYSIS stages - open modal first
+    if (
+      targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadRequiresUpdate ||
+      targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadInAnalysis
+    ) {
       setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
       setEditingLead(activeLead)
       setEditModalOpen(true)
@@ -1128,6 +1140,25 @@ const LeadsKanban: React.FC = () => {
                     <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Atualizado em</Typography.Text>
                     <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
                       {selectedLead.updatedAt ? dayjs(selectedLead.updatedAt).format('DD/MM/YYYY HH:mm') : '-'}
+                    </div>
+                  </div>
+                </Col>
+              </Row>
+
+              <Row gutter={16} style={{ marginTop: '16px' }}>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Enviado para análise em</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
+                      {selectedLead.sentToAnalysisAt ? dayjs(selectedLead.sentToAnalysisAt).format('DD/MM/YYYY HH:mm') : '-'}
+                    </div>
+                  </div>
+                </Col>
+                <Col xs={24} md={12}>
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Análise concluída em</Typography.Text>
+                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
+                      {selectedLead.analysisDoneAt ? dayjs(selectedLead.analysisDoneAt).format('DD/MM/YYYY HH:mm') : '-'}
                     </div>
                   </div>
                 </Col>
