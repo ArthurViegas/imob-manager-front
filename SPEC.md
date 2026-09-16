@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-09-12T00:00:00Z
-**Version**: 1.8.0
+**Last Updated**: 2026-09-14T00:00:00Z
+**Version**: 1.9.0
 **Status**: Active
-**Last Synced**: 2026-09-12T00:00:00Z
+**Last Synced**: 2026-09-14T20:00:15Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-09-12T00:00:00Z
+**Last Synced**: 2026-09-14T20:00:15Z
 
 ---
 
@@ -504,6 +504,7 @@ This section contains comprehensive documentation of all implemented features.
 | `LEAD_ENTRY` | Entrada de Lead | Lead (0) | New leads are created here; brokers must accept leads from this stage before moving them |
 | `LEAD_ACCEPTED` | Lead Aceito | Lead (0) | Lead moves here after being accepted by a broker |
 | `LEAD_REQUIRES_UPDATE` | Necessita Atualizar o Lead | Lead (0) | Dragging a lead here opens the lead edit modal; the lead only moves after a successful save |
+| \LEAD_IN_ANALYSIS\ | Em An�lise | Lead (0) | Dragging a lead here opens the lead edit modal and stamps \SentToAnalysisAt\; exiting to a later stage stamps \AnalysisDoneAt\ |
 | `SALE_ALLOWED` | Permite Gerar Venda | any (null) | The "GERAR VENDA" button is shown when the lead is in this stage |
 | `SALE_IN_PROGRESS` | Em Processo de Venda | any (null) | Lead moves here after a sale is successfully generated |
 | `LEAD_LOST` | Lead Perdido | Lead (0) | Lead is considered lost when moved to a stage with this function; sets `Lead.IsLost` and `Lead.LostAt` |
@@ -553,7 +554,7 @@ Admins can create new `RequiredStageType` catalog entries directly from the Kanb
 - The former `"Nova Etapa"` text button in both Kanban headers was replaced with an **icon-only add button**. Clicking it opens a dropdown with two options: `"Nova Etapa"` (unchanged flow, opens `PipelineStageFormModal`) and `"Nova Função"` (opens `RequiredStageTypeFormModal`).
 - `"Nova Função"` creates a new row in `RequiredStageTypes` via `POST /api/pipeline-stages/required-types`, with `Code`, `Name`, `Description` (all admin-provided, Portuguese), and `PipelineType` (defaults to the pipeline of the screen it was opened from — Lead in `LeadsKanban`, Sale in `SalesKanban` — with an option to make it available to "Qualquer funil").
 - `Code` is normalized server-side to `UPPER_SNAKE_CASE` regardless of how the admin typed it, and must be unique (case-insensitive); duplicates return a controlled `BusinessException`.
-- **Important distinction**: only the 7 system-recognized codes (`LEAD_ENTRY`, `LEAD_ACCEPTED`, `LEAD_REQUIRES_UPDATE`, `SALE_ALLOWED`, `SALE_IN_PROGRESS`, `LEAD_LOST`, `EM_PROCESSO`) trigger actual backend behavior. A custom function created through this flow (e.g. `TAG_VIP`) is stored and assignable to a stage like any other function, but has **no automatic business behavior** until a developer explicitly wires logic to that code — it behaves as an organizational/decorative flag. This is intentional and must not be silently hidden from the admin.
+- **Important distinction**: only the 7 system-recognized codes (`LEAD_ENTRY`, `LEAD_ACCEPTED`, `LEAD_REQUIRES_UPDATE`, `LEAD_IN_ANALYSIS`, `SALE_ALLOWED`, `SALE_IN_PROGRESS`, `LEAD_LOST`, `EM_PROCESSO`) trigger actual backend behavior. A custom function created through this flow (e.g. `TAG_VIP`) is stored and assignable to a stage like any other function, but has **no automatic business behavior** until a developer explicitly wires logic to that code — it behaves as an organizational/decorative flag. This is intentional and must not be silently hidden from the admin.
 - There is no edit/delete UI for `RequiredStageType` entries yet (create-only); this is a known follow-up if needed later.
 
 **Lead Movement Rules** (all rules use `RequiredStageType.Code`):
@@ -653,6 +654,7 @@ export const REQUIRED_STAGE_CODES = {
   LeadEntry: 'LEAD_ENTRY',
   LeadAccepted: 'LEAD_ACCEPTED',
   LeadRequiresUpdate: 'LEAD_REQUIRES_UPDATE',
+  LeadInAnalysis: 'LEAD_IN_ANALYSIS',
   SaleAllowed: 'SALE_ALLOWED',
   SaleInProgress: 'SALE_IN_PROGRESS',
 } as const
@@ -696,6 +698,7 @@ export const REQUIRED_STAGE_CODES = {
 - **2026-09-04**: Management Lead Editing - Reused the shared `LeadFormModal` (already used by `LeadsKanban`) on the management leads list (`/administracao/leads`). The details modal now closes before opening the edit modal, preventing two overlapping modals; creation continues to use the simplified create form.
 - **2026-09-04**: Kanban Auto-Refresh - Added a 10-second polling refresh to `LeadsKanban` and `SalesKanban` so cards and stages stay in sync across users. Polling is skipped while a card is being dragged.
 - **2026-09-12**: Kanban Column Ordering by Stage Entry - Added `Lead.StageEnteredAt` (SQL script `SQL/20260912_AddStageEnteredAtToLead.sql`, backfilled via `COALESCE(AcceptedAt, UpdatedAt, CreatedAt)`); stamped on every stage transition in `LeadsService` (Create, Update, Accept, ConvertToCustomer, MoveToStage), `SalesService.GenerateSaleFromLeadAsync`, and `LeadDistributionService` resets. `LeadsKanban` now sorts every column by `stageEnteredAt ?? createdAt` desc so the last lead to enter stays on top; removed the obsolete `LEAD_ENTRY` broker-prioritization block and same-column local reordering (Spec: `2026-09-12-kanban-stage-entry-ordering`)
+- **2026-09-12**: Lead Entity Cleanup - Removed `Priority` and `LeadReceivedDate` from the Lead entity (`LeadReceivedDate` was redundant with `CreatedAt`); dropped both columns via migration `20260912000000_RemovePriorityAndLeadReceivedDateFromLead` (SQL script `SQL/20260912_RemovePriorityAndLeadReceivedDateFromLead.sql`); removed the fields from `PrivateLeadDTO`, `UpdateLeadAnalysisDTO`, and `LeadsService.UpdateLeadAnalysisAsync`; removed the "Prioridade" select and "Data que Recebeu o Lead" date picker from `LeadFormModal`, the corresponding display rows from `LeadsKanban` and Management `Leads` details modals, the `PRIORITY_OPTIONS`/`PRIORITY_COLORS` constants, and the unused `LeadAnalysisModal.tsx` component
 
 *Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
 
@@ -1975,3 +1978,8 @@ CREATE TABLE "IntegrationTokenMetadata" (
 **Commits**:
 - `b0461bc`: fix: allow lead rejection for manually assigned leads
 - `2e8c5e7`: fix: allow lead rejection without leadRouletteId requirement
+
+
+
+
+

@@ -398,10 +398,29 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onVie
           )}
         </div>
 
-        {isConverted && (
-          <div style={{ ...metaRowStyle, marginTop: '8px', color: 'rgba(255, 122, 24, 0.8)' }}>
+        {lead.saleId && (
+          <div style={{ ...metaRowStyle, marginTop: '8px', color: 'rgba(82, 196, 26, 0.8)' }}>
             <Lock size={12} weight="regular" />
-            <span style={{ fontSize: '11px', fontWeight: 500 }}>Em Processo de Venda</span>
+            <button
+              type="button"
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'rgba(82, 196, 26, 0.8)',
+                cursor: 'pointer',
+                padding: 0,
+                fontSize: '11px',
+                fontWeight: 500,
+                textDecoration: 'underline',
+              }}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                window.open('/vendas/kanban', '_blank')
+              }}
+            >
+              Venda Gerada
+            </button>
           </div>
         )}
 

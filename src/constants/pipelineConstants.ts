@@ -7,6 +7,7 @@ export const REQUIRED_STAGE_CODES = {
   LeadEntry: 'LEAD_ENTRY',
   LeadAccepted: 'LEAD_ACCEPTED',
   LeadRequiresUpdate: 'LEAD_REQUIRES_UPDATE',
+  LeadInAnalysis: 'LEAD_IN_ANALYSIS',
   SaleAllowed: 'SALE_ALLOWED',
   SaleInProgress: 'SALE_IN_PROGRESS',
   LeadLost: 'LEAD_LOST',
