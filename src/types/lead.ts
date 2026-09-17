@@ -73,6 +73,7 @@ export interface Lead {
   // Visit Information
   visitScheduled: boolean
   visitDate?: string
+  visitDoneAt?: string
   // Analysis Completion timestamp
   analysisCompletedAt?: string
   // Analysis markers: track when a lead enters/exits the analysis stage

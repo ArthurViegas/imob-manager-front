@@ -63,8 +63,22 @@ export const updateLeadStatus = async (id: string, status: LeadStatus): Promise<
   return data
 }
 
-export const moveLeadToStage = async (id: string, pipelineStageId: string): Promise<Lead> => {
-  const { data } = await api.patch<Lead>(`/leads/${id}/stage`, { pipelineStageId })
+export interface MoveLeadToStageVisitPayload {
+  // Scheduled appointment date/time when entering a LEAD_VISIT stage (Case 1)
+  visitScheduledFor?: string
+  // Performed date/time when entering with an already-done visit (Case 2)
+  // or when exiting a visit stage confirming the visit happened
+  visitDoneAt?: string
+  // Exit confirmation that the scheduled visit did not happen
+  visitNotPerformed?: boolean
+}
+
+export const moveLeadToStage = async (
+  id: string,
+  pipelineStageId: string,
+  visit?: MoveLeadToStageVisitPayload,
+): Promise<Lead> => {
+  const { data } = await api.patch<Lead>(`/leads/${id}/stage`, { pipelineStageId, ...visit })
   return data
 }
 
@@ -119,6 +133,7 @@ export interface UpdateLeadAnalysisDTO {
   cca?: string
   visitScheduled: boolean
   visitDate?: string
+  visitDoneAt?: string
 }
 
 export const updateLeadAnalysis = async (id: string, body: UpdateLeadAnalysisDTO): Promise<Lead> => {

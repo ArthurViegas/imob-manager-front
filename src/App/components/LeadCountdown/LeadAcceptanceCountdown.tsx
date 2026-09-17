@@ -2,9 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Tooltip } from 'antd'
 import { ClockCountdownIcon } from '@phosphor-icons/react'
 import dayjs from 'dayjs'
+import { formatTimeAmountLong, formatTimeAmountShort } from '../../../utils/leadTime'
 
 interface LeadAcceptanceCountdownProps {
   expiresAt: string
+  // Fired once when the countdown flips into/out of the expired state, so
+  // parents (e.g. LeadCard) can restyle without running their own interval
+  onExpiredChange?: (expired: boolean) => void
 }
 
 const MONO_FONT_STACK = '"JetBrains Mono", "SFMono-Regular", "Roboto Mono", "Consolas", monospace'
@@ -41,24 +45,11 @@ type ToneKey = keyof typeof TONE_MAP
 const pickTone = (minutesRemaining: number): ToneKey => {
   if (minutesRemaining > 10) return 'healthy'
   if (minutesRemaining > 5) return 'attention'
-  if (minutesRemaining >= 0) return 'urgent'
+  if (minutesRemaining > 0) return 'urgent'
   return 'expired'
 }
 
-const formatDuration = (differenceInMs: number) => {
-  const isNegative = differenceInMs < 0
-  const absoluteMs = Math.abs(differenceInMs)
-  const totalSeconds = Math.floor(absoluteMs / 1000)
-  const minutes = Math.floor(totalSeconds / 60)
-  const seconds = totalSeconds % 60
-
-  const minutesString = String(minutes).padStart(2, '0')
-  const secondsString = String(seconds).padStart(2, '0')
-
-  return `${isNegative ? '-' : ''}${minutesString}:${secondsString}`
-}
-
-const LeadAcceptanceCountdown: React.FC<LeadAcceptanceCountdownProps> = ({ expiresAt }) => {
+const LeadAcceptanceCountdown: React.FC<LeadAcceptanceCountdownProps> = ({ expiresAt, onExpiredChange }) => {
   const targetTimestamp = useMemo(() => {
     const parsed = dayjs(expiresAt)
     return parsed.isValid() ? parsed.valueOf() : null
@@ -80,18 +71,23 @@ const LeadAcceptanceCountdown: React.FC<LeadAcceptanceCountdownProps> = ({ expir
     }
   }, [targetTimestamp])
 
+  const expired = targetTimestamp != null && targetTimestamp - now <= 0
+
+  useEffect(() => {
+    onExpiredChange?.(expired)
+  }, [expired, onExpiredChange])
+
   if (!targetTimestamp) return null
 
-  const difference = targetTimestamp - now
-  const minutesRemaining = difference / 60000
-  const tone = TONE_MAP[pickTone(minutesRemaining)]
-  const formattedTime = formatDuration(difference)
+  const difference = Math.max(0, targetTimestamp - now)
+  const tone = TONE_MAP[pickTone(difference / 60000)]
+  const label = expired ? 'Expirado' : formatTimeAmountShort(difference)
 
   const containerStyle: React.CSSProperties = {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '6px',
-    padding: '4px 8px',
+    gap: '4px',
+    padding: '2px 6px',
     borderRadius: '999px',
     border: `1px solid ${tone.border}`,
     background: tone.background,
@@ -99,8 +95,8 @@ const LeadAcceptanceCountdown: React.FC<LeadAcceptanceCountdownProps> = ({ expir
   }
 
   const iconWrapperStyle: React.CSSProperties = {
-    width: 18,
-    height: 18,
+    width: 14,
+    height: 14,
     borderRadius: '999px',
     background: tone.icon,
     display: 'flex',
@@ -110,22 +106,30 @@ const LeadAcceptanceCountdown: React.FC<LeadAcceptanceCountdownProps> = ({ expir
 
   const timerStyle: React.CSSProperties = {
     fontFamily: MONO_FONT_STACK,
-    fontSize: '13px',
+    fontSize: '11px',
     fontWeight: 600,
     color: tone.text,
     letterSpacing: '0.06em',
     whiteSpace: 'nowrap',
   }
 
-  return (
-      <div style={containerStyle}>
-        <div style={iconWrapperStyle} aria-hidden>
-          <ClockCountdownIcon size={16} weight="bold" color={tone.text} />
-        </div>
-        <span style={timerStyle} aria-live="polite">
-          {formattedTime}
-        </span>
+  const pill = (
+    <div style={containerStyle}>
+      <div style={iconWrapperStyle} aria-hidden>
+        <ClockCountdownIcon size={11} weight="bold" color={tone.text} />
       </div>
+      <span style={timerStyle} aria-live="polite">
+        {label}
+      </span>
+    </div>
+  )
+
+  if (!expired) return pill
+
+  return (
+    <Tooltip title={`Expirado há ${formatTimeAmountLong(targetTimestamp - now)}`}>
+      {pill}
+    </Tooltip>
   )
 }
 
