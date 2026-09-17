@@ -9,7 +9,6 @@ export const REQUIRED_STAGE_CODES = {
   LeadRequiresUpdate: 'LEAD_REQUIRES_UPDATE',
   LeadInAnalysis: 'LEAD_IN_ANALYSIS',
   SaleAllowed: 'SALE_ALLOWED',
-  SaleInProgress: 'SALE_IN_PROGRESS',
   LeadLost: 'LEAD_LOST',
 } as const
 
@@ -24,5 +23,4 @@ export enum MandatoryPipelineStage {
   EmAtendimento = 1,
   EmAnalise = 4,
   AssinadoConstrutora = 6,
-  EmProcessoDeVenda = 7,
 }

@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS, getLeadSourceLabel, canViewLeadContact } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
-import { getLeads, moveLeadToStage, convertLeadToCustomer, generateSaleFromLead, updateLead, acceptLead, rejectLead, setLeadTags, type GenerateSaleDTO } from '../../../services/leadService'
+import { getLeads, moveLeadToStage, generateSaleFromLead, updateLead, acceptLead, rejectLead, setLeadTags, type GenerateSaleDTO } from '../../../services/leadService'
 import type { RequiredStageType } from '../../../types/requiredStageType'
 import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
@@ -51,7 +51,6 @@ const LeadsKanban: React.FC = () => {
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [editingLead, setEditingLead] = useState<Lead | null>(null)
-  const [convertingLeadId, setConvertingLeadId] = useState<string | null>(null)
   const [generateSaleModalOpen, setGenerateSaleModalOpen] = useState(false)
   const [generatingSale, setGeneratingSale] = useState(false)
   const [acceptingLeadId, setAcceptingLeadId] = useState<string | null>(null)
@@ -394,15 +393,6 @@ const LeadsKanban: React.FC = () => {
       return
     }
 
-    // Block manual movement into SALE_IN_PROGRESS
-    if (
-      currentStageId !== targetStageId &&
-      targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.SaleInProgress
-    ) {
-      ui.error('Um lead só pode entrar em "Em Processo de Venda" após a geração de uma venda')
-      return
-    }
-
     // Special handling for LEAD_REQUIRES_UPDATE and LEAD_IN_ANALYSIS stages - open modal first
     if (
       targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadRequiresUpdate ||
@@ -441,19 +431,6 @@ const LeadsKanban: React.FC = () => {
     } catch (error) {
       setLeads(previousLeads)
       ui.error('Erro ao mover o lead')
-    }
-  }
-
-  const handleConvert = async (lead: Lead) => {
-    setConvertingLeadId(lead.id)
-    try {
-      await convertLeadToCustomer(lead.id)
-      ui.success('Lead convertido para cliente com sucesso!')
-      await loadLeads()
-    } catch (error) {
-      ui.error('Erro ao converter lead')
-    } finally {
-      setConvertingLeadId(null)
     }
   }
 
@@ -549,10 +526,6 @@ const LeadsKanban: React.FC = () => {
     } catch (error) {
       ui.error('Erro ao remover tag')
     }
-  }
-
-  const canConvert = (lead: Lead) => {
-    return !lead.customerId && lead.status !== LeadStatus.InSalesProcess
   }
 
   const resolveBrokerName = (lead: Lead | undefined): string | undefined => {
@@ -784,9 +757,7 @@ const LeadsKanban: React.FC = () => {
               stage={stage}
               leads={leadsByStage[stage.id] ?? []}
               onEdit={handleEdit}
-              onConvert={handleConvert}
               onViewDetails={handleViewDetails}
-              canConvert={canConvert}
               onClick={handleViewDetails}
               onGenerateSale={handleGenerateSale}
               generatingSaleId={generatingSaleCardId}
@@ -814,9 +785,7 @@ const LeadsKanban: React.FC = () => {
               stage={orphanStage}
               leads={leadsByStage[orphanStage.id]}
               onEdit={handleEdit}
-              onConvert={handleConvert}
               onViewDetails={handleViewDetails}
-              canConvert={canConvert}
               onClick={handleViewDetails}
               onGenerateSale={handleGenerateSale}
               generatingSaleId={generatingSaleCardId}
@@ -833,9 +802,7 @@ const LeadsKanban: React.FC = () => {
               <LeadCard
                 lead={activeLead}
                 onEdit={handleEdit}
-                onConvert={handleConvert}
                 onViewDetails={handleViewDetails}
-                canConvert={canConvert(activeLead)}
                 onGenerateSale={handleGenerateSale}
                 generatingSaleId={generatingSaleCardId}
               />

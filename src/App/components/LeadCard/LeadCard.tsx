@@ -19,9 +19,7 @@ dayjs.locale('pt-br')
 interface LeadCardProps {
   lead: Lead
   onEdit: (lead: Lead) => void
-  onConvert: (lead: Lead) => void
   onViewDetails: (lead: Lead) => void
-  canConvert: boolean
   onClick?: (lead: Lead) => void
   onGenerateSale?: (lead: Lead) => void
   generatingSaleId?: string | null
@@ -37,7 +35,7 @@ interface LeadCardProps {
   onEditTags?: (lead: Lead) => void
 }
 
-const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags }) => {
+const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onViewDetails, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags }) => {
   const { token } = theme.useToken()
   const ui = useUiFeedback()
   const contactRestricted = lead.contactInfoRestricted === true

@@ -13,9 +13,7 @@ interface KanbanColumnProps {
   stage: PipelineStage
   leads: Lead[]
   onEdit: (lead: Lead) => void
-  onConvert: (lead: Lead) => void
   onViewDetails: (lead: Lead) => void
-  canConvert: (lead: Lead) => boolean
   onClick?: (lead: Lead) => void
   onGenerateSale?: (lead: Lead) => void
   generatingSaleId?: string | null
@@ -36,7 +34,7 @@ interface KanbanColumnProps {
   isAdmin?: boolean
 }
 
-const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onEditTags, isAdmin }) => {
+const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onViewDetails, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onEditTags, isAdmin }) => {
   const { setNodeRef, isOver } = useDroppable({
     id: stage.id,
   })
@@ -211,9 +209,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
               key={lead.id}
               lead={lead}
               onEdit={onEdit}
-              onConvert={onConvert}
               onViewDetails={onViewDetails}
-              canConvert={canConvert(lead)}
               onClick={onClick}
               onGenerateSale={onGenerateSale}
               generatingSaleId={generatingSaleId}
