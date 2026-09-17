@@ -78,6 +78,7 @@ export interface Lead {
   // Analysis markers: track when a lead enters/exits the analysis stage
   sentToAnalysisAt?: string
   analysisDoneAt?: string
+  analysisReferenceDate?: string
   // Lost lead tracking
   isLost: boolean
   lostAt?: string

@@ -10,6 +10,7 @@ import Customers from "../App/pages/Management/Customers";
 import Commissions from "../App/pages/Commissions/Commissions";
 import LeadsKanban from "../App/pages/Leads/LeadsKanban";
 import LeadsManagement from "../App/pages/Management/Leads";
+import LeadPdv from "../App/pages/Management/LeadPdv";
 import SalesKanban from "../App/pages/Sales/SalesKanban";
 import Drive from "../App/pages/Drive/Drive";
 import SalesDashboardPage from "../App/pages/SalesDashboardPage";
@@ -122,6 +123,18 @@ const AppRoutes: RouteType[] = [
         group: "DOCUMENTOS",
         sidebarProps: {
             displayText: "Drive",
+            icon: <FolderOpen size={20} weight="regular" />,
+        },
+    },
+
+    // ── PDV de Leads ───────────────────────────────────────────────────
+    {
+        path: "/leads/pdv",
+        state: "leads.pdv",
+        element: <LeadPdv />,
+        group: "GESTÃO",
+        sidebarProps: {
+            displayText: "PDV de Leads",
             icon: <FolderOpen size={20} weight="regular" />,
         },
     },
