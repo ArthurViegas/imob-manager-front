@@ -76,6 +76,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
       leadOrigin: initialValues.leadOrigin,
       vgv: parseCurrencyToNumber(initialValues.vgv),
       analysisNotes: initialValues.analysisNotes,
+      analysisReferenceDate: initialValues.analysisReferenceDate ? dayjs(initialValues.analysisReferenceDate) : undefined,
       builderName: initialValues.builderName,
       projectName: initialValues.projectName,
       visitScheduled: initialValues.visitScheduled || false,
@@ -103,6 +104,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         leadOrigin: initialValues.leadOrigin,
         vgv: parseCurrencyToNumber(initialValues.vgv),
         analysisNotes: initialValues.analysisNotes,
+        analysisReferenceDate: initialValues.analysisReferenceDate ? dayjs(initialValues.analysisReferenceDate) : undefined,
         builderName: initialValues.builderName,
         projectName: initialValues.projectName,
         cca: initialValues.cca,
@@ -189,6 +191,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         leadOrigin: values.leadOrigin,
         vgv: values.vgv ? values.vgv.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : undefined,
         analysisNotes: values.analysisNotes,
+        analysisReferenceDate: values.analysisReferenceDate ? values.analysisReferenceDate.toISOString() : undefined,
         builderName: values.builderName,
         projectName: values.projectName,
         cca: values.cca,
@@ -404,6 +407,14 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
                     </Select.Option>
                   ))}
                 </Select>
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Row gutter={16}>
+            <Col xs={24} md={12}>
+              <Form.Item name="analysisReferenceDate" label="Data de referência da análise">
+                <DatePicker format="DD/MM/YYYY" placeholder="Selecione" style={{ width: '100%' }} />
               </Form.Item>
             </Col>
           </Row>
