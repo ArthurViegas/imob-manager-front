@@ -1,0 +1,307 @@
+import React from 'react'
+import { Button, Col, Row, Tag, Typography, theme } from 'antd'
+import {
+  ArrowRight,
+  Briefcase,
+  Building,
+  CurrencyDollar,
+  House,
+  Tag as TagIcon,
+  User as UserIcon,
+} from '@phosphor-icons/react'
+import { useNavigate } from 'react-router-dom'
+import dayjs from 'dayjs'
+import FormSectionCard from '../forms/FormSectionCard'
+import { useThemeMode } from '../../../contexts/ThemeContext'
+import { formatPhoneNumber, toTitleCase } from '../../common/helpers'
+import {
+  AGE_RANGE_OPTIONS,
+  BUILDER_NAME_OPTIONS,
+  CCA_OPTIONS,
+  CITY_OPTIONS,
+  EMPLOYMENT_TYPE_OPTIONS,
+  GENDER_OPTIONS,
+  INCOME_RANGE_OPTIONS,
+  LEAD_ORIGIN_OPTIONS,
+  getLabelFromValue,
+} from '../../../constants/leadConstants'
+import {
+  LEAD_STATUS_COLORS,
+  LEAD_STATUS_LABELS,
+  getLeadSourceLabel,
+  type Lead,
+} from '../../../types/lead'
+
+interface LeadDetailsContentProps {
+  lead: Lead
+  resolveBrokerName?: (lead: Lead) => string | undefined
+}
+
+const fieldLabelStyle: React.CSSProperties = { fontSize: '12px' }
+const fieldValueStyle: React.CSSProperties = { fontSize: '16px', fontWeight: 500, marginTop: '4px' }
+
+const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <div>
+    <Typography.Text type="secondary" style={fieldLabelStyle}>
+      {label}
+    </Typography.Text>
+    <div style={fieldValueStyle}>{children}</div>
+  </div>
+)
+
+const formatDateTime = (value?: string) => (value ? dayjs(value).format('DD/MM/YYYY HH:mm') : '-')
+
+// Shared read-only lead details body used by the Kanban and Management
+// detail modals. Keeps both surfaces visually identical and compact.
+const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBrokerName }) => {
+  const navigate = useNavigate()
+  const { token } = theme.useToken()
+  const { mode } = useThemeMode()
+  const isDark = mode === 'dark'
+
+  const brokerName = resolveBrokerName?.(lead) ?? lead.assignedBrokerName
+
+  const analysisStatusNode = lead.analysisDoneAt ? (
+    <Tag color="green">Análise Concluída</Tag>
+  ) : lead.sentToAnalysisAt ? (
+    <Tag color="orange">Em Análise</Tag>
+  ) : (
+    <Tag>Não enviado</Tag>
+  )
+
+  return (
+    <>
+      {lead.contactInfoRestricted && (
+        <div
+          style={{
+            marginBottom: 16,
+            padding: '10px 14px',
+            borderRadius: 10,
+            background: 'rgba(250, 173, 20, 0.12)',
+            border: '1px solid rgba(250, 173, 20, 0.35)',
+            fontSize: 13,
+            color: token.colorText,
+          }}
+        >
+          Dados de contato e informações pessoais ficam visíveis após o aceite do lead.
+        </div>
+      )}
+
+      <FormSectionCard icon={<TagIcon size={16} />} title="Tags" color="#13C2C2">
+        {lead.tags && lead.tags.length > 0 ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+            {lead.tags.map((tag) => (
+              <Tag key={tag.id} color={tag.color} title={tag.description}>
+                {tag.name}
+              </Tag>
+            ))}
+          </div>
+        ) : null}
+      </FormSectionCard>
+
+      <FormSectionCard icon={<UserIcon size={16} />} title="Informações Pessoais" color="#FF7A18">
+        <Row gutter={16}>
+          <Col xs={24} md={12}>
+            <Field label="Nome">{lead.name}</Field>
+          </Col>
+          <Col xs={24} md={12}>
+            <Field label="Telefone">{formatPhoneNumber(lead.phoneNumber)}</Field>
+          </Col>
+        </Row>
+        <Row gutter={16} style={{ marginTop: '16px' }}>
+          <Col xs={24} md={12}>
+            <Field label="E-mail">{lead.email || '-'}</Field>
+          </Col>
+          <Col xs={24} md={12}>
+            <Field label="Gênero">{getLabelFromValue(GENDER_OPTIONS, lead.gender)}</Field>
+          </Col>
+        </Row>
+        <Row gutter={16} style={{ marginTop: '16px' }}>
+          <Col xs={24} md={12}>
+            <Field label="Faixa Etária">{getLabelFromValue(AGE_RANGE_OPTIONS, lead.ageRange)}</Field>
+          </Col>
+          <Col xs={24} md={12}>
+            <Field label="Cidade">{getLabelFromValue(CITY_OPTIONS, lead.city)}</Field>
+          </Col>
+        </Row>
+      </FormSectionCard>
+
+      <Row gutter={16} style={{ marginBottom: 16 }}>
+        <Col xs={24} md={12}>
+          <FormSectionCard
+            icon={<CurrencyDollar size={16} />}
+            title="Informações Financeiras"
+            color="#52C41A"
+            style={{ height: '100%', marginBottom: 0 }}
+          >
+            <Row gutter={16}>
+              <Col xs={24} md={12}>
+                <Field label="Renda">{getLabelFromValue(INCOME_RANGE_OPTIONS, lead.incomeRange)}</Field>
+              </Col>
+              <Col xs={24} md={12}>
+                <Field label="Tipo de Emprego">
+                  {getLabelFromValue(EMPLOYMENT_TYPE_OPTIONS, lead.employmentType)}
+                </Field>
+              </Col>
+            </Row>
+          </FormSectionCard>
+        </Col>
+        <Col xs={24} md={12}>
+          <FormSectionCard
+            icon={<Briefcase size={16} />}
+            title="Origem e Análise"
+            color="#722ED1"
+            style={{ height: '100%', marginBottom: 0 }}
+          >
+            <Row gutter={16}>
+              <Col xs={24} md={12}>
+                <Field label="Origem do Lead">
+                  {getLabelFromValue(LEAD_ORIGIN_OPTIONS, lead.leadOrigin)}
+                </Field>
+              </Col>
+              <Col xs={24} md={12}>
+                <Field label="Status da Análise">{analysisStatusNode}</Field>
+              </Col>
+            </Row>
+            <Row gutter={16} style={{ marginTop: '16px' }}>
+              <Col xs={24} md={12}>
+                <Field label="Enviado para análise em">{formatDateTime(lead.sentToAnalysisAt)}</Field>
+              </Col>
+              <Col xs={24} md={12}>
+                <Field label="Análise concluída em">{formatDateTime(lead.analysisDoneAt)}</Field>
+              </Col>
+            </Row>
+          </FormSectionCard>
+        </Col>
+      </Row>
+
+      <FormSectionCard icon={<Building size={16} />} title="Informações do Empreendimento" color="#FA8C16">
+        <Row gutter={16}>
+          <Col xs={24} md={8}>
+            <Field label="Construtora">{getLabelFromValue(BUILDER_NAME_OPTIONS, lead.builderName)}</Field>
+          </Col>
+          <Col xs={24} md={8}>
+            <Field label="Empreendimento">{lead.projectName || '-'}</Field>
+          </Col>
+          <Col xs={24} md={8}>
+            <Field label="VGV">{lead.vgv ? `R$ ${lead.vgv}` : '-'}</Field>
+          </Col>
+        </Row>
+      </FormSectionCard>
+
+      <FormSectionCard icon={<House size={16} />} title="Informações Adicionais" color="#1890FF" style={{ marginBottom: 0 }}>
+        <Row gutter={16}>
+          <Col xs={24} md={6}>
+            <Field label="Corretor Responsável">
+              {lead.assignedBrokerId ? (
+                <Tag color="blue">{brokerName ?? 'Corretor atribuído'}</Tag>
+              ) : (
+                <Tag color="default">Sem corretor atribuído</Tag>
+              )}
+            </Field>
+          </Col>
+          <Col xs={24} md={6}>
+            <Field label="Origem">
+              <Tag color="orange">{getLeadSourceLabel(lead)}</Tag>
+            </Field>
+          </Col>
+          <Col xs={24} md={6}>
+            <Field label="Cliente">
+              {lead.customerId ? (
+                <Tag color="green">{lead.customerName || 'Cliente'}</Tag>
+              ) : (
+                <Tag color="default">Não</Tag>
+              )}
+            </Field>
+          </Col>
+          <Col xs={24} md={6}>
+            <Field label="Venda Gerada">
+              {lead.saleId ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Tag color="green" icon={<span>🏠</span>}>
+                      Venda Criada
+                    </Tag>
+                    <span style={{ fontSize: '12px', color: token.colorTextSecondary }}>
+                      #{lead.saleId.slice(0, 8)}
+                    </span>
+                  </div>
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<ArrowRight size={14} />}
+                    onClick={() => navigate('/vendas/kanban')}
+                    style={{ padding: 0, height: 'auto', color: '#52c41a', alignSelf: 'flex-start' }}
+                  >
+                    Abrir no Pipeline de Vendas
+                  </Button>
+                </div>
+              ) : (
+                <Tag color="default">Não</Tag>
+              )}
+            </Field>
+          </Col>
+        </Row>
+
+        <Row gutter={16} style={{ marginTop: '16px' }}>
+          <Col xs={24} md={6}>
+            <Field label="Status">
+              <Tag color="blue">{LEAD_STATUS_LABELS[lead.status]}</Tag>
+            </Field>
+          </Col>
+          <Col xs={24} md={6}>
+            <Field label="Etapa">
+              {lead.pipelineStageName ? (
+                <Tag color={LEAD_STATUS_COLORS[lead.status]}>{toTitleCase(lead.pipelineStageName)}</Tag>
+              ) : (
+                '-'
+              )}
+            </Field>
+          </Col>
+          <Col xs={24} md={6}>
+            <Field label="CCA">{getLabelFromValue(CCA_OPTIONS, lead.cca)}</Field>
+          </Col>
+          <Col xs={24} md={6}>
+            <Field label="Corretor do Imóvel">{lead.brokerName || '-'}</Field>
+          </Col>
+        </Row>
+
+        <Row gutter={16} style={{ marginTop: '16px' }}>
+          <Col xs={24} md={12}>
+            <Field label="Observações">
+              <span style={{ fontSize: '14px', fontWeight: 400, whiteSpace: 'pre-wrap' }}>
+                {lead.analysisNotes || '-'}
+              </span>
+            </Field>
+          </Col>
+          <Col xs={24} md={12}>
+            <Field label="Notas">
+              <span style={{ fontSize: '14px', fontWeight: 400, whiteSpace: 'pre-wrap' }}>
+                {lead.notes || '-'}
+              </span>
+            </Field>
+          </Col>
+        </Row>
+
+        <Row gutter={16} style={{ marginTop: '16px' }}>
+          <Col xs={24} md={6}>
+            <Field label="Criado em">{formatDateTime(lead.createdAt)}</Field>
+          </Col>
+          <Col xs={24} md={6}>
+            <Field label="Atualizado em">{formatDateTime(lead.updatedAt)}</Field>
+          </Col>
+          <Col xs={24} md={6}>
+            <Field label="Visita agendada">
+              {lead.visitScheduled && lead.visitDate ? formatDateTime(lead.visitDate) : '-'}
+            </Field>
+          </Col>
+          <Col xs={24} md={6}>
+            <Field label="Visita realizada em">{formatDateTime(lead.visitDoneAt)}</Field>
+          </Col>
+        </Row>
+      </FormSectionCard>
+    </>
+  )
+}
+
+export default LeadDetailsContent

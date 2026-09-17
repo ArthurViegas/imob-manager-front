@@ -6,7 +6,6 @@ import {
   Select,
   Row,
   Col,
-  Typography,
   Checkbox,
   DatePicker,
   Button,
@@ -36,8 +35,6 @@ import { ProfileType } from '../../../types/auth'
 import FormSectionCard from '../forms/FormSectionCard'
 import { parseCurrencyToNumber } from '../../common/helpers'
 
-const { Text } = Typography
-
 interface Props {
   open: boolean
   onCancel: () => void
@@ -58,6 +55,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
   const [draftBrokerId, setDraftBrokerId] = useState<string | undefined>()
 
   const isAdmin = user?.profileType === ProfileType.ADMIN
+  const isDark = mode === 'dark'
   // Sensitive contact/personal fields are disabled when the API masked them
   // (lead not accepted by the current broker). The API also rejects writes (403).
   const contactRestricted = !isAdmin && initialValues?.contactInfoRestricted === true
@@ -81,6 +79,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
       projectName: initialValues.projectName,
       visitScheduled: initialValues.visitScheduled || false,
       visitDate: initialValues.visitDate ? dayjs(initialValues.visitDate) : undefined,
+      visitDoneAt: initialValues.visitDoneAt ? dayjs(initialValues.visitDoneAt) : undefined,
     }
   }, [initialValues])
 
@@ -110,6 +109,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         cca: initialValues.cca,
         visitScheduled: initialValues.visitScheduled || false,
         visitDate: initialValues.visitDate ? dayjs(initialValues.visitDate) : undefined,
+        visitDoneAt: initialValues.visitDoneAt ? dayjs(initialValues.visitDoneAt) : undefined,
       })
       setDraftBrokerId(initialValues.assignedBrokerId)
     }
@@ -197,6 +197,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         cca: values.cca,
         visitScheduled: values.visitScheduled || false,
         visitDate: values.visitDate ? values.visitDate.toISOString() : undefined,
+        visitDoneAt: values.visitDoneAt ? values.visitDoneAt.toISOString() : undefined,
       }
 
       const updatedLead = await updateLeadAnalysis(initialValues.id, analysisPayload)
@@ -235,7 +236,15 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         </Button>,
       ]}
       style={{ maxHeight: '90vh' }}
-      styles={{ body: { maxHeight: 'calc(90vh - 120px)', overflowY: 'auto' } }}
+      styles={{
+        content: {
+          background: isDark ? '#0D1126' : '#f9fafc',
+          border: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(15,23,42,0.08)',
+          boxShadow: isDark ? '0 20px 60px rgba(0,0,0,0.65)' : '0 25px 80px rgba(15,23,42,0.25)',
+          borderRadius: 20,
+        },
+        body: { maxHeight: 'calc(90vh - 120px)', overflowY: 'auto' },
+      }}
     >
       {contactRestricted && (
         <div style={{ marginBottom: 16, padding: '8px 12px', borderRadius: 8, background: 'rgba(250, 173, 20, 0.12)', border: '1px solid rgba(250, 173, 20, 0.35)', fontSize: 13 }}>
@@ -255,27 +264,24 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           color="#FF7A18"
         >
           <Row gutter={16}>
-            <Col span={24}>
+            <Col xs={24} md={12}>
               <Form.Item name="name" label="Nome" rules={[{ required: true, message: 'Nome é obrigatório' }]}>
                 <Input placeholder="Nome completo" />
               </Form.Item>
             </Col>
-          </Row>
-
-          <Row gutter={16}>
             <Col xs={24} md={12}>
               <Form.Item name="phoneNumber" label="Telefone">
                 <Input placeholder="(00) 00000-0000" disabled={contactRestricted} />
               </Form.Item>
             </Col>
+          </Row>
+
+          <Row gutter={16}>
             <Col xs={24} md={12}>
               <Form.Item name="email" label="E-mail" rules={[{ type: 'email', message: 'E-mail inválido' }]}>
                 <Input placeholder="email@exemplo.com" disabled={contactRestricted} />
               </Form.Item>
             </Col>
-          </Row>
-
-          <Row gutter={16}>
             <Col xs={24} md={12}>
               <Form.Item name="gender" label="Gênero">
                 <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
@@ -287,8 +293,11 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
                 </Select>
               </Form.Item>
             </Col>
+          </Row>
+
+          <Row gutter={16}>
             <Col xs={24} md={12}>
-              <Form.Item name="ageRange" label="Faixa Etária">
+              <Form.Item name="ageRange" label="Faixa Etária" style={{ marginBottom: 0 }}>
                 <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
                   {AGE_RANGE_OPTIONS.map((option) => (
                     <Select.Option key={option.value} value={option.value}>
@@ -298,11 +307,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
                 </Select>
               </Form.Item>
             </Col>
-          </Row>
-
-          <Row gutter={16}>
             <Col xs={24} md={12}>
-              <Form.Item name="city" label="Cidade">
+              <Form.Item name="city" label="Cidade" style={{ marginBottom: 0 }}>
                 <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
                   {CITY_OPTIONS.map((option) => (
                     <Select.Option key={option.value} value={option.value}>
@@ -323,7 +329,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           >
             <Row gutter={16}>
               <Col xs={24} md={12}>
-                <Form.Item label="Corretor">
+                <Form.Item label="Corretor" style={{ marginBottom: 0 }}>
                   <Select
                     placeholder={draftBrokerId ? undefined : 'Selecione um corretor'}
                     onChange={setDraftBrokerId}
@@ -347,86 +353,90 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           </FormSectionCard>
         )}
 
-        <FormSectionCard
-          icon={<CurrencyDollar size={16} />}
-          title="Informações Financeiras"
-          color="#52C41A"
-        >
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <Form.Item name="incomeRange" label="Renda">
-                <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
-                  {INCOME_RANGE_OPTIONS.map((option) => (
-                    <Select.Option key={option.value} value={option.value}>
-                      {option.label}
-                    </Select.Option>
-                  ))}
-                </Select>
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="employmentType" label="Tipo de Emprego">
-                <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
-                  {EMPLOYMENT_TYPE_OPTIONS.map((option) => (
-                    <Select.Option key={option.value} value={option.value}>
-                      {option.label}
-                    </Select.Option>
-                  ))}
-                </Select>
-              </Form.Item>
-            </Col>
-          </Row>
-        </FormSectionCard>
+        <Row gutter={16} style={{ marginBottom: 16 }}>
+          <Col xs={24} md={12}>
+            <FormSectionCard
+              icon={<CurrencyDollar size={16} />}
+              title="Informações Financeiras"
+              color="#52C41A"
+              style={{ height: '100%', marginBottom: 0 }}
+            >
+              <Row gutter={16}>
+                <Col xs={24} md={12}>
+                  <Form.Item name="incomeRange" label="Renda" style={{ marginBottom: 0 }}>
+                    <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
+                      {INCOME_RANGE_OPTIONS.map((option) => (
+                        <Select.Option key={option.value} value={option.value}>
+                          {option.label}
+                        </Select.Option>
+                      ))}
+                    </Select>
+                  </Form.Item>
+                </Col>
+                <Col xs={24} md={12}>
+                  <Form.Item name="employmentType" label="Tipo de Emprego" style={{ marginBottom: 0 }}>
+                    <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
+                      {EMPLOYMENT_TYPE_OPTIONS.map((option) => (
+                        <Select.Option key={option.value} value={option.value}>
+                          {option.label}
+                        </Select.Option>
+                      ))}
+                    </Select>
+                  </Form.Item>
+                </Col>
+              </Row>
+            </FormSectionCard>
+          </Col>
+          <Col xs={24} md={12}>
+            <FormSectionCard
+              icon={<Briefcase size={16} />}
+              title="Origem e Análise"
+              color="#722ED1"
+              style={{ height: '100%', marginBottom: 0 }}
+            >
+              <Row gutter={16}>
+                <Col xs={24} md={12}>
+                  <Form.Item name="leadOrigin" label="Origem do Lead">
+                    <Select placeholder="Selecione" allowClear>
+                      {LEAD_ORIGIN_OPTIONS.map((option) => (
+                        <Select.Option key={option.value} value={option.value}>
+                          {option.label}
+                        </Select.Option>
+                      ))}
+                    </Select>
+                  </Form.Item>
+                </Col>
+                <Col xs={24} md={12}>
+                  <Form.Item name="cca" label="CCA">
+                    <Select placeholder="Selecione" allowClear>
+                      {CCA_OPTIONS.map((option) => (
+                        <Select.Option key={option.value} value={option.value}>
+                          {option.label}
+                        </Select.Option>
+                      ))}
+                    </Select>
+                  </Form.Item>
+                </Col>
+              </Row>
 
-        <FormSectionCard
-          icon={<Briefcase size={16} />}
-          title="Origem e Análise"
-          color="#722ED1"
-        >
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <Form.Item name="leadOrigin" label="Origem do Lead">
-                <Select placeholder="Selecione" allowClear>
-                  {LEAD_ORIGIN_OPTIONS.map((option) => (
-                    <Select.Option key={option.value} value={option.value}>
-                      {option.label}
-                    </Select.Option>
-                  ))}
-                </Select>
-              </Form.Item>
-            </Col>
-          </Row>
+              <Row gutter={16}>
+                <Col xs={24} md={12}>
+                  <Form.Item name="analysisReferenceDate" label="Data de referência da análise">
+                    <DatePicker format="DD/MM/YYYY" placeholder="Selecione" style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+              </Row>
 
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <Form.Item name="cca" label="CCA">
-                <Select placeholder="Selecione" allowClear>
-                  {CCA_OPTIONS.map((option) => (
-                    <Select.Option key={option.value} value={option.value}>
-                      {option.label}
-                    </Select.Option>
-                  ))}
-                </Select>
-              </Form.Item>
-            </Col>
-          </Row>
-
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <Form.Item name="analysisReferenceDate" label="Data de referência da análise">
-                <DatePicker format="DD/MM/YYYY" placeholder="Selecione" style={{ width: '100%' }} />
-              </Form.Item>
-            </Col>
-          </Row>
-
-          <Row gutter={16}>
-            <Col span={24}>
-              <Form.Item name="analysisNotes" label="Observações">
-                <Input.TextArea rows={3} placeholder="Observações sobre a análise" disabled={contactRestricted} />
-              </Form.Item>
-            </Col>
-          </Row>
-        </FormSectionCard>
+              <Row gutter={16}>
+                <Col span={24}>
+                  <Form.Item name="analysisNotes" label="Observações" style={{ marginBottom: 0 }}>
+                    <Input.TextArea rows={3} placeholder="Observações sobre a análise" disabled={contactRestricted} />
+                  </Form.Item>
+                </Col>
+              </Row>
+            </FormSectionCard>
+          </Col>
+        </Row>
 
         <FormSectionCard
           icon={<Building size={16} />}
@@ -434,8 +444,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           color="#FA8C16"
         >
           <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <Form.Item name="builderName" label="Construtora">
+            <Col xs={24} md={8}>
+              <Form.Item name="builderName" label="Construtora" style={{ marginBottom: 0 }}>
                 <Select
                   placeholder="Selecione"
                   allowClear
@@ -450,8 +460,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
                 </Select>
               </Form.Item>
             </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="projectName" label="Empreendimento">
+            <Col xs={24} md={8}>
+              <Form.Item name="projectName" label="Empreendimento" style={{ marginBottom: 0 }}>
                 <Select placeholder="Selecione" allowClear showSearch>
                   <Select.Option value="A definir">A definir</Select.Option>
                   {filteredProperties.map((property) => (
@@ -462,11 +472,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
                 </Select>
               </Form.Item>
             </Col>
-          </Row>
-
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <Form.Item name="vgv" label="VGV">
+            <Col xs={24} md={8}>
+              <Form.Item name="vgv" label="VGV" style={{ marginBottom: 0 }}>
                 <InputMoney />
               </Form.Item>
             </Col>
@@ -479,17 +486,19 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           color="#1890FF"
         >
           <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <Form.Item name="visitScheduled" valuePropName="checked">
+            <Col xs={24} md={8}>
+              <Form.Item name="visitScheduled" valuePropName="checked" label=" " colon={false} style={{ marginBottom: 0 }}>
                 <Checkbox>Visita Agendada</Checkbox>
               </Form.Item>
             </Col>
-          </Row>
-
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <Form.Item name="visitDate" label="Data da Visita">
-                <DatePicker format="DD/MM/YYYY" placeholder="Selecione" style={{ width: '100%' }} />
+            <Col xs={24} md={8}>
+              <Form.Item name="visitDate" label="Visita agendada para" style={{ marginBottom: 0 }}>
+                <DatePicker showTime={{ format: 'HH:mm' }} format="DD/MM/YYYY HH:mm" placeholder="Selecione" style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item name="visitDoneAt" label="Visita realizada em" style={{ marginBottom: 0 }}>
+                <DatePicker showTime={{ format: 'HH:mm' }} format="DD/MM/YYYY HH:mm" placeholder="Selecione" style={{ width: '100%' }} />
               </Form.Item>
             </Col>
           </Row>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Button, Modal, Input, Tooltip, Space, Typography, Select, theme, Row, Col, Tag } from 'antd'
+import { Button, Modal, Input, Tooltip, Space, Typography, Select, theme, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { EditOutlined, ReloadOutlined, SearchOutlined, EyeOutlined } from '@ant-design/icons'
 import { getLeads, setLeadTags } from '../../../services/leadService'
@@ -13,27 +13,15 @@ import { PipelineType } from '../../../types/pipelineType'
 import {
   Lead,
   LeadStatus,
-  LEAD_STATUS_LABELS,
   LEAD_STATUS_COLORS,
   canViewLeadContact,
 } from '../../../types/lead'
-import {
-  GENDER_OPTIONS,
-  AGE_RANGE_OPTIONS,
-  CITY_OPTIONS,
-  INCOME_RANGE_OPTIONS,
-  EMPLOYMENT_TYPE_OPTIONS,
-  LEAD_ORIGIN_OPTIONS,
-  ANALYSIS_STATUS_OPTIONS,
-  BUILDER_NAME_OPTIONS,
-  getLabelFromValue,
-} from '../../../constants/leadConstants'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { PageHeader, DataTable, Avatar, EmptyState } from '../../components/management'
 import { useThemeMode } from '../../../contexts/ThemeContext'
-import { LeadDetailsGrid } from '../../components/LeadDetailsGrid'
+import LeadDetailsContent from '../../components/LeadDetailsContent'
 import LeadFormModal from '../../components/modais/LeadFormModal'
 import LeadTagsDisplay, { LeadTagsEmptyState } from '../../components/LeadTags/LeadTagsDisplay'
 import LeadTagsModal from '../../components/modais/LeadTagsModal'
@@ -518,105 +506,7 @@ const LeadsManagement: React.FC = () => {
         }}
       >
         {selectedLead && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-            {selectedLead.contactInfoRestricted && (
-              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(250, 173, 20, 0.12)', border: '1px solid rgba(250, 173, 20, 0.35)', fontSize: 13 }}>
-                Dados de contato e informações pessoais ficam visíveis após o aceite do lead.
-              </div>
-            )}
-            <LeadDetailsGrid
-              title="Informações Básicas"
-              fields={[
-                { label: 'Nome', value: selectedLead.name },
-                { label: 'E-mail', value: selectedLead.email || '-' },
-                { label: 'Telefone', value: selectedLead.phoneNumber || '-' },
-                {
-                  label: 'Etapa',
-                  value: (
-                    <Tag color={LEAD_STATUS_COLORS[selectedLead.status]}>
-                      {toTitleCase(selectedLead.pipelineStageName)}
-                    </Tag>
-                  ),
-                },
-                { label: 'Corretor', value: selectedLead.assignedBrokerName || '-' },
-                {
-                  label: 'Cliente',
-                  value: selectedLead.customerName ? (
-                    <Tag color="green">{selectedLead.customerName}</Tag>
-                  ) : (
-                    <Tag>Não</Tag>
-                  ),
-                },
-              ]}
-            />
-
-            <LeadDetailsGrid
-              title="Informações Pessoais"
-              fields={[
-                { label: 'Gênero', value: getLabelFromValue(GENDER_OPTIONS, selectedLead.gender) },
-                { label: 'Faixa Etária', value: getLabelFromValue(AGE_RANGE_OPTIONS, selectedLead.ageRange) },
-                { label: 'Cidade', value: getLabelFromValue(CITY_OPTIONS, selectedLead.city) },
-              ]}
-            />
-
-            <LeadDetailsGrid
-              title="Informações Financeiras"
-              fields={[
-                { label: 'Faixa de Renda', value: getLabelFromValue(INCOME_RANGE_OPTIONS, selectedLead.incomeRange) },
-                { label: 'Tipo de Atuação', value: getLabelFromValue(EMPLOYMENT_TYPE_OPTIONS, selectedLead.employmentType) },
-              ]}
-            />
-
-            <LeadDetailsGrid
-              title="Origem e Análise"
-              fields={[
-                { label: 'Origem do Lead', value: getLabelFromValue(LEAD_ORIGIN_OPTIONS, selectedLead.leadOrigin) },
-                { label: 'Status da Análise', value: getLabelFromValue(ANALYSIS_STATUS_OPTIONS, selectedLead.analysisStatus) },
-                { label: 'VGV', value: selectedLead.vgv || '-' },
-                {
-                  label: 'Observações da Análise',
-                  value: selectedLead.analysisNotes || '-',
-                  span: 2,
-                },
-              ]}
-            />
-
-            <LeadDetailsGrid
-              title="Informações do Imóvel"
-              fields={[
-                { label: 'Construtora', value: getLabelFromValue(BUILDER_NAME_OPTIONS, selectedLead.builderName) },
-                { label: 'Empreendimento', value: selectedLead.projectName || '-' },
-                { label: 'Corretor do Imóvel', value: selectedLead.brokerName || '-' },
-              ]}
-            />
-
-            <LeadDetailsGrid
-              title="Informações de Visita"
-              fields={[
-                { label: 'Visita Agendada', value: selectedLead.visitScheduled ? 'Sim' : 'Não' },
-                {
-                  label: 'Data da Visita',
-                  value: selectedLead.visitDate ? dayjs(selectedLead.visitDate).format('DD/MM/YYYY HH:mm') : '-',
-                },
-                {
-                  label: 'Análise Concluída em',
-                  value: selectedLead.analysisCompletedAt ? dayjs(selectedLead.analysisCompletedAt).format('DD/MM/YYYY HH:mm') : '-',
-                },
-              ]}
-            />
-
-            <LeadDetailsGrid
-              title="Outras Informações"
-              fields={[
-                { label: 'Notas', value: selectedLead.notes || '-', span: 2 },
-                { label: 'Criado em', value: dayjs(selectedLead.createdAt).format('DD/MM/YYYY HH:mm') },
-                {
-                  label: 'Atualizado em',
-                  value: selectedLead.updatedAt ? dayjs(selectedLead.updatedAt).format('DD/MM/YYYY HH:mm') : '-',
-                },
-              ]}
-            />
-          </div>
+          <LeadDetailsContent lead={selectedLead} />
         )}
       </Modal>
 

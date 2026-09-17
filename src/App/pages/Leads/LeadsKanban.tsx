@@ -1,12 +1,11 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
-import { Input, Select, Button, Modal, Tag, Spin, theme, Row, Col, Typography, Tooltip } from 'antd'
-import { MagnifyingGlass, Funnel, Plus, User as UserIcon, Briefcase, CurrencyDollar, Building, House, ArrowRight, Tag as TagIcon } from '@phosphor-icons/react'
-import { useNavigate } from 'react-router-dom'
-import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS, getLeadSourceLabel, canViewLeadContact } from '../../../types/lead'
+import { Input, Select, Button, Modal, Spin, theme, Tooltip, Segmented } from 'antd'
+import { MagnifyingGlass, Funnel, Plus, Tag as TagIcon } from '@phosphor-icons/react'
+import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_LABELS, canViewLeadContact } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
-import { getLeads, moveLeadToStage, generateSaleFromLead, updateLead, acceptLead, rejectLead, setLeadTags, type GenerateSaleDTO } from '../../../services/leadService'
+import { getLeads, moveLeadToStage, generateSaleFromLead, updateLead, acceptLead, rejectLead, setLeadTags, type GenerateSaleDTO, type MoveLeadToStageVisitPayload } from '../../../services/leadService'
 import type { RequiredStageType } from '../../../types/requiredStageType'
 import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
@@ -19,25 +18,20 @@ import { ProfileType, type User } from '../../../types/auth'
 import KanbanColumn from '../../components/KanbanColumn/KanbanColumn'
 import LeadCard from '../../components/LeadCard/LeadCard'
 import LeadFormModal from '../../components/modais/LeadFormModal'
+import LeadVisitModal, { type LeadVisitModalMode } from '../../components/modais/LeadVisitModal'
 import LeadConversionModal from '../../components/modais/LeadConversionModal'
 import PipelineStageFormModal from '../../components/modais/PipelineStageFormModal'
 import LeadTagsModal from '../../components/modais/LeadTagsModal'
 import TagManagementModal from '../../components/modais/TagManagementModal'
-import FormSectionCard from '../../components/forms/FormSectionCard'
+import LeadDetailsContent from '../../components/LeadDetailsContent'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useAuth } from '../../../contexts/AuthContext'
 import { useThemeMode } from '../../../contexts/ThemeContext'
-import { toTitleCase } from '../../common/helpers'
-import dayjs from 'dayjs'
-import 'dayjs/locale/pt-br'
-
-dayjs.locale('pt-br')
 
 const LeadsKanban: React.FC = () => {
   const ui = useUiFeedback()
   const { user } = useAuth()
   const { mode } = useThemeMode()
-  const navigate = useNavigate()
   const { token } = theme.useToken()
   const isDark = mode === 'dark'
   const [leads, setLeads] = useState<Lead[]>([])
@@ -71,6 +65,12 @@ const LeadsKanban: React.FC = () => {
   const [savingLeadTags, setSavingLeadTags] = useState(false)
   const [tagManagementModalOpen, setTagManagementModalOpen] = useState(false)
   const [savingTag, setSavingTag] = useState(false)
+  const [visitModalOpen, setVisitModalOpen] = useState(false)
+  const [visitModalMode, setVisitModalMode] = useState<LeadVisitModalMode>('entry')
+  const [visitModalLead, setVisitModalLead] = useState<Lead | null>(null)
+  const [savingVisit, setSavingVisit] = useState(false)
+  // Internal filter of the LEAD_VISIT column: all | scheduled (pending) | done
+  const [visitFilter, setVisitFilter] = useState<'all' | 'scheduled' | 'done'>('all')
 
   // Configure sensors to prevent micro-drags from clicks
   const sensors = useSensors(
@@ -226,8 +226,23 @@ const LeadsKanban: React.FC = () => {
       grouped[stageId].sort(byStageEntryDesc)
     })
 
+    // Internal filter of the LEAD_VISIT column:
+    // - 'scheduled': visitScheduled set and visitDoneAt empty (awaiting the visit)
+    // - 'done': visitDoneAt set (visit confirmed/performed)
+    if (visitFilter !== 'all') {
+      stages.forEach((stage) => {
+        if (stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit) {
+          grouped[stage.id] = (grouped[stage.id] ?? []).filter((lead) =>
+            visitFilter === 'done'
+              ? Boolean(lead.visitDoneAt)
+              : Boolean(lead.visitScheduled) && !lead.visitDoneAt,
+          )
+        }
+      })
+    }
+
     return grouped
-  }, [filteredLeads, stages, orphanStage])
+  }, [filteredLeads, stages, orphanStage, visitFilter])
 
   const loadLeads = async () => {
     setLoading(true)
@@ -380,12 +395,17 @@ const LeadsKanban: React.FC = () => {
 
     if (!targetStage) return
 
+    if (currentStageId === targetStageId) {
+      // Column order is deterministic (stageEnteredAt desc): same-column
+      // reordering is not allowed.
+      return
+    }
+
     // Entry-stage lock: leads in the LEAD_ENTRY stage can only move to the
     // LEAD_ACCEPTED stage (they must be accepted first) - applies to every
     // profile, including ADMIN.
     const currentStage = stages.find((s) => s.id === currentStageId)
     if (
-      currentStageId !== targetStageId &&
       currentStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry &&
       targetStage.requiredStageType?.code !== REQUIRED_STAGE_CODES.LeadAccepted
     ) {
@@ -404,9 +424,28 @@ const LeadsKanban: React.FC = () => {
       return
     }
 
-    if (currentStageId === targetStageId) {
-      // Column order is deterministic (stageEnteredAt desc): same-column
-      // reordering is not allowed.
+    // Entering a LEAD_VISIT stage requires the visit modal: the broker either
+    // schedules the visit (Case 1) or registers an already-performed one (Case 2).
+    if (targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit) {
+      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
+      setVisitModalLead(activeLead)
+      setVisitModalMode('entry')
+      setVisitModalOpen(true)
+      return
+    }
+
+    // Exiting a LEAD_VISIT stage with a scheduled, unconfirmed visit requires
+    // the confirmation modal. Moving to LEAD_LOST moves directly (no modal).
+    if (
+      currentStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit &&
+      targetStage.requiredStageType?.code !== REQUIRED_STAGE_CODES.LeadLost &&
+      activeLead.visitScheduled &&
+      !activeLead.visitDoneAt
+    ) {
+      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
+      setVisitModalLead(activeLead)
+      setVisitModalMode('exit')
+      setVisitModalOpen(true)
       return
     }
 
@@ -431,6 +470,42 @@ const LeadsKanban: React.FC = () => {
     } catch (error) {
       setLeads(previousLeads)
       ui.error('Erro ao mover o lead')
+    }
+  }
+
+  const handleVisitModalSubmit = async (payload: MoveLeadToStageVisitPayload) => {
+    if (!pendingStageChange) return
+    const previousLeads = [...leads]
+    const targetStage = stages.find((s) => s.id === pendingStageChange.targetStageId)
+    setSavingVisit(true)
+    try {
+      setLeads((prev) =>
+        prev.map((lead) =>
+          lead.id === pendingStageChange.leadId
+            ? {
+                ...lead,
+                pipelineStageId: pendingStageChange.targetStageId,
+                pipelineStage: targetStage ?? lead.pipelineStage,
+                stageEnteredAt: new Date().toISOString(),
+                // Optimistically reflect the visit payload on the card
+                visitScheduled: visitModalMode === 'entry' ? Boolean(payload.visitScheduledFor) : lead.visitScheduled,
+                visitDate: payload.visitScheduledFor ?? (visitModalMode === 'entry' ? undefined : lead.visitDate),
+                visitDoneAt: payload.visitDoneAt ?? (visitModalMode === 'entry' ? undefined : lead.visitDoneAt),
+              }
+            : lead
+        )
+      )
+      const updated = await moveLeadToStage(pendingStageChange.leadId, pendingStageChange.targetStageId, payload)
+      setLeads((prev) => prev.map((lead) => (lead.id === updated.id ? updated : lead)))
+      ui.success('Lead movido com sucesso')
+      setVisitModalOpen(false)
+      setVisitModalLead(null)
+      setPendingStageChange(null)
+    } catch (error) {
+      setLeads(previousLeads)
+      ui.error('Erro ao mover o lead')
+    } finally {
+      setSavingVisit(false)
     }
   }
 
@@ -757,7 +832,6 @@ const LeadsKanban: React.FC = () => {
               stage={stage}
               leads={leadsByStage[stage.id] ?? []}
               onEdit={handleEdit}
-              onViewDetails={handleViewDetails}
               onClick={handleViewDetails}
               onGenerateSale={handleGenerateSale}
               generatingSaleId={generatingSaleCardId}
@@ -776,6 +850,21 @@ const LeadsKanban: React.FC = () => {
               canManageStages={user?.profileType === ProfileType.ADMIN}
               onEditTags={handleEditTags}
               isAdmin={user?.profileType === ProfileType.ADMIN}
+              headerExtra={
+                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit ? (
+                  <Segmented
+                    size="small"
+                    block
+                    value={visitFilter}
+                    onChange={(value) => setVisitFilter(value as typeof visitFilter)}
+                    options={[
+                      { value: 'all', label: 'Todas' },
+                      { value: 'scheduled', label: 'Agendadas' },
+                      { value: 'done', label: 'Realizadas' },
+                    ]}
+                  />
+                ) : undefined
+              }
             />
           ))}
 
@@ -785,7 +874,6 @@ const LeadsKanban: React.FC = () => {
               stage={orphanStage}
               leads={leadsByStage[orphanStage.id]}
               onEdit={handleEdit}
-              onViewDetails={handleViewDetails}
               onClick={handleViewDetails}
               onGenerateSale={handleGenerateSale}
               generatingSaleId={generatingSaleCardId}
@@ -802,7 +890,6 @@ const LeadsKanban: React.FC = () => {
               <LeadCard
                 lead={activeLead}
                 onEdit={handleEdit}
-                onViewDetails={handleViewDetails}
                 onGenerateSale={handleGenerateSale}
                 generatingSaleId={generatingSaleCardId}
               />
@@ -843,295 +930,7 @@ const LeadsKanban: React.FC = () => {
         }}
       >
         {selectedLead && (
-          <>
-            {selectedLead.contactInfoRestricted && (
-              <div style={{ marginBottom: 16, padding: '10px 14px', borderRadius: 10, background: 'rgba(250, 173, 20, 0.12)', border: '1px solid rgba(250, 173, 20, 0.35)', fontSize: 13, color: token.colorText }}>
-                Dados de contato e informações pessoais ficam visíveis após o aceite do lead.
-              </div>
-            )}
-            <FormSectionCard
-              icon={<TagIcon size={16} />}
-              title="Tags"
-              color="#13C2C2"
-            >
-              {selectedLead.tags && selectedLead.tags.length > 0 ? (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {selectedLead.tags.map((tag) => (
-                    <Tag key={tag.id} color={tag.color} title={tag.description}>
-                      {tag.name}
-                    </Tag>
-                  ))}
-                </div>
-              ) : (
-                <Typography.Text type="secondary" style={{ fontSize: '13px' }}>
-                  Nenhuma tag atribuída a este lead.
-                </Typography.Text>
-              )}
-            </FormSectionCard>
-
-            <FormSectionCard
-              icon={<UserIcon size={16} />}
-              title="Informações Pessoais"
-              color="#FF7A18"
-            >
-              <Row gutter={16}>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Nome</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.name}</div>
-                  </div>
-                </Col>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Telefone</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.phoneNumber || '-'}</div>
-                  </div>
-                </Col>
-              </Row>
-
-              <Row gutter={16} style={{ marginTop: '16px' }}>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>E-mail</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.email || '-'}</div>
-                  </div>
-                </Col>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Origem</Typography.Text>
-                    <div style={{ marginTop: '4px' }}>
-                      <Tag color="orange">{getLeadSourceLabel(selectedLead)}</Tag>
-                    </div>
-                  </div>
-                </Col>
-              </Row>
-
-              <Row gutter={16} style={{ marginTop: '16px' }}>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Gênero</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{toTitleCase(selectedLead.gender) || '-'}</div>
-                  </div>
-                </Col>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Faixa Etária</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.ageRange || '-'}</div>
-                  </div>
-                </Col>
-              </Row>
-
-              <Row gutter={16} style={{ marginTop: '16px' }}>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Cidade</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{toTitleCase(selectedLead.city) || '-'}</div>
-                  </div>
-                </Col>
-              </Row>
-            </FormSectionCard>
-
-            <FormSectionCard
-              icon={<CurrencyDollar size={16} />}
-              title="Informações Financeiras"
-              color="#52C41A"
-            >
-              <Row gutter={16}>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Renda</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.incomeRange || '-'}</div>
-                  </div>
-                </Col>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Tipo de Emprego</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.employmentType || '-'}</div>
-                  </div>
-                </Col>
-              </Row>
-            </FormSectionCard>
-
-            <FormSectionCard
-              icon={<Briefcase size={16} />}
-              title="Origem e Análise"
-              color="#722ED1"
-            >
-              <Row gutter={16}>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Origem do Lead</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{toTitleCase(selectedLead.leadOrigin) || '-'}</div>
-                  </div>
-                </Col>
-              </Row>
-
-              <Row gutter={16} style={{ marginTop: '16px' }}>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Status</Typography.Text>
-                    <div style={{ marginTop: '4px' }}>
-                      <Tag color="blue">{LEAD_STATUS_LABELS[selectedLead.status]}</Tag>
-                    </div>
-                  </div>
-                </Col>
-              </Row>
-            </FormSectionCard>
-
-            <FormSectionCard
-              icon={<Building size={16} />}
-              title="Informações do Empreendimento"
-              color="#FA8C16"
-            >
-              <Row gutter={16}>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Construtora</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.builderName || '-'}</div>
-                  </div>
-                </Col>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Empreendimento</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.projectName || '-'}</div>
-                  </div>
-                </Col>
-              </Row>
-
-              <Row gutter={16} style={{ marginTop: '16px' }}>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>VGV</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.vgv ? `R$ ${selectedLead.vgv}` : '-'}</div>
-                  </div>
-                </Col>
-              </Row>
-            </FormSectionCard>
-
-            <FormSectionCard
-              icon={<House size={16} />}
-              title="Informações Adicionais"
-              color="#1890FF"
-            >
-              <Row gutter={16}>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Corretor Responsável</Typography.Text>
-                    <div style={{ marginTop: '4px' }}>
-                      {selectedLead.assignedBrokerId ? (
-                        <Tag color="blue">{resolveBrokerName(selectedLead ?? undefined) ?? 'Corretor atribuído'}</Tag>
-                      ) : (
-                        <Tag color="default">Sem corretor atribuído</Tag>
-                      )}
-                    </div>
-                  </div>
-                </Col>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>CCA</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>{selectedLead.cca || '-'}</div>
-                  </div>
-                </Col>
-              </Row>
-
-              <Row gutter={16} style={{ marginTop: '16px' }}>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Cliente</Typography.Text>
-                    <div style={{ marginTop: '4px' }}>
-                      {selectedLead.customerId ? (
-                        <Tag color="green">{selectedLead.customerName || 'Cliente'}</Tag>
-                      ) : (
-                        <Tag color="default">Não</Tag>
-                      )}
-                    </div>
-                  </div>
-                </Col>
-              </Row>
-
-              <Row gutter={16} style={{ marginTop: '16px' }}>
-                <Col span={24}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Observações</Typography.Text>
-                    <div style={{ fontSize: '14px', marginTop: '4px', whiteSpace: 'pre-wrap' }}>
-                      {selectedLead.analysisNotes || '-'}
-                    </div>
-                  </div>
-                </Col>
-              </Row>
-
-              <Row gutter={16} style={{ marginTop: '16px' }}>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Venda Gerada</Typography.Text>
-                    <div style={{ marginTop: '4px' }}>
-                      {selectedLead.saleId ? (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <Tag color="green" icon={<span>🏠</span>}>
-                              Venda Criada
-                            </Tag>
-                            <span style={{ fontSize: '12px', color: token.colorTextSecondary }}>
-                              #{selectedLead.saleId.slice(0, 8)}
-                            </span>
-                          </div>
-                          <Button
-                            type="link"
-                            size="small"
-                            icon={<ArrowRight size={14} />}
-                            onClick={() => navigate('/vendas/kanban')}
-                            style={{ padding: 0, height: 'auto', color: '#52c41a' }}
-                          >
-                            Abrir no Pipeline de Vendas
-                          </Button>
-                        </div>
-                      ) : (
-                        <Tag color="default">Não</Tag>
-                      )}
-                    </div>
-                  </div>
-                </Col>
-              </Row>
-
-              <Row gutter={16} style={{ marginTop: '16px' }}>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Criado em</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
-                      {dayjs(selectedLead.createdAt).format('DD/MM/YYYY HH:mm')}
-                    </div>
-                  </div>
-                </Col>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Atualizado em</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
-                      {selectedLead.updatedAt ? dayjs(selectedLead.updatedAt).format('DD/MM/YYYY HH:mm') : '-'}
-                    </div>
-                  </div>
-                </Col>
-              </Row>
-
-              <Row gutter={16} style={{ marginTop: '16px' }}>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Enviado para análise em</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
-                      {selectedLead.sentToAnalysisAt ? dayjs(selectedLead.sentToAnalysisAt).format('DD/MM/YYYY HH:mm') : '-'}
-                    </div>
-                  </div>
-                </Col>
-                <Col xs={24} md={12}>
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Análise concluída em</Typography.Text>
-                    <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
-                      {selectedLead.analysisDoneAt ? dayjs(selectedLead.analysisDoneAt).format('DD/MM/YYYY HH:mm') : '-'}
-                    </div>
-                  </div>
-                </Col>
-              </Row>
-            </FormSectionCard>
-          </>
+          <LeadDetailsContent lead={selectedLead} resolveBrokerName={resolveBrokerName} />
         )}
       </Modal>
 
@@ -1173,6 +972,19 @@ const LeadsKanban: React.FC = () => {
           setEditingLead(null)
         }}
         initialValues={editingLead || undefined}
+      />
+
+      <LeadVisitModal
+        open={visitModalOpen}
+        mode={visitModalMode}
+        lead={visitModalLead}
+        submitting={savingVisit}
+        onCancel={() => {
+          setVisitModalOpen(false)
+          setVisitModalLead(null)
+          setPendingStageChange(null)
+        }}
+        onSubmit={handleVisitModalSubmit}
       />
 
       <LeadConversionModal

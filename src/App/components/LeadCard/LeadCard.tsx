@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useMemo, useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Info, Phone, Envelope, Calendar, User, Lock, Check, X, Tag as TagIcon, Copy } from '@phosphor-icons/react'
+import { Phone, Envelope, Calendar, User, Lock, Check, X, Tag as TagIcon, Copy } from '@phosphor-icons/react'
 import { Lead, LeadSource, LeadStatus, getLeadSourceLabel } from '../../../types/lead'
 import { Spin, theme } from 'antd'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
@@ -19,7 +19,6 @@ dayjs.locale('pt-br')
 interface LeadCardProps {
   lead: Lead
   onEdit: (lead: Lead) => void
-  onViewDetails: (lead: Lead) => void
   onClick?: (lead: Lead) => void
   onGenerateSale?: (lead: Lead) => void
   generatingSaleId?: string | null
@@ -35,7 +34,7 @@ interface LeadCardProps {
   onEditTags?: (lead: Lead) => void
 }
 
-const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onViewDetails, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags }) => {
+const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags }) => {
   const { token } = theme.useToken()
   const ui = useUiFeedback()
   const contactRestricted = lead.contactInfoRestricted === true
@@ -112,10 +111,23 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onViewDetails, o
   const effectiveAcceptHover = !acceptButtonDisabled && acceptHovered
   const effectiveRejectHover = !rejectButtonDisabled && rejectHovered
 
+  const shouldShowCountdown = useMemo(() => {
+    return lead.status === LeadStatus.AwaitingAcceptance && Boolean(lead.expiresAt)
+  }, [lead.status, lead.expiresAt])
+
+  const [countdownExpired, setCountdownExpired] = useState(() => {
+    if (!shouldShowCountdown || !lead.expiresAt) return false
+    return dayjs(lead.expiresAt).valueOf() <= Date.now()
+  })
+
   const cardStyle: React.CSSProperties = {
     ...dndStyle,
     background: token.colorBgContainer,
-    border: isConverted ? `1px solid ${token.colorPrimary}4D` : `1px solid ${token.colorBorderSecondary}`,
+    border: isConverted
+      ? `1px solid ${token.colorPrimary}4D`
+      : shouldShowCountdown && countdownExpired
+        ? '1px solid rgba(248, 113, 113, 0.7)'
+        : `1px solid ${token.colorBorderSecondary}`,
     borderRadius: '12px',
     padding: '16px',
     marginBottom: '12px',
@@ -262,15 +274,11 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onViewDetails, o
     opacity: rejectButtonDisabled ? 0.4 : 1,
   }
 
-  const shouldShowCountdown = useMemo(() => {
-    return lead.status === LeadStatus.AwaitingAcceptance && Boolean(lead.expiresAt)
-  }, [lead.status, lead.expiresAt])
-
   const countdownWrapperStyle: React.CSSProperties = {
     display: 'flex',
     justifyContent: 'flex-end',
     flex: 1,
-    minWidth: '120px',
+    minWidth: '90px',
   }
 
   return (
@@ -282,37 +290,6 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onViewDetails, o
       onClick={() => onClick?.(lead)}
       className="lead-card"
     >
-      <div style={headerStyle}>
-        <h3 style={titleStyle}>
-          {lead.name}
-        </h3>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
-          {canCopyContact && (
-            <button
-              type="button"
-              style={{ ...buttonStyle, minWidth: 40, minHeight: 40 }}
-              onClick={handleCopyContact}
-              onMouseDown={(e) => e.stopPropagation()}
-              aria-label="Copiar nome e telefone"
-              title="Copiar nome e telefone"
-            >
-              <Copy size={18} weight="regular" />
-            </button>
-          )}
-          <button
-            style={{ ...buttonStyle, minWidth: 40, minHeight: 40 }}
-            onClick={(e) => {
-              e.stopPropagation()
-              onViewDetails(lead)
-            }}
-            onMouseDown={(e) => e.stopPropagation()}
-            aria-label="Ver detalhes"
-          >
-            <Info size={18} weight="regular" />
-          </button>
-        </div>
-      </div>
-
       {(lead.tags && lead.tags.length > 0) || onEditTags ? (
         <div
           style={{
@@ -341,6 +318,26 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onViewDetails, o
           )}
         </div>
       ) : null}
+
+      <div style={headerStyle}>
+        <h3 style={titleStyle}>
+          {lead.name}
+        </h3>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
+          {canCopyContact && (
+            <button
+              type="button"
+              style={{ ...buttonStyle, minWidth: 40, minHeight: 40 }}
+              onClick={handleCopyContact}
+              onMouseDown={(e) => e.stopPropagation()}
+              aria-label="Copiar nome e telefone"
+              title="Copiar nome e telefone"
+            >
+              <Copy size={18} weight="regular" />
+            </button>
+          )}
+        </div>
+      </div>
 
       <div style={contentStyle}>
         {contactRestricted && (
@@ -391,7 +388,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onViewDetails, o
           </div>
           {shouldShowCountdown && lead.expiresAt && (
             <div style={countdownWrapperStyle}>
-              <LeadAcceptanceCountdown expiresAt={lead.expiresAt} />
+              <LeadAcceptanceCountdown expiresAt={lead.expiresAt} onExpiredChange={setCountdownExpired} />
             </div>
           )}
         </div>
