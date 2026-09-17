@@ -1,5 +1,9 @@
 # AGENTS Instructions
 
+## Tooling
+
+- Do NOT use Python scripts to read/write files in this repo. Use the file tools or shell-native commands (PowerShell/bash) instead.
+
 ## Frontend UI skill: mandatory consult-first rule
 
 For any task that changes UI in this repository (including forms, modals, drawers, CRUD screens, dashboards, tables, uploads, and management screens), you MUST:

@@ -13,9 +13,6 @@ interface KanbanColumnProps {
   stage: PipelineStage
   leads: Lead[]
   onEdit: (lead: Lead) => void
-  onConvert: (lead: Lead) => void
-  onViewDetails: (lead: Lead) => void
-  canConvert: (lead: Lead) => boolean
   onClick?: (lead: Lead) => void
   onGenerateSale?: (lead: Lead) => void
   generatingSaleId?: string | null
@@ -34,9 +31,12 @@ interface KanbanColumnProps {
   canManageStages?: boolean
   onEditTags?: (lead: Lead) => void
   isAdmin?: boolean
+  // Optional control rendered between the column header and the card list
+  // (e.g. the internal filter of the LEAD_VISIT column)
+  headerExtra?: React.ReactNode
 }
 
-const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onConvert, onViewDetails, canConvert, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onEditTags, isAdmin }) => {
+const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onEditTags, isAdmin, headerExtra }) => {
   const { setNodeRef, isOver } = useDroppable({
     id: stage.id,
   })
@@ -201,6 +201,12 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
         </div>
       </div>
 
+      {headerExtra && (
+        <div style={{ marginBottom: '12px' }}>
+          {headerExtra}
+        </div>
+      )}
+
       <div
         ref={setNodeRef}
         style={contentStyle}
@@ -211,9 +217,6 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
               key={lead.id}
               lead={lead}
               onEdit={onEdit}
-              onConvert={onConvert}
-              onViewDetails={onViewDetails}
-              canConvert={canConvert(lead)}
               onClick={onClick}
               onGenerateSale={onGenerateSale}
               generatingSaleId={generatingSaleId}

@@ -6,6 +6,7 @@ export interface FormSectionCardProps {
   title: string
   extra?: React.ReactNode
   color?: string
+  style?: React.CSSProperties
   children: React.ReactNode
 }
 
@@ -18,6 +19,7 @@ const FormSectionCard: React.FC<FormSectionCardProps> = ({
   title,
   extra,
   color,
+  style,
   children,
 }) => {
   const { token } = theme.useToken()
@@ -31,6 +33,7 @@ const FormSectionCard: React.FC<FormSectionCardProps> = ({
         border: `1px solid ${token.colorBorderSecondary}`,
         boxShadow: token.boxShadowTertiary,
         marginBottom: 16,
+        ...style,
       }}
       styles={{ body: { padding: 20 } }}
     >
@@ -40,7 +43,7 @@ const FormSectionCard: React.FC<FormSectionCardProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 12,
-          marginBottom: 18,
+          marginBottom: children ? 18 : 0,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>

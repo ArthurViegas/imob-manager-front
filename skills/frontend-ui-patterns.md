@@ -545,6 +545,16 @@ Cross-cutting infrastructure:
 - When to use: any form with 2+ boolean toggles that benefit from vertical listing (financial/preferences sections).
 - When not to use: a single isolated boolean field (use a plain `Form.Item` + `Switch` instead).
 
+### Shared entity-details content (`LeadDetailsContent`)
+- Purpose: keep two or more "view details" surfaces (e.g. Kanban card modal and Management table modal) visually identical by extracting the whole read-only details body into one component.
+- Location/reference implementation: `src/App/components/LeadDetailsContent/LeadDetailsContent.tsx`, consumed by `src/App/pages/Leads/LeadsKanban.tsx` and `src/App/pages/Management/Leads.tsx`.
+- Behavior:
+  - Receives the entity (`lead: Lead`) plus optional page-specific resolvers (e.g. `resolveBrokerName`); owns all section layout via `FormSectionCard` + `Row`/`Col`, including the restricted-contact banner.
+  - Dense grid conventions: 2-column rows for paired fields, 3-column (`md=8`) or 4-column (`md=6`) rows for short tag/date fields, always `xs={24}` so fields stack on narrow screens; two `FormSectionCard`s can sit side-by-side in one `Row` with `style={{ height: '100%', marginBottom: 0 }}` (the card accepts an optional `style` prop and collapses its header margin when `children` is empty — e.g. a Tags section with no tags renders title-only).
+  - Value formatting lives inside the component (`getLabelFromValue` + `leadConstants` options, `formatPhoneNumber`, `toTitleCase`, `dayjs` for `DD/MM/YYYY HH:mm`).
+- When to use: the same entity's details are shown in more than one place, or a details body is large enough to justify its own component.
+- When not to use: surfaces that intentionally show different field subsets per context — prefer a shared component with props/variants over duplicating bodies, but don't force unrelated detail views into one component.
+
 ### Single-entity "split square" pattern
 - Purpose: for screens managing a strictly-limited singleton (or very small, capped-count) resource per tenant (e.g. one WhatsApp instance per organization) that also has an inline "connect" flow (QR code, pairing code, etc.), replace the standard `DataTable` + `FloatingActionButton` combo — and any separate connect modal — with one large centered square block per entity, split in half: connection data/actions on one side, the live connect artifact (QR code) and confirmation on the other.
 - Location/reference implementation: `src/App/pages/Management/WhatsAppInstances.tsx`.
@@ -578,6 +588,35 @@ Cross-cutting infrastructure:
 - Behavior: returns a `disabled` menu item (keeps the dropdown open on click; inner spans set explicit `token.colorText`/`colorTextSecondary` so the disabled greying does not hurt readability) followed by a `divider`. Falls back to `Nenhuma função` when the stage has no function.
 - When to use: column-level option menus in kanban boards (Leads and Sales pipelines) — spread the returned items at the top of `menuItems`.
 - When not to use: menus unrelated to pipeline stages, or as a substitute for a real info section — it is a compact contextual hint only.
+
+### Stage-function gate modal (kanban drag interception)
+- Purpose: intercept a kanban drag-and-drop move when the target (or source) stage carries a semantic `requiredStageType.code` that requires extra data or a decision before the move completes.
+- Location/reference implementation: `src/App/components/modais/LeadVisitModal.tsx` (LEAD_VISIT entry/exit), plus the `LEAD_REQUIRES_UPDATE`/`LEAD_IN_ANALYSIS` interception that reuses `LeadFormModal` in `src/App/pages/Leads/LeadsKanban.tsx` (`handleDragEnd`).
+- Behavior:
+  - `handleDragEnd` returns the same-column early-exit **before** any stage-function checks, so reordering inside a column never opens a modal.
+  - The drop is parked in `pendingStageChange` state; the modal's submit calls `moveLeadToStage(leadId, targetStageId, payload)` and the optimistic update patches both `pipelineStageId` and the full `pipelineStage` object (plus any function-specific fields like `visitDoneAt`).
+  - Cancelling the modal clears `pendingStageChange` and the lead stays in its original column — the modal is a hard gate.
+  - A dedicated modal (not the full edit form) is used when the function needs focused input (e.g. visit scheduling with `DatePicker showTime`); the shared `LeadFormModal` is used when the function means "complete the lead data".
+  - Reuse the standard modal shell: `destroyOnHidden`, theme-aware `styles.content`, `Cancelar` + primary action, `useUiFeedback` for errors.
+- When to use: any new `RequiredStageType` code whose stage transition must collect data or confirmation from the user before persisting.
+- When not to use: purely visual stage flags (organizational functions) or transitions with no required input — let them move directly.
+
+### Kanban column internal filter
+- Purpose: let a single kanban column filter its own cards when a stage function produces meaningful sub-states (e.g. LEAD_VISIT → Agendadas vs Realizadas).
+- Location/reference implementation: `KanbanColumn` accepts an optional `headerExtra?: ReactNode` rendered between the header and the card list; `LeadsKanban` passes a `Segmented` (`Todas`/`Agendadas`/`Realizadas`) only for stages whose `requiredStageType.code` matches, and applies the filter inside the `leadsByStage` memo.
+- Behavior: filter state lives in the page (not the column); filtering happens before cards reach the column so `leadCount` and rendering stay consistent; the column itself stays generic.
+- When to use: a stage function that splits its cards into distinct subsets worth isolating.
+- When not to use: global filters (they belong in the page header) or columns where every card shares the same sub-state — an always-on segmented control would be noise.
+
+### Lead acceptance countdown + expired card state
+- Purpose: render a lead's acceptance window (`lead.expiresAt`) as human-readable time and flag expired cards visually.
+- Location/reference implementation: `src/utils/leadTime.ts` (`formatTimeAmountShort` → `2d 5h` / `4h 23min` / `12min 34s` / `45s`, `formatTimeAmountLong` → pt-BR phrases like `2 dias e 5 horas`); consumed by `src/App/components/LeadCountdown/LeadAcceptanceCountdown.tsx`; expired border in `src/App/components/LeadCard/LeadCard.tsx`.
+- Behavior:
+  - The pill never renders negative time — once `expiresAt` passes it shows `Expirado` in the red tone and wraps itself in a `Tooltip` (`Expirado há {formatTimeAmountLong(...)}`).
+  - The countdown keeps its own 1s interval; it reports flips upward via the optional `onExpiredChange` callback so the parent card can paint a red border (`rgba(248, 113, 113, 0.7)`) without running a second interval. Gate the border on the countdown being visible (`shouldShowCountdown`) so a stale flag cannot persist after the pill unmounts.
+  - Parents lazy-init their expired state from `expiresAt` so an already-expired lead renders red on first paint.
+- When to use: any lead-time display (acceptance windows, SLAs) — reuse `leadTime.ts` instead of hand-rolling `MM:SS` math.
+- When not to use: static timestamps (created/updated dates) — keep `dayjs(...).fromNow()`/`format` for those; the helper is for durations, not absolute dates.
 
 ---
 

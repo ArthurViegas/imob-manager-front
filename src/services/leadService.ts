@@ -6,6 +6,39 @@ export const getLeads = async (): Promise<Lead[]> => {
   return data
 }
 
+export const getAnalysisLeads = async (assignedBrokerId?: string): Promise<Lead[]> => {
+  const { data } = await api.get<Lead[]>('/leads/analysis', {
+    params: assignedBrokerId ? { assignedBrokerId } : undefined,
+  })
+  return data
+}
+
+export interface UpdateLeadPdvPayload {
+  name: string
+  notes?: string
+  assignedBrokerId?: string | null
+  tagIds: string[]
+  gender?: string
+  ageRange?: string
+  city?: string
+  incomeRange?: string
+  employmentType?: string
+  leadOrigin?: string
+  vgv?: string
+  analysisNotes?: string
+  analysisReferenceDate?: string | null
+  builderName?: string
+  projectName?: string
+  cca?: string
+  visitScheduled: boolean
+  visitDate?: string
+}
+
+export const updateLeadPdv = async (id: string, body: UpdateLeadPdvPayload): Promise<Lead> => {
+  const { data } = await api.put<Lead>(`/leads/${id}/analysis-workspace`, body)
+  return data
+}
+
 export const getLeadById = async (id: string): Promise<Lead> => {
   const { data } = await api.get<Lead>(`/leads/${id}`)
   return data
@@ -25,18 +58,27 @@ export const deleteLead = async (id: string): Promise<void> => {
   await api.delete(`/leads/${id}`)
 }
 
-export const convertLeadToCustomer = async (id: string): Promise<any> => {
-  const { data } = await api.post(`/leads/${id}/convert`)
-  return data
-}
-
 export const updateLeadStatus = async (id: string, status: LeadStatus): Promise<Lead> => {
   const { data } = await api.patch<Lead>(`/leads/${id}/status`, { status })
   return data
 }
 
-export const moveLeadToStage = async (id: string, pipelineStageId: string): Promise<Lead> => {
-  const { data } = await api.patch<Lead>(`/leads/${id}/stage`, { pipelineStageId })
+export interface MoveLeadToStageVisitPayload {
+  // Scheduled appointment date/time when entering a LEAD_VISIT stage (Case 1)
+  visitScheduledFor?: string
+  // Performed date/time when entering with an already-done visit (Case 2)
+  // or when exiting a visit stage confirming the visit happened
+  visitDoneAt?: string
+  // Exit confirmation that the scheduled visit did not happen
+  visitNotPerformed?: boolean
+}
+
+export const moveLeadToStage = async (
+  id: string,
+  pipelineStageId: string,
+  visit?: MoveLeadToStageVisitPayload,
+): Promise<Lead> => {
+  const { data } = await api.patch<Lead>(`/leads/${id}/stage`, { pipelineStageId, ...visit })
   return data
 }
 
@@ -85,11 +127,13 @@ export interface UpdateLeadAnalysisDTO {
   analysisStatus?: number
   vgv?: string
   analysisNotes?: string
+  analysisReferenceDate?: string
   builderName?: string
   projectName?: string
   cca?: string
   visitScheduled: boolean
   visitDate?: string
+  visitDoneAt?: string
 }
 
 export const updateLeadAnalysis = async (id: string, body: UpdateLeadAnalysisDTO): Promise<Lead> => {

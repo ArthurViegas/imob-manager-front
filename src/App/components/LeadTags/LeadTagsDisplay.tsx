@@ -25,7 +25,7 @@ const LeadTagsDisplay: React.FC<LeadTagsDisplayProps> = ({ tags, maxVisible = 3,
 
   return (
     <div
-      style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}
+      style={{ display: 'flex', flexWrap: 'nowrap', gap: '4px', alignItems: 'center', overflow: 'hidden', minWidth: 0, flex: 1 }}
       onClick={onClick}
     >
       {visibleTags.map((tag) => (
@@ -39,6 +39,11 @@ const LeadTagsDisplay: React.FC<LeadTagsDisplayProps> = ({ tags, maxVisible = 3,
             lineHeight: size === 'small' ? '18px' : '20px',
             borderRadius: '4px',
             fontWeight: 500,
+            flexShrink: 1,
+            minWidth: 0,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
           }}
           title={tag.description}
         >
@@ -55,6 +60,7 @@ const LeadTagsDisplay: React.FC<LeadTagsDisplayProps> = ({ tags, maxVisible = 3,
               lineHeight: size === 'small' ? '18px' : '20px',
               borderRadius: '4px',
               fontWeight: 500,
+              flexShrink: 0,
             }}
           >
             +{hiddenTags.length}
