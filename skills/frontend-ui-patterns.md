@@ -618,6 +618,18 @@ Cross-cutting infrastructure:
 - When to use: any lead-time display (acceptance windows, SLAs) — reuse `leadTime.ts` instead of hand-rolling `MM:SS` math.
 - When not to use: static timestamps (created/updated dates) — keep `dayjs(...).fromNow()`/`format` for those; the helper is for durations, not absolute dates.
 
+### Shared create/edit form modal
+- Purpose: reuse one complete entity form for both "create" and "edit" flows instead of maintaining a simplified create variant.
+- Location/reference implementation: `src/App/components/modais/LeadFormModal.tsx` — `isCreate = !initialValues?.id` switches title (`Novo Lead`/`Editar Lead`), submit label (`Criar`/`Salvar`), and the save branch (`createLead` vs. `updateLead` + `updateLeadAnalysis` + `assignBroker`). Mounted from `LeadsKanban` and `Management/Leads` as a dedicated instance (`createModalOpen`), separate from the edit instance.
+- Behavior:
+  - Create-only fields are conditionally rendered (e.g. `source` select); shared fields keep the same layout in both modes.
+  - Non-form state must be reset when opening without `initialValues` (e.g. `draftBrokerId`), since `destroyOnClose` only resets `Form` fields.
+  - Role-aware bits stay client-side only as hints — the API re-enforces them (broker is force-self-assigned server-side; the broker picker simply isn't rendered for non-admins).
+  - If an existing modal instance's `onSaved` carries extra workflow logic (e.g. the kanban edit modal completes a `pendingStageChange`), mount a **separate instance** for creation — do not overload one instance with divergent submit semantics.
+  - Create payloads use an explicit `CreateXPayload` interface (no server-managed fields like `pipelineStageId`/`organizationId`/`status`), not `Omit<Entity, 'id'>` — prevents invalid binds and accidental privilege fields.
+- When to use: restoring or adding entity creation where a full-featured edit form already exists.
+- When not to use: create flows that collect only 2–3 trivial fields (a lightweight inline form may be cheaper) or entities whose create semantics differ fundamentally from edit (e.g. multi-step wizards).
+
 ---
 
 ## Screens to migrate to this design system
