@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Button, Modal, Input, Tooltip, Space, Typography, Select, theme, Tag } from 'antd'
+import { Button, Modal, Input, Tooltip, Space, Typography, Select, DatePicker, theme, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { EditOutlined, ReloadOutlined, SearchOutlined, EyeOutlined } from '@ant-design/icons'
 import { getLeads, setLeadTags } from '../../../services/leadService'
@@ -12,7 +12,9 @@ import type { PipelineStage } from '../../../types/pipelineStage'
 import { PipelineType } from '../../../types/pipelineType'
 import {
   Lead,
+  LeadSource,
   LeadStatus,
+  LEAD_SOURCE_LABELS,
   LEAD_STATUS_COLORS,
   canViewLeadContact,
 } from '../../../types/lead'
@@ -25,8 +27,9 @@ import LeadDetailsContent from '../../components/LeadDetailsContent'
 import LeadFormModal from '../../components/modais/LeadFormModal'
 import LeadTagsDisplay, { LeadTagsEmptyState } from '../../components/LeadTags/LeadTagsDisplay'
 import LeadTagsModal from '../../components/modais/LeadTagsModal'
-import dayjs from 'dayjs'
+import dayjs, { type Dayjs } from 'dayjs'
 import { toTitleCase } from '../../common/helpers'
+import type { EntryPeriodFilter } from '../../../types/dateFilter'
 
 const { Text } = Typography
 const { Option } = Select
@@ -42,9 +45,11 @@ const LeadsManagement: React.FC = () => {
   const [loading, setLoading] = useState(false)
   const [editingLead, setEditingLead] = useState<Lead | null>(null)
   const [editModalOpen, setEditModalOpen] = useState(false)
+  const [createModalOpen, setCreateModalOpen] = useState(false)
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [searchValue, setSearchValue] = useState('')
+  const [sourceFilter, setSourceFilter] = useState<LeadSource | null>(null)
   const [statusFilter, setStatusFilter] = useState<string>('')
   const [sortValue, setSortValue] = useState<string>('')
   const [tagFilter, setTagFilter] = useState<string[]>([])
@@ -53,6 +58,7 @@ const LeadsManagement: React.FC = () => {
   const [leadForTags, setLeadForTags] = useState<Lead | null>(null)
   const [savingLeadTags, setSavingLeadTags] = useState(false)
   const [brokerFilter, setBrokerFilter] = useState<string[]>([])
+  const [entryPeriod, setEntryPeriod] = useState<EntryPeriodFilter | undefined>()
   const [brokers, setBrokers] = useState<User[]>([])
   const [stages, setStages] = useState<PipelineStage[]>([])
   const [pageSize, setPageSize] = useState(10)
@@ -61,7 +67,7 @@ const LeadsManagement: React.FC = () => {
     const fetchLeads = async () => {
       setLoading(true)
       try {
-        const data = await getLeads()
+        const data = await getLeads(entryPeriod)
         setLeads(data)
       } catch {
         ui.error('Erro ao carregar leads')
@@ -119,7 +125,7 @@ const LeadsManagement: React.FC = () => {
   const handleLeadSaved = async () => {
     setEditModalOpen(false)
     setEditingLead(null)
-    const data = await getLeads()
+    const data = await getLeads(entryPeriod)
     setLeads(data)
   }
 
@@ -136,7 +142,7 @@ const LeadsManagement: React.FC = () => {
       ui.success('Tags atualizadas com sucesso')
       setTagsModalOpen(false)
       setLeadForTags(null)
-      const data = await getLeads()
+      const data = await getLeads(entryPeriod)
       setLeads(data)
     } catch {
       ui.error('Erro ao atualizar as tags do lead')
@@ -145,10 +151,10 @@ const LeadsManagement: React.FC = () => {
     }
   }
 
-  const handleRefresh = async () => {
+  const handleRefresh = async (period: EntryPeriodFilter | undefined = entryPeriod) => {
     setLoading(true)
     try {
-      const data = await getLeads()
+      const data = await getLeads(period)
       setLeads(data)
     } catch {
       ui.error('Erro ao atualizar leads')
@@ -159,10 +165,28 @@ const LeadsManagement: React.FC = () => {
 
   const handleClearFilters = () => {
     setSearchValue('')
+    setSourceFilter(null)
     setStatusFilter('')
     setSortValue('')
     setTagFilter([])
     setBrokerFilter([])
+    setEntryPeriod(undefined)
+    void handleRefresh({})
+  }
+
+  const handleEntryPeriodChange = (dates: [Dayjs | null, Dayjs | null] | null) => {
+    if (dates?.[0] && dates[1]) {
+      const period = {
+        startDate: dates[0].startOf('day').toISOString(),
+        endDate: dates[1].endOf('day').toISOString(),
+      }
+      setEntryPeriod(period)
+      void handleRefresh(period)
+      return
+    }
+
+    setEntryPeriod(undefined)
+    void handleRefresh({})
   }
 
   const getFilteredLeads = () => {
@@ -175,6 +199,10 @@ const LeadsManagement: React.FC = () => {
           (l.name && l.name.toLowerCase().includes(searchLower)) ||
           (l.email && l.email.toLowerCase().includes(searchLower))
       )
+    }
+
+    if (sourceFilter !== null) {
+      filtered = filtered.filter((l) => l.source === sourceFilter)
     }
 
     if (tagFilter.length > 0) {
@@ -322,7 +350,10 @@ const LeadsManagement: React.FC = () => {
 
   return (
     <>
-      <PageHeader />
+      <PageHeader
+        actionLabel="Novo Lead"
+        onActionClick={() => setCreateModalOpen(true)}
+      />
 
       <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '24px' }}>
         <Input
@@ -337,6 +368,28 @@ const LeadsManagement: React.FC = () => {
             border: `1px solid ${token.colorBorderSecondary}`,
           }}
         />
+
+        <DatePicker.RangePicker
+          value={entryPeriod ? [dayjs(entryPeriod.startDate), dayjs(entryPeriod.endDate)] : null}
+          onChange={handleEntryPeriodChange}
+          format="DD/MM/YYYY"
+          placeholder={['Data inicial', 'Data final']}
+          style={{ width: 250 }}
+        />
+
+        <Select
+          placeholder="Origem"
+          value={sourceFilter ?? undefined}
+          onChange={(value) => setSourceFilter(value as LeadSource | null)}
+          allowClear
+          style={{ width: 160 }}
+        >
+          {Object.entries(LEAD_SOURCE_LABELS).map(([value, label]) => (
+            <Option key={value} value={Number(value)}>
+              {label}
+            </Option>
+          ))}
+        </Select>
 
         <Select
           mode="multiple"
@@ -414,7 +467,7 @@ const LeadsManagement: React.FC = () => {
 
         <Button
           icon={<ReloadOutlined />}
-          onClick={handleRefresh}
+          onClick={() => void handleRefresh()}
           style={{
             borderColor: token.colorBorderSecondary,
             color: token.colorTextSecondary,
@@ -437,7 +490,9 @@ const LeadsManagement: React.FC = () => {
       {filteredLeads.length === 0 && !loading ? (
         <EmptyState
           title="Nenhum lead encontrado"
-          description="Comece importando seus primeiros leads."
+          description="Comece criando seu primeiro lead."
+          actionLabel="Novo Lead"
+          onActionClick={() => setCreateModalOpen(true)}
         />
       ) : (
         <DataTable<Lead>
@@ -518,6 +573,16 @@ const LeadsManagement: React.FC = () => {
         }}
         onSaved={handleLeadSaved}
         initialValues={editingLead || undefined}
+      />
+
+      <LeadFormModal
+        open={createModalOpen}
+        onCancel={() => setCreateModalOpen(false)}
+        onSaved={async () => {
+          setCreateModalOpen(false)
+          const data = await getLeads(entryPeriod)
+          setLeads(data)
+        }}
       />
 
       <LeadTagsModal

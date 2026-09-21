@@ -13,17 +13,15 @@ import {
 import { User as UserIcon, Briefcase, CurrencyDollar, Building, House } from '@phosphor-icons/react'
 import dayjs from 'dayjs'
 import InputMoney from '../../components/inputs/inputMoney/InputMoney'
-import { Lead, LeadStatus } from '../../../types/lead'
+import { Lead, LeadSource, LEAD_SOURCE_LABELS } from '../../../types/lead'
 import {
   GENDER_OPTIONS,
-  AGE_RANGE_OPTIONS,
   CITY_OPTIONS,
-  INCOME_RANGE_OPTIONS,
   EMPLOYMENT_TYPE_OPTIONS,
   LEAD_ORIGIN_OPTIONS,
   CCA_OPTIONS,
 } from '../../../constants/leadConstants'
-import { updateLeadAnalysis, UpdateLeadAnalysisDTO, updateLead, assignBroker } from '../../../services/leadService'
+import { updateLeadAnalysis, UpdateLeadAnalysisDTO, updateLead, assignBroker, createLead } from '../../../services/leadService'
 import { getCompanies, type Company } from '../../../services/companyService'
 import { getProperties, type Property } from '../../../services/propertyService'
 import { getUsers } from '../../../services/userService'
@@ -56,20 +54,22 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
 
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const isDark = mode === 'dark'
+  const isCreate = !initialValues?.id
   // Sensitive contact/personal fields are disabled when the API masked them
   // (lead not accepted by the current broker). The API also rejects writes (403).
   const contactRestricted = !isAdmin && initialValues?.contactInfoRestricted === true
 
   const formInitialValues = useMemo(() => {
-    if (!initialValues) return {}
+    if (!initialValues) return { source: LeadSource.Manual, leadOrigin: 'MANUAL' }
     return {
       name: initialValues.name,
       email: initialValues.email,
       phoneNumber: initialValues.phoneNumber,
+      notes: initialValues.notes,
       gender: initialValues.gender,
-      ageRange: initialValues.ageRange,
+      birthDate: initialValues.birthDate ? dayjs(initialValues.birthDate) : undefined,
       city: initialValues.city,
-      incomeRange: initialValues.incomeRange,
+      monthlyIncome: initialValues.monthlyIncome,
       employmentType: initialValues.employmentType,
       leadOrigin: initialValues.leadOrigin,
       vgv: parseCurrencyToNumber(initialValues.vgv),
@@ -95,10 +95,11 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         name: initialValues.name,
         email: initialValues.email,
         phoneNumber: initialValues.phoneNumber,
+        notes: initialValues.notes,
         gender: initialValues.gender,
-        ageRange: initialValues.ageRange,
+        birthDate: initialValues.birthDate ? dayjs(initialValues.birthDate) : undefined,
         city: initialValues.city,
-        incomeRange: initialValues.incomeRange,
+        monthlyIncome: initialValues.monthlyIncome,
         employmentType: initialValues.employmentType,
         leadOrigin: initialValues.leadOrigin,
         vgv: parseCurrencyToNumber(initialValues.vgv),
@@ -112,6 +113,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         visitDoneAt: initialValues.visitDoneAt ? dayjs(initialValues.visitDoneAt) : undefined,
       })
       setDraftBrokerId(initialValues.assignedBrokerId)
+    } else if (open) {
+      setDraftBrokerId(undefined)
+      setSelectedCompanyId(null)
     }
   }, [open, initialValues, form])
 
@@ -169,7 +173,34 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
       setLoading(true)
 
       if (!initialValues?.id) {
-        throw new Error('Lead ID is required')
+        const created = await createLead({
+          name: values.name,
+          phoneNumber: values.phoneNumber,
+          email: values.email,
+          source: LeadSource.Manual,
+          notes: values.notes,
+          assignedBrokerId: isAdmin ? draftBrokerId : undefined,
+          gender: values.gender,
+          birthDate: values.birthDate ? values.birthDate.toISOString() : undefined,
+          city: values.city,
+          monthlyIncome: values.monthlyIncome,
+          employmentType: values.employmentType,
+          leadOrigin: 'MANUAL',
+          vgv: values.vgv ? values.vgv.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : undefined,
+          analysisNotes: values.analysisNotes,
+          analysisReferenceDate: values.analysisReferenceDate ? values.analysisReferenceDate.toISOString() : undefined,
+          builderName: values.builderName,
+          projectName: values.projectName,
+          cca: values.cca,
+          visitScheduled: values.visitScheduled || false,
+          visitDate: values.visitDate ? values.visitDate.toISOString() : undefined,
+          visitDoneAt: values.visitDoneAt ? values.visitDoneAt.toISOString() : undefined,
+        })
+
+        ui.success('Lead criado com sucesso')
+        onSaved?.(created)
+        onCancel()
+        return
       }
 
       // Update basic lead fields. The PUT replaces the whole entity server-side,
@@ -179,14 +210,15 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         name: values.name,
         email: values.email,
         phoneNumber: values.phoneNumber,
+        notes: values.notes,
       })
 
       // Update analysis fields
       const analysisPayload: UpdateLeadAnalysisDTO = {
         gender: values.gender,
-        ageRange: values.ageRange,
+        birthDate: values.birthDate ? values.birthDate.toISOString() : undefined,
         city: values.city,
-        incomeRange: values.incomeRange,
+        monthlyIncome: values.monthlyIncome,
         employmentType: values.employmentType,
         leadOrigin: values.leadOrigin,
         vgv: values.vgv ? values.vgv.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : undefined,
@@ -222,7 +254,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
 
   return (
     <Modal
-      title="Editar Lead"
+      title={isCreate ? 'Novo Lead' : 'Editar Lead'}
       open={open}
       onCancel={onCancel}
       width={800}
@@ -232,7 +264,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           Cancelar
         </Button>,
         <Button key="submit" type="primary" loading={loading} onClick={handleSave} disabled={contactRestricted} title={contactRestricted ? 'Dados de contato restritos até o aceite do lead' : undefined}>
-          Salvar
+          {isCreate ? 'Criar' : 'Salvar'}
         </Button>,
       ]}
       style={{ maxHeight: '90vh' }}
@@ -297,18 +329,18 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
 
           <Row gutter={16}>
             <Col xs={24} md={12}>
-              <Form.Item name="ageRange" label="Faixa Etária" style={{ marginBottom: 0 }}>
-                <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
-                  {AGE_RANGE_OPTIONS.map((option) => (
-                    <Select.Option key={option.value} value={option.value}>
-                      {option.label}
-                    </Select.Option>
-                  ))}
-                </Select>
+              <Form.Item name="birthDate" label="Data de nascimento" style={{ marginBottom: 0 }}>
+                <DatePicker
+                  format="DD/MM/YYYY"
+                  placeholder="Selecione"
+                  disabled={contactRestricted}
+                  disabledDate={(current) => current.isAfter(dayjs(), 'day')}
+                  style={{ width: '100%' }}
+                />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
-              <Form.Item name="city" label="Cidade" style={{ marginBottom: 0 }}>
+              <Form.Item name="city" label="Cidade">
                 <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
                   {CITY_OPTIONS.map((option) => (
                     <Select.Option key={option.value} value={option.value}>
@@ -316,6 +348,14 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
                     </Select.Option>
                   ))}
                 </Select>
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Row gutter={16}>
+            <Col span={24}>
+              <Form.Item name="notes" label="Observações do Lead" style={{ marginBottom: 0 }}>
+                <Input.TextArea rows={2} placeholder="Anotações gerais sobre o lead" disabled={contactRestricted} />
               </Form.Item>
             </Col>
           </Row>
@@ -353,6 +393,12 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           </FormSectionCard>
         )}
 
+        {!isAdmin && isCreate && (
+          <div style={{ marginBottom: 16, padding: '8px 12px', borderRadius: 8, background: 'rgba(24, 144, 255, 0.08)', border: '1px solid rgba(24, 144, 255, 0.25)', fontSize: 13 }}>
+            O lead será criado e atribuído a você.
+          </div>
+        )}
+
         <Row gutter={16} style={{ marginBottom: 16 }}>
           <Col xs={24} md={12}>
             <FormSectionCard
@@ -363,14 +409,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
             >
               <Row gutter={16}>
                 <Col xs={24} md={12}>
-                  <Form.Item name="incomeRange" label="Renda" style={{ marginBottom: 0 }}>
-                    <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
-                      {INCOME_RANGE_OPTIONS.map((option) => (
-                        <Select.Option key={option.value} value={option.value}>
-                          {option.label}
-                        </Select.Option>
-                      ))}
-                    </Select>
+                  <Form.Item name="monthlyIncome" label="Renda mensal" style={{ marginBottom: 0 }}>
+                    <InputMoney disabled={contactRestricted} />
                   </Form.Item>
                 </Col>
                 <Col xs={24} md={12}>
@@ -425,6 +465,19 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
                     <DatePicker format="DD/MM/YYYY" placeholder="Selecione" style={{ width: '100%' }} />
                   </Form.Item>
                 </Col>
+                {isCreate && (
+                  <Col xs={24} md={12}>
+                    <Form.Item name="source" label="Fonte do Lead">
+                      <Select placeholder="Selecione">
+                        {Object.entries(LEAD_SOURCE_LABELS).map(([value, label]) => (
+                          <Select.Option key={value} value={parseInt(value)}>
+                            {label}
+                          </Select.Option>
+                        ))}
+                      </Select>
+                    </Form.Item>
+                  </Col>
+                )}
               </Row>
 
               <Row gutter={16}>

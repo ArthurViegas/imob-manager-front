@@ -1,8 +1,11 @@
 import api from './api'
-import { Lead, LeadStatus } from '../types/lead'
+import { Lead, LeadSource, LeadStatus } from '../types/lead'
+import type { EntryPeriodFilter } from '../types/dateFilter'
 
-export const getLeads = async (): Promise<Lead[]> => {
-  const { data } = await api.get<Lead[]>('/leads')
+export const getLeads = async (period?: EntryPeriodFilter): Promise<Lead[]> => {
+  const { data } = await api.get<Lead[]>('/leads', {
+    params: period?.startDate || period?.endDate ? period : undefined,
+  })
   return data
 }
 
@@ -19,9 +22,9 @@ export interface UpdateLeadPdvPayload {
   assignedBrokerId?: string | null
   tagIds: string[]
   gender?: string
-  ageRange?: string
+  birthDate?: string | null
   city?: string
-  incomeRange?: string
+  monthlyIncome?: number | null
   employmentType?: string
   leadOrigin?: string
   vgv?: string
@@ -44,7 +47,37 @@ export const getLeadById = async (id: string): Promise<Lead> => {
   return data
 }
 
-export const createLead = async (lead: Omit<Lead, 'id' | 'createdAt' | 'updatedAt'>): Promise<Lead> => {
+// Manual lead creation payload: server-managed fields (id, organizationId,
+// status, pipelineStageId, sale/customer links, external/dedup fields) are
+// never sent — the API resolves them. `assignedBrokerId` is only honored
+// for ADMIN users; brokers are always self-assigned server-side.
+export interface CreateLeadPayload {
+  name: string
+  phoneNumber?: string
+  email?: string
+  source: LeadSource
+  notes?: string
+  assignedBrokerId?: string
+  gender?: string
+  birthDate?: string | null
+  city?: string
+  monthlyIncome?: number | null
+  employmentType?: string
+  leadOrigin?: string
+  analysisStatus?: string
+  vgv?: string
+  analysisNotes?: string
+  analysisReferenceDate?: string
+  builderName?: string
+  projectName?: string
+  brokerName?: string
+  cca?: string
+  visitScheduled?: boolean
+  visitDate?: string
+  visitDoneAt?: string
+}
+
+export const createLead = async (lead: CreateLeadPayload): Promise<Lead> => {
   const { data } = await api.post<Lead>('/leads', lead)
   return data
 }
@@ -118,11 +151,11 @@ export const generateSaleFromLead = async (id: string, body: GenerateSaleDTO): P
 }
 
 export interface UpdateLeadAnalysisDTO {
-  gender?: number
-  ageRange?: number
-  city?: number
-  incomeRange?: number
-  employmentType?: number
+  gender?: string
+  birthDate?: string | null
+  city?: string
+  monthlyIncome?: number | null
+  employmentType?: string
   leadOrigin?: number
   analysisStatus?: number
   vgv?: string

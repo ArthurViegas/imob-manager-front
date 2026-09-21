@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors, useDroppable } from '@dnd-kit/core'
 import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { Input, Select, Button, Modal, Descriptions, Tag, Spin, theme, Dropdown, Tooltip, type MenuProps, Row, Col, Typography } from 'antd'
+import { Input, Select, Button, Modal, Descriptions, Tag, Spin, theme, Dropdown, Tooltip, DatePicker, type MenuProps, Row, Col, Typography } from 'antd'
 import { MagnifyingGlass, Funnel, Plus, DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, User, Building, Calculator, FileText, Tag as TagIcon } from '@phosphor-icons/react'
 import { Sale } from '../../../types/sale'
 import { PipelineStage } from '../../../types/pipelineStage'
@@ -18,11 +18,12 @@ import RequiredStageTypeFormModal from '../../components/modais/RequiredStageTyp
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
+import type { EntryPeriodFilter } from '../../../types/dateFilter'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import { formatCurrency } from '../../../utils/formatters'
 import { CommissionCalculator } from '../../../utils/commissionCalculator'
 import FormSectionCard from '../../components/forms/FormSectionCard'
-import dayjs from 'dayjs'
+import dayjs, { type Dayjs } from 'dayjs'
 import 'dayjs/locale/pt-br'
 
 dayjs.locale('pt-br')
@@ -80,6 +81,7 @@ const SalesKanban: React.FC = () => {
   const [propertyFilter, setPropertyFilter] = useState<string>('')
   const [brokerFilter, setBrokerFilter] = useState<string>('')
   const [statusFilter, setStatusFilter] = useState<string | null>(null)
+  const [entryPeriod, setEntryPeriod] = useState<EntryPeriodFilter | undefined>()
   const [activeId, setActiveId] = useState<string | null>(null)
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null)
@@ -106,6 +108,8 @@ const SalesKanban: React.FC = () => {
   isDraggingRef.current = !!activeId
   const salesRef = useRef<Sale[]>(sales)
   salesRef.current = sales
+  const entryPeriodRef = useRef<EntryPeriodFilter | undefined>(entryPeriod)
+  entryPeriodRef.current = entryPeriod
 
   const filteredSales = useMemo(() => {
     return sales.filter((sale) => {
@@ -149,10 +153,10 @@ const SalesKanban: React.FC = () => {
     return grouped
   }, [filteredSales, stages])
 
-  const loadSales = async () => {
+  const loadSales = async (period: EntryPeriodFilter | undefined = entryPeriod) => {
     setLoading(true)
     try {
-      const data = await getSales()
+      const data = await getSales(period)
       setSales(data)
     } catch (error) {
       ui.error('Erro ao carregar vendas')
@@ -161,9 +165,24 @@ const SalesKanban: React.FC = () => {
     }
   }
 
+  const handleEntryPeriodChange = (dates: [Dayjs | null, Dayjs | null] | null) => {
+    if (dates?.[0] && dates[1]) {
+      const period = {
+        startDate: dates[0].startOf('day').toISOString(),
+        endDate: dates[1].endOf('day').toISOString(),
+      }
+      setEntryPeriod(period)
+      void loadSales(period)
+      return
+    }
+
+    setEntryPeriod(undefined)
+    void loadSales({})
+  }
+
   const refreshSalesSilently = async () => {
     try {
-      const data = await getSales()
+      const data = await getSales(entryPeriodRef.current)
       const currentIds = new Set(salesRef.current.map((s) => s.id))
       const newSales = data.filter((s) => !currentIds.has(s.id))
 
@@ -583,6 +602,14 @@ const SalesKanban: React.FC = () => {
             style={inputStyle}
           />
 
+          <DatePicker.RangePicker
+            value={entryPeriod ? [dayjs(entryPeriod.startDate), dayjs(entryPeriod.endDate)] : null}
+            onChange={handleEntryPeriodChange}
+            format="DD/MM/YYYY"
+            placeholder={['Data inicial', 'Data final']}
+            style={{ ...inputStyle, width: 250 }}
+          />
+
           <Input
             placeholder="Filtrar por cliente"
             value={customerFilter}
@@ -628,6 +655,8 @@ const SalesKanban: React.FC = () => {
               setPropertyFilter('')
               setBrokerFilter('')
               setStatusFilter(null)
+              setEntryPeriod(undefined)
+              void loadSales({})
             }}
             style={buttonStyle}
           >

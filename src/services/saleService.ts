@@ -1,12 +1,15 @@
 import api from './api'
 import { Sale } from '../types/sale'
+import type { EntryPeriodFilter } from '../types/dateFilter'
 
 export interface UpdateSaleStatusDTO {
   pipelineStageId: string
 }
 
-export const getSales = async (): Promise<Sale[]> => {
-  const response = await api.get('/Sales')
+export const getSales = async (period?: EntryPeriodFilter): Promise<Sale[]> => {
+  const response = await api.get<Sale[]>('/Sales', {
+    params: period?.startDate || period?.endDate ? period : undefined,
+  })
   return response.data
 }
 

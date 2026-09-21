@@ -11,6 +11,7 @@ export enum LeadSource {
   WalkIn = 5,
   WhatsApp = 6,
   Other = 7,
+  Manual = 8,
 }
 
 export enum LeadStatus {
@@ -53,12 +54,12 @@ export interface Lead {
   updatedAt?: string
   organizationId?: string
   contactInfoRestricted?: boolean
-  // Personal Information - stored as strings to preserve original values
+  // Personal Information
   gender?: string
-  ageRange?: string
+  birthDate?: string
   city?: string
-  // Financial Information - stored as strings to preserve original values
-  incomeRange?: string
+  // Financial Information
+  monthlyIncome?: number
   employmentType?: string
   // Origin and Analysis Information - stored as strings to preserve original values
   leadOrigin?: string
@@ -112,6 +113,7 @@ export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
   [LeadSource.WalkIn]: 'Visita ao escritório',
   [LeadSource.WhatsApp]: 'WhatsApp',
   [LeadSource.Other]: 'Outro',
+  [LeadSource.Manual]: 'Manual',
 }
 
 // When the source couldn't be mapped to a known LeadSource (Other/Unknown),

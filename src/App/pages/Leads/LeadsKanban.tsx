@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react'
+import dayjs, { type Dayjs } from 'dayjs'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
-import { Input, Select, Button, Modal, Spin, theme, Tooltip, Segmented } from 'antd'
+import { Input, Select, Button, Modal, Spin, theme, Tooltip, Segmented, DatePicker } from 'antd'
 import { MagnifyingGlass, Funnel, Plus, Tag as TagIcon } from '@phosphor-icons/react'
 import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_LABELS, canViewLeadContact } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
@@ -15,6 +16,7 @@ import { getProperties, Property } from '../../../services/propertyService'
 import { getTags, createTag, updateTag, deleteTag } from '../../../services/tagService'
 import type { Tag as TagModel } from '../../../types/tag'
 import { ProfileType, type User } from '../../../types/auth'
+import type { EntryPeriodFilter } from '../../../types/dateFilter'
 import KanbanColumn from '../../components/KanbanColumn/KanbanColumn'
 import LeadCard from '../../components/LeadCard/LeadCard'
 import LeadFormModal from '../../components/modais/LeadFormModal'
@@ -39,12 +41,14 @@ const LeadsKanban: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('')
   const [sourceFilter, setSourceFilter] = useState<LeadSource | null>(null)
   const [brokerFilter, setBrokerFilter] = useState<string | null>(null)
+  const [entryPeriod, setEntryPeriod] = useState<EntryPeriodFilter | undefined>()
   const [brokers, setBrokers] = useState<User[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [editingLead, setEditingLead] = useState<Lead | null>(null)
+  const [createModalOpen, setCreateModalOpen] = useState(false)
   const [generateSaleModalOpen, setGenerateSaleModalOpen] = useState(false)
   const [generatingSale, setGeneratingSale] = useState(false)
   const [acceptingLeadId, setAcceptingLeadId] = useState<string | null>(null)
@@ -86,6 +90,8 @@ const LeadsKanban: React.FC = () => {
   isDraggingRef.current = !!activeId
   const leadsRef = useRef<Lead[]>(leads)
   leadsRef.current = leads
+  const entryPeriodRef = useRef<EntryPeriodFilter | undefined>(entryPeriod)
+  entryPeriodRef.current = entryPeriod
 
   const filteredLeads = useMemo(() => {
     return leads.filter((lead) => {
@@ -244,10 +250,10 @@ const LeadsKanban: React.FC = () => {
     return grouped
   }, [filteredLeads, stages, orphanStage, visitFilter])
 
-  const loadLeads = async () => {
+  const loadLeads = async (period: EntryPeriodFilter | undefined = entryPeriod) => {
     setLoading(true)
     try {
-      const data = await getLeads()
+      const data = await getLeads(period)
       setLeads(data)
     } catch (error) {
       ui.error('Erro ao carregar leads')
@@ -256,9 +262,24 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
+  const handleEntryPeriodChange = (dates: [Dayjs | null, Dayjs | null] | null) => {
+    if (dates?.[0] && dates[1]) {
+      const period = {
+        startDate: dates[0].startOf('day').toISOString(),
+        endDate: dates[1].endOf('day').toISOString(),
+      }
+      setEntryPeriod(period)
+      void loadLeads(period)
+      return
+    }
+
+    setEntryPeriod(undefined)
+    void loadLeads({})
+  }
+
   const refreshLeadsSilently = async () => {
     try {
-      const data = await getLeads()
+      const data = await getLeads(entryPeriodRef.current)
       const currentIds = new Set(leadsRef.current.map((l) => l.id))
       const newLeads = data.filter((l) => !currentIds.has(l.id))
 
@@ -410,6 +431,19 @@ const LeadsKanban: React.FC = () => {
       targetStage.requiredStageType?.code !== REQUIRED_STAGE_CODES.LeadAccepted
     ) {
       ui.error('Este lead precisa ser aceito antes de ser movido para outra etapa')
+      return
+    }
+
+    // Analysis-stage gate: a lead cannot advance to a column positioned after
+    // the LEAD_IN_ANALYSIS column without having entered it first
+    // (sentToAnalysisAt stamped). Applies to every profile, including ADMIN.
+    const analysisStage = stages.find((s) => s.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadInAnalysis)
+    if (
+      analysisStage &&
+      targetStage.order > analysisStage.order &&
+      !activeLead.sentToAnalysisAt
+    ) {
+      ui.error('Este lead precisa passar pela etapa de análise antes de ser movido para esta etapa')
       return
     }
 
@@ -752,6 +786,14 @@ const LeadsKanban: React.FC = () => {
             style={inputStyle}
           />
 
+          <DatePicker.RangePicker
+            value={entryPeriod ? [dayjs(entryPeriod.startDate), dayjs(entryPeriod.endDate)] : null}
+            onChange={handleEntryPeriodChange}
+            format="DD/MM/YYYY"
+            placeholder={['Data inicial', 'Data final']}
+            style={{ ...selectStyle, width: 250 }}
+          />
+
           <Select
             placeholder="Filtrar por origem"
             value={sourceFilter}
@@ -788,10 +830,20 @@ const LeadsKanban: React.FC = () => {
               setSearchTerm('')
               setSourceFilter(null)
               setBrokerFilter(null)
+              setEntryPeriod(undefined)
+              void loadLeads({})
             }}
             style={buttonStyle}
           >
             Limpar Filtros
+          </Button>
+
+          <Button
+            type="primary"
+            icon={<Plus size={18} weight="bold" />}
+            onClick={() => setCreateModalOpen(true)}
+          >
+            Novo Lead
           </Button>
 
           {user?.profileType === ProfileType.ADMIN && (
@@ -972,6 +1024,14 @@ const LeadsKanban: React.FC = () => {
           setEditingLead(null)
         }}
         initialValues={editingLead || undefined}
+      />
+
+      <LeadFormModal
+        open={createModalOpen}
+        onCancel={() => setCreateModalOpen(false)}
+        onSaved={async () => {
+          await loadLeads()
+        }}
       />
 
       <LeadVisitModal

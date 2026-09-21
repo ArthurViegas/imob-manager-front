@@ -5,9 +5,9 @@
  * - Por Origem
  * - Por Cidade
  * - Por Gênero
- * - Por Faixa de Renda
+ * - Por Faixa de Renda Mensal
  * - Por Tipo de Emprego
- * - Por Faixa de Idade
+ * - Por Faixa Etária derivada da data de nascimento
  */
 
 import React from 'react'
@@ -129,13 +129,13 @@ const LeadsDemographicsSection: React.FC<LeadsDemographicsSectionProps> = ({ dat
           <DemographicCard title="Por Gênero" items={data.genderAggregation} />
         </Col>
         <Col xs={24} sm={12} md={8}>
-          <DemographicCard title="Por Faixa de Renda" items={data.incomeRangeAggregation} />
+          <DemographicCard title="Por Faixa de Renda Mensal" items={data.monthlyIncomeAggregation} />
         </Col>
         <Col xs={24} sm={12} md={8}>
           <DemographicCard title="Por Tipo de Emprego" items={data.employmentTypeAggregation} />
         </Col>
         <Col xs={24} sm={12} md={8}>
-          <DemographicCard title="Por Faixa de Idade" items={data.ageRangeAggregation} />
+          <DemographicCard title="Por Faixa Etária" items={data.ageAggregation} />
         </Col>
       </Row>
     </div>

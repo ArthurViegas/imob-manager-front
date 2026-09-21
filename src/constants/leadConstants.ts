@@ -5,16 +5,6 @@ export const GENDER_OPTIONS = [
   { value: 'CASAL', label: 'Casal' },
 ]
 
-export const AGE_RANGE_OPTIONS = [
-  { value: '18-20', label: '18-20' },
-  { value: '21-25', label: '21-25' },
-  { value: '26-30', label: '26-30' },
-  { value: '31-35', label: '31-35' },
-  { value: '36-40', label: '36-40' },
-  { value: '41-50', label: '41-50' },
-  { value: '51+', label: '51+' },
-]
-
 export const CITY_OPTIONS = [
   { value: 'ALVORADA', label: 'Alvorada' },
   { value: 'CACHOEIRINHA', label: 'Cachoeirinha' },
@@ -31,24 +21,6 @@ export const CITY_OPTIONS = [
   { value: 'SAPUCAIA_DO_SUL', label: 'Sapucaia do Sul' },
   { value: 'VIAMAO', label: 'Viamão' },
   { value: 'OUTRAS', label: 'Outras' },
-]
-
-export const INCOME_RANGE_OPTIONS = [
-  { value: '1501-1650', label: '1501-1650' },
-  { value: '1651-1750', label: '1651-1750' },
-  { value: '1751-1850', label: '1751-1850' },
-  { value: '1851-2000', label: '1851-2000' },
-  { value: '2001-2200', label: '2001-2200' },
-  { value: '2201-2400', label: '2201-2400' },
-  { value: '2401-2600', label: '2401-2600' },
-  { value: '2601-2800', label: '2601-2800' },
-  { value: '2801-3000', label: '2801-3000' },
-  { value: '3001-3500', label: '3001-3500' },
-  { value: '3501-4000', label: '3501-4000' },
-  { value: '4001-4500', label: '4001-4500' },
-  { value: '4501-5000', label: '4501-5000' },
-  { value: '5000+', label: '5000+' },
-  { value: '10000+', label: '10000+' },
 ]
 
 export const EMPLOYMENT_TYPE_OPTIONS = [
@@ -75,6 +47,7 @@ export const LEAD_ORIGIN_OPTIONS = [
   { value: 'LINKTREE_IMOB', label: 'Linktree Imob' },
   { value: 'NETWORKING', label: 'Networking' },
   { value: 'ACAO_EXTERNA', label: 'Ação Externa' },
+  { value: 'MANUAL', label: 'Manual' },
 ]
 
 export const ANALYSIS_STATUS_OPTIONS = [
