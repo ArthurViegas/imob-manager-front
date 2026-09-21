@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Button, Modal, Input, Tooltip, Space, Typography, Select, theme, Tag } from 'antd'
+import { Button, Modal, Input, Tooltip, Space, Typography, Select, DatePicker, theme, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { EditOutlined, ReloadOutlined, SearchOutlined, EyeOutlined } from '@ant-design/icons'
 import { getLeads, setLeadTags } from '../../../services/leadService'
@@ -25,8 +25,9 @@ import LeadDetailsContent from '../../components/LeadDetailsContent'
 import LeadFormModal from '../../components/modais/LeadFormModal'
 import LeadTagsDisplay, { LeadTagsEmptyState } from '../../components/LeadTags/LeadTagsDisplay'
 import LeadTagsModal from '../../components/modais/LeadTagsModal'
-import dayjs from 'dayjs'
+import dayjs, { type Dayjs } from 'dayjs'
 import { toTitleCase } from '../../common/helpers'
+import type { EntryPeriodFilter } from '../../../types/dateFilter'
 
 const { Text } = Typography
 const { Option } = Select
@@ -54,6 +55,7 @@ const LeadsManagement: React.FC = () => {
   const [leadForTags, setLeadForTags] = useState<Lead | null>(null)
   const [savingLeadTags, setSavingLeadTags] = useState(false)
   const [brokerFilter, setBrokerFilter] = useState<string[]>([])
+  const [entryPeriod, setEntryPeriod] = useState<EntryPeriodFilter | undefined>()
   const [brokers, setBrokers] = useState<User[]>([])
   const [stages, setStages] = useState<PipelineStage[]>([])
   const [pageSize, setPageSize] = useState(10)
@@ -62,7 +64,7 @@ const LeadsManagement: React.FC = () => {
     const fetchLeads = async () => {
       setLoading(true)
       try {
-        const data = await getLeads()
+        const data = await getLeads(entryPeriod)
         setLeads(data)
       } catch {
         ui.error('Erro ao carregar leads')
@@ -120,7 +122,7 @@ const LeadsManagement: React.FC = () => {
   const handleLeadSaved = async () => {
     setEditModalOpen(false)
     setEditingLead(null)
-    const data = await getLeads()
+    const data = await getLeads(entryPeriod)
     setLeads(data)
   }
 
@@ -137,7 +139,7 @@ const LeadsManagement: React.FC = () => {
       ui.success('Tags atualizadas com sucesso')
       setTagsModalOpen(false)
       setLeadForTags(null)
-      const data = await getLeads()
+      const data = await getLeads(entryPeriod)
       setLeads(data)
     } catch {
       ui.error('Erro ao atualizar as tags do lead')
@@ -146,10 +148,10 @@ const LeadsManagement: React.FC = () => {
     }
   }
 
-  const handleRefresh = async () => {
+  const handleRefresh = async (period: EntryPeriodFilter | undefined = entryPeriod) => {
     setLoading(true)
     try {
-      const data = await getLeads()
+      const data = await getLeads(period)
       setLeads(data)
     } catch {
       ui.error('Erro ao atualizar leads')
@@ -164,6 +166,23 @@ const LeadsManagement: React.FC = () => {
     setSortValue('')
     setTagFilter([])
     setBrokerFilter([])
+    setEntryPeriod(undefined)
+    void handleRefresh({})
+  }
+
+  const handleEntryPeriodChange = (dates: [Dayjs | null, Dayjs | null] | null) => {
+    if (dates?.[0] && dates[1]) {
+      const period = {
+        startDate: dates[0].startOf('day').toISOString(),
+        endDate: dates[1].endOf('day').toISOString(),
+      }
+      setEntryPeriod(period)
+      void handleRefresh(period)
+      return
+    }
+
+    setEntryPeriod(undefined)
+    void handleRefresh({})
   }
 
   const getFilteredLeads = () => {
@@ -342,6 +361,14 @@ const LeadsManagement: React.FC = () => {
           }}
         />
 
+        <DatePicker.RangePicker
+          value={entryPeriod ? [dayjs(entryPeriod.startDate), dayjs(entryPeriod.endDate)] : null}
+          onChange={handleEntryPeriodChange}
+          format="DD/MM/YYYY"
+          placeholder={['Data inicial', 'Data final']}
+          style={{ width: 250 }}
+        />
+
         <Select
           mode="multiple"
           placeholder="Tags"
@@ -418,7 +445,7 @@ const LeadsManagement: React.FC = () => {
 
         <Button
           icon={<ReloadOutlined />}
-          onClick={handleRefresh}
+          onClick={() => void handleRefresh()}
           style={{
             borderColor: token.colorBorderSecondary,
             color: token.colorTextSecondary,
@@ -531,7 +558,7 @@ const LeadsManagement: React.FC = () => {
         onCancel={() => setCreateModalOpen(false)}
         onSaved={async () => {
           setCreateModalOpen(false)
-          const data = await getLeads()
+          const data = await getLeads(entryPeriod)
           setLeads(data)
         }}
       />

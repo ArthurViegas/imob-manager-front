@@ -1,8 +1,11 @@
 import api from './api'
 import { Lead, LeadSource, LeadStatus } from '../types/lead'
+import type { EntryPeriodFilter } from '../types/dateFilter'
 
-export const getLeads = async (): Promise<Lead[]> => {
-  const { data } = await api.get<Lead[]>('/leads')
+export const getLeads = async (period?: EntryPeriodFilter): Promise<Lead[]> => {
+  const { data } = await api.get<Lead[]>('/leads', {
+    params: period?.startDate || period?.endDate ? period : undefined,
+  })
   return data
 }
 
