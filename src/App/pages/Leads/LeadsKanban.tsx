@@ -45,6 +45,7 @@ const LeadsKanban: React.FC = () => {
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [editingLead, setEditingLead] = useState<Lead | null>(null)
+  const [createModalOpen, setCreateModalOpen] = useState(false)
   const [generateSaleModalOpen, setGenerateSaleModalOpen] = useState(false)
   const [generatingSale, setGeneratingSale] = useState(false)
   const [acceptingLeadId, setAcceptingLeadId] = useState<string | null>(null)
@@ -794,6 +795,14 @@ const LeadsKanban: React.FC = () => {
             Limpar Filtros
           </Button>
 
+          <Button
+            type="primary"
+            icon={<Plus size={18} weight="bold" />}
+            onClick={() => setCreateModalOpen(true)}
+          >
+            Novo Lead
+          </Button>
+
           {user?.profileType === ProfileType.ADMIN && (
             <Tooltip title="Gerenciar Tags">
               <Button
@@ -972,6 +981,14 @@ const LeadsKanban: React.FC = () => {
           setEditingLead(null)
         }}
         initialValues={editingLead || undefined}
+      />
+
+      <LeadFormModal
+        open={createModalOpen}
+        onCancel={() => setCreateModalOpen(false)}
+        onSaved={async () => {
+          await loadLeads()
+        }}
       />
 
       <LeadVisitModal

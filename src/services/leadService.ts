@@ -1,5 +1,5 @@
 import api from './api'
-import { Lead, LeadStatus } from '../types/lead'
+import { Lead, LeadSource, LeadStatus } from '../types/lead'
 
 export const getLeads = async (): Promise<Lead[]> => {
   const { data } = await api.get<Lead[]>('/leads')
@@ -44,7 +44,37 @@ export const getLeadById = async (id: string): Promise<Lead> => {
   return data
 }
 
-export const createLead = async (lead: Omit<Lead, 'id' | 'createdAt' | 'updatedAt'>): Promise<Lead> => {
+// Manual lead creation payload: server-managed fields (id, organizationId,
+// status, pipelineStageId, sale/customer links, external/dedup fields) are
+// never sent — the API resolves them. `assignedBrokerId` is only honored
+// for ADMIN users; brokers are always self-assigned server-side.
+export interface CreateLeadPayload {
+  name: string
+  phoneNumber?: string
+  email?: string
+  source: LeadSource
+  notes?: string
+  assignedBrokerId?: string
+  gender?: string
+  ageRange?: string
+  city?: string
+  incomeRange?: string
+  employmentType?: string
+  leadOrigin?: string
+  analysisStatus?: string
+  vgv?: string
+  analysisNotes?: string
+  analysisReferenceDate?: string
+  builderName?: string
+  projectName?: string
+  brokerName?: string
+  cca?: string
+  visitScheduled?: boolean
+  visitDate?: string
+  visitDoneAt?: string
+}
+
+export const createLead = async (lead: CreateLeadPayload): Promise<Lead> => {
   const { data } = await api.post<Lead>('/leads', lead)
   return data
 }

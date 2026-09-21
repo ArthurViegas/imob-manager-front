@@ -42,6 +42,7 @@ const LeadsManagement: React.FC = () => {
   const [loading, setLoading] = useState(false)
   const [editingLead, setEditingLead] = useState<Lead | null>(null)
   const [editModalOpen, setEditModalOpen] = useState(false)
+  const [createModalOpen, setCreateModalOpen] = useState(false)
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [searchValue, setSearchValue] = useState('')
@@ -322,7 +323,10 @@ const LeadsManagement: React.FC = () => {
 
   return (
     <>
-      <PageHeader />
+      <PageHeader
+        actionLabel="Novo Lead"
+        onActionClick={() => setCreateModalOpen(true)}
+      />
 
       <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '24px' }}>
         <Input
@@ -437,7 +441,9 @@ const LeadsManagement: React.FC = () => {
       {filteredLeads.length === 0 && !loading ? (
         <EmptyState
           title="Nenhum lead encontrado"
-          description="Comece importando seus primeiros leads."
+          description="Comece criando seu primeiro lead."
+          actionLabel="Novo Lead"
+          onActionClick={() => setCreateModalOpen(true)}
         />
       ) : (
         <DataTable<Lead>
@@ -518,6 +524,16 @@ const LeadsManagement: React.FC = () => {
         }}
         onSaved={handleLeadSaved}
         initialValues={editingLead || undefined}
+      />
+
+      <LeadFormModal
+        open={createModalOpen}
+        onCancel={() => setCreateModalOpen(false)}
+        onSaved={async () => {
+          setCreateModalOpen(false)
+          const data = await getLeads()
+          setLeads(data)
+        }}
       />
 
       <LeadTagsModal
