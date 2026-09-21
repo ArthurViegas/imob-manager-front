@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-09-21T21:59:05Z
+**Last Updated**: 2026-09-21T22:24:33Z
 **Version**: 2.0.0
 **Status**: Active
-**Last Synced**: 2026-09-21T21:59:05Z
+**Last Synced**: 2026-09-21T22:24:33Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-09-21T21:59:05Z
+**Last Synced**: 2026-09-21T22:24:33Z
 
 ---
 
@@ -605,6 +605,7 @@ All lead entry, redistribution, and reset flows are resolved by the `LEAD_ENTRY`
   - **Broker**: always creates for themself — the controller forces `AssignedBrokerId = current user` + `AcceptedAt = now`; the lead lands `Accepted` on the `LEAD_ACCEPTED` stage with an `Accepted` `LeadAssignment` in history.
   - **Admin + broker selected**: lead is inserted unassigned, then assigned via the shared reassignment domain logic — `Pending` `LeadAssignment` (no `ExpiresAt`, like manual reassignment), `AwaitingAcceptance` status on `LEAD_ENTRY`, WhatsApp notification queued after commit.
   - **Admin + no broker**: `New` unassigned lead on `LEAD_ENTRY`, assignable later via edit.
+  - **Manual origin**: all manual `POST /api/leads` creations force `Source = LeadSource.Manual` and `LeadOrigin = "MANUAL"`; the client cannot classify a manual lead as another source.
   - **Input sanitization**: `organizationId` (token), `pipelineStageId`, `saleId`, `customerId`, `isLost`, `acceptedAt`, `status` and all external/campaign fields are server-controlled — the body cannot forge them (e.g. create a lead directly in `SALE_ALLOWED` or for another organization/broker).
 - **Lead distribution / roulette**: `LeadDistributionService` loads the `LEAD_ENTRY` stage before assigning a broker and starting the acceptance timeout. When the roulette restarts or the broker is replaced, the lead is reset to `LEAD_ENTRY`.
 - **Broker reassignment**: `LeadsService` intelligently handles broker reassignment:
@@ -721,6 +722,7 @@ export const REQUIRED_STAGE_CODES = {
 - **2026-09-17**: Manual Lead Creation - Restored manual lead creation (removed in `0cc48cb`) with the complete `LeadFormModal` in create mode, available to ADMIN and BROKER on `/leads/kanban` (header "Novo Lead" button) and `/administracao/leads` (`PageHeader` action + `EmptyState` action). New `LeadsService.CreateManualAsync` persists the lead, its `LeadAssignment`, and stage resolution in a single transaction outside the roulette: brokers always self-assign and land `Accepted` on `LEAD_ACCEPTED`; admin-assigned leads become `AwaitingAcceptance` on `LEAD_ENTRY` with a `Pending` assignment (no `ExpiresAt`) and a queued notification; admin may also create unassigned. `POST /api/leads` now sanitizes server-managed fields (`organizationId` from token, `pipelineStageId`, `saleId`, `customerId`, `isLost`, `acceptedAt`, external/campaign fields) and `PrivateLeadDTO.DTOToModel` maps `AnalysisReferenceDate`. Frontend gained an explicit `CreateLeadPayload` interface, a create-mode `source` select, and a `notes` field (also editable on update). (Spec: `2026-09-17-manual-lead-creation`)
 - **2026-09-18**: Lead Birth Date and Exact Monthly Income - Replaced `AgeRange`/`IncomeRange` with nullable `BirthDate` and `MonthlyIncome` (`numeric(18,2)`) via `SQL/20260918_ReplaceLeadAgeIncomeFields.sql`; legacy values are intentionally discarded. Updated manual creation, LeadFormModal edit, LeadPdv inline editing, shared Kanban/Management details, DTOs, and API payloads; removed legacy range contracts/options from frontend source. Reviewed the full Sales Dashboard path and changed demographic aggregation to derive age/income buckets from precise values. (Spec: `2026-09-18-lead-birthdate-monthly-income`)
 - **2026-09-21**: Pipeline Entry Period Filter - Added inclusive `CreatedAt` period filtering to `GET /api/leads` and `GET /api/Sales`, with backend query filtering and `DatePicker.RangePicker` controls in the Lead Kanban, Management Leads, and Sales Kanban. Existing filters, polling, role scoping, and clear-filter behavior remain supported. (Spec: `2026-09-21-pipeline-entry-period-filter`)
+- **2026-09-21**: Manual Lead Source - Added `LeadSource.Manual = 8` and `LeadOrigin = "MANUAL"` enforcement for manual creation, added Manual to the Lead Kanban and Management Leads source filters, and updated the create form defaults. External integration source mapping remains unchanged. (Spec: `2026-09-21-manual-lead-source-filter`)
 
 *Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
 
