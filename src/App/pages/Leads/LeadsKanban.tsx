@@ -414,6 +414,19 @@ const LeadsKanban: React.FC = () => {
       return
     }
 
+    // Analysis-stage gate: a lead cannot advance to a column positioned after
+    // the LEAD_IN_ANALYSIS column without having entered it first
+    // (sentToAnalysisAt stamped). Applies to every profile, including ADMIN.
+    const analysisStage = stages.find((s) => s.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadInAnalysis)
+    if (
+      analysisStage &&
+      targetStage.order > analysisStage.order &&
+      !activeLead.sentToAnalysisAt
+    ) {
+      ui.error('Este lead precisa passar pela etapa de análise antes de ser movido para esta etapa')
+      return
+    }
+
     // Special handling for LEAD_REQUIRES_UPDATE and LEAD_IN_ANALYSIS stages - open modal first
     if (
       targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadRequiresUpdate ||
