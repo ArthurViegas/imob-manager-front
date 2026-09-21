@@ -11,6 +11,7 @@ export enum LeadSource {
   WalkIn = 5,
   WhatsApp = 6,
   Other = 7,
+  Manual = 8,
 }
 
 export enum LeadStatus {
@@ -112,6 +113,7 @@ export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
   [LeadSource.WalkIn]: 'Visita ao escritório',
   [LeadSource.WhatsApp]: 'WhatsApp',
   [LeadSource.Other]: 'Outro',
+  [LeadSource.Manual]: 'Manual',
 }
 
 // When the source couldn't be mapped to a known LeadSource (Other/Unknown),

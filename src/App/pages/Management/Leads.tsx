@@ -12,7 +12,9 @@ import type { PipelineStage } from '../../../types/pipelineStage'
 import { PipelineType } from '../../../types/pipelineType'
 import {
   Lead,
+  LeadSource,
   LeadStatus,
+  LEAD_SOURCE_LABELS,
   LEAD_STATUS_COLORS,
   canViewLeadContact,
 } from '../../../types/lead'
@@ -47,6 +49,7 @@ const LeadsManagement: React.FC = () => {
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [searchValue, setSearchValue] = useState('')
+  const [sourceFilter, setSourceFilter] = useState<LeadSource | null>(null)
   const [statusFilter, setStatusFilter] = useState<string>('')
   const [sortValue, setSortValue] = useState<string>('')
   const [tagFilter, setTagFilter] = useState<string[]>([])
@@ -162,6 +165,7 @@ const LeadsManagement: React.FC = () => {
 
   const handleClearFilters = () => {
     setSearchValue('')
+    setSourceFilter(null)
     setStatusFilter('')
     setSortValue('')
     setTagFilter([])
@@ -195,6 +199,10 @@ const LeadsManagement: React.FC = () => {
           (l.name && l.name.toLowerCase().includes(searchLower)) ||
           (l.email && l.email.toLowerCase().includes(searchLower))
       )
+    }
+
+    if (sourceFilter !== null) {
+      filtered = filtered.filter((l) => l.source === sourceFilter)
     }
 
     if (tagFilter.length > 0) {
@@ -368,6 +376,20 @@ const LeadsManagement: React.FC = () => {
           placeholder={['Data inicial', 'Data final']}
           style={{ width: 250 }}
         />
+
+        <Select
+          placeholder="Origem"
+          value={sourceFilter ?? undefined}
+          onChange={(value) => setSourceFilter(value as LeadSource | null)}
+          allowClear
+          style={{ width: 160 }}
+        >
+          {Object.entries(LEAD_SOURCE_LABELS).map(([value, label]) => (
+            <Option key={value} value={Number(value)}>
+              {label}
+            </Option>
+          ))}
+        </Select>
 
         <Select
           mode="multiple"

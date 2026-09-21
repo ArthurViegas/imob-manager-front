@@ -60,7 +60,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
   const contactRestricted = !isAdmin && initialValues?.contactInfoRestricted === true
 
   const formInitialValues = useMemo(() => {
-    if (!initialValues) return { source: LeadSource.Other }
+    if (!initialValues) return { source: LeadSource.Manual, leadOrigin: 'MANUAL' }
     return {
       name: initialValues.name,
       email: initialValues.email,
@@ -177,7 +177,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           name: values.name,
           phoneNumber: values.phoneNumber,
           email: values.email,
-          source: values.source ?? LeadSource.Other,
+          source: LeadSource.Manual,
           notes: values.notes,
           assignedBrokerId: isAdmin ? draftBrokerId : undefined,
           gender: values.gender,
@@ -185,7 +185,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           city: values.city,
           monthlyIncome: values.monthlyIncome,
           employmentType: values.employmentType,
-          leadOrigin: values.leadOrigin,
+          leadOrigin: 'MANUAL',
           vgv: values.vgv ? values.vgv.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : undefined,
           analysisNotes: values.analysisNotes,
           analysisReferenceDate: values.analysisReferenceDate ? values.analysisReferenceDate.toISOString() : undefined,
