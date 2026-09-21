@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-09-17T00:00:00Z
+**Last Updated**: 2026-09-18T01:24:03Z
 **Version**: 2.0.0
 **Status**: Active
-**Last Synced**: 2026-09-17T22:43:21Z
+**Last Synced**: 2026-09-18T01:24:03Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-09-17T22:43:21Z
+**Last Synced**: 2026-09-18T01:24:03Z
 
 ---
 
@@ -504,7 +504,7 @@ This section contains comprehensive documentation of all implemented features.
 | `LEAD_ENTRY` | Entrada de Lead | Lead (0) | New leads are created here; brokers must accept leads from this stage before moving them |
 | `LEAD_ACCEPTED` | Lead Aceito | Lead (0) | Lead moves here after being accepted by a broker |
 | `LEAD_REQUIRES_UPDATE` | Necessita Atualizar o Lead | Lead (0) | Dragging a lead here opens the lead edit modal; the lead only moves after a successful save |
-| `LEAD_IN_ANALYSIS` | Em Análise | Lead (0) | Dragging a lead here opens the lead edit modal and stamps `SentToAnalysisAt`; exiting to a later stage stamps `AnalysisDoneAt` |
+| `LEAD_IN_ANALYSIS` | Em Análise | Lead (0) | Dragging a lead here opens the lead edit modal and stamps `SentToAnalysisAt`; exiting to a later stage stamps `AnalysisDoneAt`; a lead cannot move to any stage positioned after this column without `SentToAnalysisAt` |
 | `LEAD_VISIT` | Visita | Lead (0) | Dragging a lead here opens a modal requiring the visit to be scheduled (date+time → `VisitScheduled`/`VisitDate`) or registered as already performed (`VisitDoneAt`). Exiting with a scheduled, unconfirmed visit opens a confirmation modal ("Visita realizada" stamps `VisitDoneAt`; "Não realizada" preserves the schedule data). Moving to `LEAD_LOST` skips the modal. The column shows an internal filter (Todas / Agendadas / Realizadas) |
 | `SALE_ALLOWED` | Permite Gerar Venda | any (null) | The "GERAR VENDA" button is shown when the lead is in this stage; after a sale is generated the lead remains here and becomes immovable |
 | `LEAD_LOST` | Lead Perdido | Lead (0) | Lead is considered lost when moved to a stage with this function; sets `Lead.IsLost` and `Lead.LostAt` |
@@ -568,6 +568,7 @@ Admins can create new `RequiredStageType` catalog entries directly from the Kanb
 - **Post-Generation**: After a sale is generated, the lead **remains in the `SALE_ALLOWED` stage** and can no longer be moved (the `saleId` check blocks all manual movement); the new `Sale` is placed on the sale pipeline stage with `EM_PROCESSO`, the "GERAR VENDA" button disappears, and the card shows a "Venda Gerada" link to the sales pipeline
 |- **Lost Tracking**: When a lead is dragged to the stage with `LEAD_LOST`, `Lead.IsLost` is set to `true` and `Lead.LostAt` is set to the current UTC timestamp. Moving the lead to any other stage clears both fields
 - **Visit Tracking**: When a lead is dragged to a stage with `LEAD_VISIT`, a modal requires the broker to schedule the visit (date+time → `Lead.VisitScheduled`/`Lead.VisitDate`) or register an already-performed visit (`Lead.VisitDoneAt`) — the backend rejects the move without visit data. When a lead with a scheduled, unconfirmed visit leaves the stage, a confirmation modal asks whether the visit was performed: "Visita realizada" stamps `Lead.VisitDoneAt`, "Não realizada" moves the lead preserving the schedule data. Moving to `LEAD_LOST` skips this confirmation. The visit column has an internal filter (Todas / Agendadas / Realizadas) and visit datetimes are shown in the lead details modal
+- **Analysis Gate**: A lead cannot be moved to any stage with `Order` greater than the organization's `LEAD_IN_ANALYSIS` stage unless `Lead.SentToAnalysisAt` is set (i.e., the lead has entered analysis at least once — the marker is never cleared). Enforced by `ValidateAnalysisGateAsync` in both `MoveToStageAsync` and `Update` (closing the PUT `pipelineStageId` bypass), applies to every profile including ADMIN, with no `LEAD_LOST` exemption (the "Perdido" column is being discontinued). Backward moves and moves into the analysis stage itself are unaffected; orgs without a `LEAD_IN_ANALYSIS` stage are not gated. Leads already positioned past analysis were backfilled via `SQL/20260917_BackfillSentToAnalysisAtPostAnalysis.sql`
 
 **Implementation Rules**:
 
@@ -597,7 +598,12 @@ Admins can create new `RequiredStageType` catalog entries directly from the Kanb
 
 All lead entry, redistribution, and reset flows are resolved by the `LEAD_ENTRY` semantic code, never by `Order == 0` or the first stage:
 
-- **Lead creation**: `LeadsService.CreateAsync` (used by webhooks, external integrations, manual creation, and import) assigns `PipelineStageId` to the stage with `RequiredStageType.Code == LEAD_ENTRY`. Missing stage throws a controlled `BusinessException`.
+- **Lead creation**: `LeadsService.CreateAsync` (used by webhooks, external integrations, and import) assigns `PipelineStageId` to the stage with `RequiredStageType.Code == LEAD_ENTRY`. Missing stage throws a controlled `BusinessException`.
+- **Manual lead creation** (`POST /api/leads` → `LeadsService.CreateManualAsync`): available to ADMIN and BROKER from the Kanban header and Management page via `LeadFormModal` in create mode. Manual leads never enter the roulette and are persisted in a single transaction:
+  - **Broker**: always creates for themself — the controller forces `AssignedBrokerId = current user` + `AcceptedAt = now`; the lead lands `Accepted` on the `LEAD_ACCEPTED` stage with an `Accepted` `LeadAssignment` in history.
+  - **Admin + broker selected**: lead is inserted unassigned, then assigned via the shared reassignment domain logic — `Pending` `LeadAssignment` (no `ExpiresAt`, like manual reassignment), `AwaitingAcceptance` status on `LEAD_ENTRY`, WhatsApp notification queued after commit.
+  - **Admin + no broker**: `New` unassigned lead on `LEAD_ENTRY`, assignable later via edit.
+  - **Input sanitization**: `organizationId` (token), `pipelineStageId`, `saleId`, `customerId`, `isLost`, `acceptedAt`, `status` and all external/campaign fields are server-controlled — the body cannot forge them (e.g. create a lead directly in `SALE_ALLOWED` or for another organization/broker).
 - **Lead distribution / roulette**: `LeadDistributionService` loads the `LEAD_ENTRY` stage before assigning a broker and starting the acceptance timeout. When the roulette restarts or the broker is replaced, the lead is reset to `LEAD_ENTRY`.
 - **Broker reassignment**: `LeadsService` intelligently handles broker reassignment:
   - If lead is in `LEAD_ENTRY` stage (awaiting acceptance): Resets to `LEAD_ENTRY`, new broker must accept
@@ -709,6 +715,8 @@ export const REQUIRED_STAGE_CODES = {
 - **2026-09-17**: Lead Visit Function - Added the `LEAD_VISIT` stage function and `Lead.VisitDoneAt` (SQL script `SQL/20260917_AddLeadVisitFunction.sql`, idempotent, no automatic binding of existing "Visita" columns). `MoveLeadToStageDTO` accepts `visitScheduledFor`/`visitDoneAt`/`visitNotPerformed`; `MoveToStageAsync` enforces visit data when entering a `LEAD_VISIT` stage and stamps `VisitDoneAt` on confirmed exits (skips confirmation for `LEAD_LOST`). New `LeadVisitModal` (entry/exit modes with date+time picker), `KanbanColumn.headerExtra` slot hosting the per-column filter (Todas / Agendadas / Realizadas), visit datetime rows in the lead details modal, and `visitDoneAt` + time-enabled `visitDate` in `LeadFormModal`. (Spec: `2026-09-17-lead-visit-function`)
 - **2026-09-17**: Lead Card Expired State - Added `src/utils/leadTime.ts` (`formatTimeAmountShort`/`formatTimeAmountLong`) converting the acceptance countdown to hours/days units. `LeadAcceptanceCountdown` no longer renders negative time — expired leads show an "Expirado" pill with a hover tooltip for elapsed time and report the flip via `onExpiredChange`, letting `LeadCard` paint a red border. (Spec: `2026-09-17-lead-card-expired-state`)
 - **2026-09-17**: Lead Details Redesign & Shared `LeadDetailsContent` - Extracted the lead details body into `src/App/components/LeadDetailsContent`, shared by the Kanban and Management detail modals (which previously used the removed `LeadDetailsGrid`). Compact layout: tags as a single-line collapsing row at the top of `LeadCard` (the redundant info button was removed — card click opens details), `formatPhoneNumber` reused in detail views, analysis status tag derived from `sentToAnalysisAt`/`analysisDoneAt`, and `LeadFormModal` restyled to match (theme-aware modal shell, same section grid). `FormSectionCard` gained an optional `style` prop and collapses its header margin when empty.
+- **2026-09-17**: Analysis Stage Gate - Leads can no longer skip the `LEAD_IN_ANALYSIS` column: moving to any stage ordered after it requires `SentToAnalysisAt`. Enforced by `ValidateAnalysisGateAsync` in `MoveToStageAsync` and `Update` (closing the PUT `pipelineStageId` bypass), for all profiles including ADMIN with no `LEAD_LOST` exemption; legacy post-analysis leads backfilled via `SQL/20260917_BackfillSentToAnalysisAtPostAnalysis.sql`; `LeadsKanban.handleDragEnd` pre-checks the rule and shows an error toast. (Spec: `2026-09-17-analysis-stage-gate`)
+- **2026-09-17**: Manual Lead Creation - Restored manual lead creation (removed in `0cc48cb`) with the complete `LeadFormModal` in create mode, available to ADMIN and BROKER on `/leads/kanban` (header "Novo Lead" button) and `/administracao/leads` (`PageHeader` action + `EmptyState` action). New `LeadsService.CreateManualAsync` persists the lead, its `LeadAssignment`, and stage resolution in a single transaction outside the roulette: brokers always self-assign and land `Accepted` on `LEAD_ACCEPTED`; admin-assigned leads become `AwaitingAcceptance` on `LEAD_ENTRY` with a `Pending` assignment (no `ExpiresAt`) and a queued notification; admin may also create unassigned. `POST /api/leads` now sanitizes server-managed fields (`organizationId` from token, `pipelineStageId`, `saleId`, `customerId`, `isLost`, `acceptedAt`, external/campaign fields) and `PrivateLeadDTO.DTOToModel` maps `AnalysisReferenceDate`. Frontend gained an explicit `CreateLeadPayload` interface, a create-mode `source` select, and a `notes` field (also editable on update). (Spec: `2026-09-17-manual-lead-creation`)
 
 *Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
 
