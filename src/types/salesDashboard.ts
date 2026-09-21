@@ -46,9 +46,9 @@ export interface LeadsDemographics {
   originAggregation: AggregationItem[]
   cityAggregation: AggregationItem[]
   genderAggregation: AggregationItem[]
-  incomeRangeAggregation: AggregationItem[]
+  monthlyIncomeAggregation: AggregationItem[]
   employmentTypeAggregation: AggregationItem[]
-  ageRangeAggregation: AggregationItem[]
+  ageAggregation: AggregationItem[]
   description?: string
 }
 

@@ -19,9 +19,9 @@ export interface UpdateLeadPdvPayload {
   assignedBrokerId?: string | null
   tagIds: string[]
   gender?: string
-  ageRange?: string
+  birthDate?: string | null
   city?: string
-  incomeRange?: string
+  monthlyIncome?: number | null
   employmentType?: string
   leadOrigin?: string
   vgv?: string
@@ -56,9 +56,9 @@ export interface CreateLeadPayload {
   notes?: string
   assignedBrokerId?: string
   gender?: string
-  ageRange?: string
+  birthDate?: string | null
   city?: string
-  incomeRange?: string
+  monthlyIncome?: number | null
   employmentType?: string
   leadOrigin?: string
   analysisStatus?: string
@@ -148,11 +148,11 @@ export const generateSaleFromLead = async (id: string, body: GenerateSaleDTO): P
 }
 
 export interface UpdateLeadAnalysisDTO {
-  gender?: number
-  ageRange?: number
-  city?: number
-  incomeRange?: number
-  employmentType?: number
+  gender?: string
+  birthDate?: string | null
+  city?: string
+  monthlyIncome?: number | null
+  employmentType?: string
   leadOrigin?: number
   analysisStatus?: number
   vgv?: string

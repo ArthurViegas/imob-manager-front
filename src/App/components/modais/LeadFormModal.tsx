@@ -16,9 +16,7 @@ import InputMoney from '../../components/inputs/inputMoney/InputMoney'
 import { Lead, LeadSource, LEAD_SOURCE_LABELS } from '../../../types/lead'
 import {
   GENDER_OPTIONS,
-  AGE_RANGE_OPTIONS,
   CITY_OPTIONS,
-  INCOME_RANGE_OPTIONS,
   EMPLOYMENT_TYPE_OPTIONS,
   LEAD_ORIGIN_OPTIONS,
   CCA_OPTIONS,
@@ -69,9 +67,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
       phoneNumber: initialValues.phoneNumber,
       notes: initialValues.notes,
       gender: initialValues.gender,
-      ageRange: initialValues.ageRange,
+      birthDate: initialValues.birthDate ? dayjs(initialValues.birthDate) : undefined,
       city: initialValues.city,
-      incomeRange: initialValues.incomeRange,
+      monthlyIncome: initialValues.monthlyIncome,
       employmentType: initialValues.employmentType,
       leadOrigin: initialValues.leadOrigin,
       vgv: parseCurrencyToNumber(initialValues.vgv),
@@ -99,9 +97,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         phoneNumber: initialValues.phoneNumber,
         notes: initialValues.notes,
         gender: initialValues.gender,
-        ageRange: initialValues.ageRange,
+        birthDate: initialValues.birthDate ? dayjs(initialValues.birthDate) : undefined,
         city: initialValues.city,
-        incomeRange: initialValues.incomeRange,
+        monthlyIncome: initialValues.monthlyIncome,
         employmentType: initialValues.employmentType,
         leadOrigin: initialValues.leadOrigin,
         vgv: parseCurrencyToNumber(initialValues.vgv),
@@ -183,9 +181,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           notes: values.notes,
           assignedBrokerId: isAdmin ? draftBrokerId : undefined,
           gender: values.gender,
-          ageRange: values.ageRange,
+          birthDate: values.birthDate ? values.birthDate.toISOString() : undefined,
           city: values.city,
-          incomeRange: values.incomeRange,
+          monthlyIncome: values.monthlyIncome,
           employmentType: values.employmentType,
           leadOrigin: values.leadOrigin,
           vgv: values.vgv ? values.vgv.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : undefined,
@@ -218,9 +216,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
       // Update analysis fields
       const analysisPayload: UpdateLeadAnalysisDTO = {
         gender: values.gender,
-        ageRange: values.ageRange,
+        birthDate: values.birthDate ? values.birthDate.toISOString() : undefined,
         city: values.city,
-        incomeRange: values.incomeRange,
+        monthlyIncome: values.monthlyIncome,
         employmentType: values.employmentType,
         leadOrigin: values.leadOrigin,
         vgv: values.vgv ? values.vgv.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : undefined,
@@ -331,14 +329,14 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
 
           <Row gutter={16}>
             <Col xs={24} md={12}>
-              <Form.Item name="ageRange" label="Faixa Etária" style={{ marginBottom: 0 }}>
-                <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
-                  {AGE_RANGE_OPTIONS.map((option) => (
-                    <Select.Option key={option.value} value={option.value}>
-                      {option.label}
-                    </Select.Option>
-                  ))}
-                </Select>
+              <Form.Item name="birthDate" label="Data de nascimento" style={{ marginBottom: 0 }}>
+                <DatePicker
+                  format="DD/MM/YYYY"
+                  placeholder="Selecione"
+                  disabled={contactRestricted}
+                  disabledDate={(current) => current.isAfter(dayjs(), 'day')}
+                  style={{ width: '100%' }}
+                />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
@@ -411,14 +409,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
             >
               <Row gutter={16}>
                 <Col xs={24} md={12}>
-                  <Form.Item name="incomeRange" label="Renda" style={{ marginBottom: 0 }}>
-                    <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
-                      {INCOME_RANGE_OPTIONS.map((option) => (
-                        <Select.Option key={option.value} value={option.value}>
-                          {option.label}
-                        </Select.Option>
-                      ))}
-                    </Select>
+                  <Form.Item name="monthlyIncome" label="Renda mensal" style={{ marginBottom: 0 }}>
+                    <InputMoney disabled={contactRestricted} />
                   </Form.Item>
                 </Col>
                 <Col xs={24} md={12}>

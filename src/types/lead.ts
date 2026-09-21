@@ -53,12 +53,12 @@ export interface Lead {
   updatedAt?: string
   organizationId?: string
   contactInfoRestricted?: boolean
-  // Personal Information - stored as strings to preserve original values
+  // Personal Information
   gender?: string
-  ageRange?: string
+  birthDate?: string
   city?: string
-  // Financial Information - stored as strings to preserve original values
-  incomeRange?: string
+  // Financial Information
+  monthlyIncome?: number
   employmentType?: string
   // Origin and Analysis Information - stored as strings to preserve original values
   leadOrigin?: string

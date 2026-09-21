@@ -13,15 +13,13 @@ import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
 import FormSectionCard from '../forms/FormSectionCard'
 import { useThemeMode } from '../../../contexts/ThemeContext'
-import { formatPhoneNumber, toTitleCase } from '../../common/helpers'
+import { formatBRL, formatPhoneNumber, toTitleCase } from '../../common/helpers'
 import {
-  AGE_RANGE_OPTIONS,
   BUILDER_NAME_OPTIONS,
   CCA_OPTIONS,
   CITY_OPTIONS,
   EMPLOYMENT_TYPE_OPTIONS,
   GENDER_OPTIONS,
-  INCOME_RANGE_OPTIONS,
   LEAD_ORIGIN_OPTIONS,
   getLabelFromValue,
 } from '../../../constants/leadConstants'
@@ -118,7 +116,7 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
         </Row>
         <Row gutter={16} style={{ marginTop: '16px' }}>
           <Col xs={24} md={12}>
-            <Field label="Faixa Etária">{getLabelFromValue(AGE_RANGE_OPTIONS, lead.ageRange)}</Field>
+            <Field label="Data de nascimento">{lead.birthDate ? dayjs(lead.birthDate).format('DD/MM/YYYY') : '-'}</Field>
           </Col>
           <Col xs={24} md={12}>
             <Field label="Cidade">{getLabelFromValue(CITY_OPTIONS, lead.city)}</Field>
@@ -136,7 +134,7 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
           >
             <Row gutter={16}>
               <Col xs={24} md={12}>
-                <Field label="Renda">{getLabelFromValue(INCOME_RANGE_OPTIONS, lead.incomeRange)}</Field>
+                <Field label="Renda mensal">{lead.monthlyIncome != null ? formatBRL(lead.monthlyIncome) : '-'}</Field>
               </Col>
               <Col xs={24} md={12}>
                 <Field label="Tipo de Emprego">

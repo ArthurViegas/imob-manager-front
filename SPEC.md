@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-09-18T01:24:03Z
+**Last Updated**: 2026-09-21T21:30:54Z
 **Version**: 2.0.0
 **Status**: Active
-**Last Synced**: 2026-09-18T01:24:03Z
+**Last Synced**: 2026-09-21T21:30:54Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-09-18T01:24:03Z
+**Last Synced**: 2026-09-21T21:30:54Z
 
 ---
 
@@ -599,6 +599,7 @@ Admins can create new `RequiredStageType` catalog entries directly from the Kanb
 All lead entry, redistribution, and reset flows are resolved by the `LEAD_ENTRY` semantic code, never by `Order == 0` or the first stage:
 
 - **Lead creation**: `LeadsService.CreateAsync` (used by webhooks, external integrations, and import) assigns `PipelineStageId` to the stage with `RequiredStageType.Code == LEAD_ENTRY`. Missing stage throws a controlled `BusinessException`.
+- **Lead profile fields**: `Lead.BirthDate` stores the date of birth and `Lead.MonthlyIncome` stores the exact monthly income as `decimal(18,2)`. The legacy `AgeRange`/`IncomeRange` fields are removed; existing values are intentionally discarded. The LeadFormModal, LeadPdv, shared Kanban/Management details, and API contracts use only the new fields. Demographic dashboard age/income cards use derived buckets from these precise values.
 - **Manual lead creation** (`POST /api/leads` → `LeadsService.CreateManualAsync`): available to ADMIN and BROKER from the Kanban header and Management page via `LeadFormModal` in create mode. Manual leads never enter the roulette and are persisted in a single transaction:
   - **Broker**: always creates for themself — the controller forces `AssignedBrokerId = current user` + `AcceptedAt = now`; the lead lands `Accepted` on the `LEAD_ACCEPTED` stage with an `Accepted` `LeadAssignment` in history.
   - **Admin + broker selected**: lead is inserted unassigned, then assigned via the shared reassignment domain logic — `Pending` `LeadAssignment` (no `ExpiresAt`, like manual reassignment), `AwaitingAcceptance` status on `LEAD_ENTRY`, WhatsApp notification queued after commit.
@@ -717,6 +718,7 @@ export const REQUIRED_STAGE_CODES = {
 - **2026-09-17**: Lead Details Redesign & Shared `LeadDetailsContent` - Extracted the lead details body into `src/App/components/LeadDetailsContent`, shared by the Kanban and Management detail modals (which previously used the removed `LeadDetailsGrid`). Compact layout: tags as a single-line collapsing row at the top of `LeadCard` (the redundant info button was removed — card click opens details), `formatPhoneNumber` reused in detail views, analysis status tag derived from `sentToAnalysisAt`/`analysisDoneAt`, and `LeadFormModal` restyled to match (theme-aware modal shell, same section grid). `FormSectionCard` gained an optional `style` prop and collapses its header margin when empty.
 - **2026-09-17**: Analysis Stage Gate - Leads can no longer skip the `LEAD_IN_ANALYSIS` column: moving to any stage ordered after it requires `SentToAnalysisAt`. Enforced by `ValidateAnalysisGateAsync` in `MoveToStageAsync` and `Update` (closing the PUT `pipelineStageId` bypass), for all profiles including ADMIN with no `LEAD_LOST` exemption; legacy post-analysis leads backfilled via `SQL/20260917_BackfillSentToAnalysisAtPostAnalysis.sql`; `LeadsKanban.handleDragEnd` pre-checks the rule and shows an error toast. (Spec: `2026-09-17-analysis-stage-gate`)
 - **2026-09-17**: Manual Lead Creation - Restored manual lead creation (removed in `0cc48cb`) with the complete `LeadFormModal` in create mode, available to ADMIN and BROKER on `/leads/kanban` (header "Novo Lead" button) and `/administracao/leads` (`PageHeader` action + `EmptyState` action). New `LeadsService.CreateManualAsync` persists the lead, its `LeadAssignment`, and stage resolution in a single transaction outside the roulette: brokers always self-assign and land `Accepted` on `LEAD_ACCEPTED`; admin-assigned leads become `AwaitingAcceptance` on `LEAD_ENTRY` with a `Pending` assignment (no `ExpiresAt`) and a queued notification; admin may also create unassigned. `POST /api/leads` now sanitizes server-managed fields (`organizationId` from token, `pipelineStageId`, `saleId`, `customerId`, `isLost`, `acceptedAt`, external/campaign fields) and `PrivateLeadDTO.DTOToModel` maps `AnalysisReferenceDate`. Frontend gained an explicit `CreateLeadPayload` interface, a create-mode `source` select, and a `notes` field (also editable on update). (Spec: `2026-09-17-manual-lead-creation`)
+- **2026-09-18**: Lead Birth Date and Exact Monthly Income - Replaced `AgeRange`/`IncomeRange` with nullable `BirthDate` and `MonthlyIncome` (`numeric(18,2)`) via `SQL/20260918_ReplaceLeadAgeIncomeFields.sql`; legacy values are intentionally discarded. Updated manual creation, LeadFormModal edit, LeadPdv inline editing, shared Kanban/Management details, DTOs, and API payloads; removed legacy range contracts/options from frontend source. Reviewed the full Sales Dashboard path and changed demographic aggregation to derive age/income buckets from precise values. (Spec: `2026-09-18-lead-birthdate-monthly-income`)
 
 *Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
 

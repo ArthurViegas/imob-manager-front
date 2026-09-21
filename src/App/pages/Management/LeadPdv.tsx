@@ -10,12 +10,10 @@ import type { Tag as TagModel } from '../../../types/tag'
 import type { PipelineStage } from '../../../types/pipelineStage'
 import { PipelineType } from '../../../types/pipelineType'
 import {
-  AGE_RANGE_OPTIONS,
   CITY_OPTIONS,
   CCA_OPTIONS,
   EMPLOYMENT_TYPE_OPTIONS,
   GENDER_OPTIONS,
-  INCOME_RANGE_OPTIONS,
   LEAD_ORIGIN_OPTIONS,
   getLabelFromValue,
 } from '../../../constants/leadConstants'
@@ -30,7 +28,7 @@ import { useThemeMode } from '../../../contexts/ThemeContext'
 import { DataTable, EmptyState } from '../../components/management'
 import LeadTagsDisplay from '../../components/LeadTags/LeadTagsDisplay'
 import InputMoney from '../../components/inputs/inputMoney/InputMoney'
-import { parseCurrencyToNumber } from '../../common/helpers'
+import { formatBRL, parseCurrencyToNumber } from '../../common/helpers'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
 
 const { Text } = Typography
@@ -111,9 +109,9 @@ const LeadPdv: React.FC = () => {
       assignedBrokerId: lead.assignedBrokerId ?? null,
       tagIds: lead.tags?.map((tag) => tag.id) ?? [],
       gender: lead.gender,
-      ageRange: lead.ageRange,
+      birthDate: lead.birthDate,
       city: lead.city,
-      incomeRange: lead.incomeRange,
+      monthlyIncome: lead.monthlyIncome,
       employmentType: lead.employmentType,
       leadOrigin: lead.leadOrigin,
       vgv: lead.vgv,
@@ -168,6 +166,17 @@ const LeadPdv: React.FC = () => {
     <DatePicker
       value={value ? dayjs(value) : null}
       format="DD/MM/YYYY"
+      onChange={(date: Dayjs | null) => onChange(date?.toISOString() ?? null)}
+      style={{ width: 140 }}
+      size="small"
+    />
+  )
+
+  const renderBirthDatePicker = (value: string | null | undefined, onChange: (value: string | null) => void) => (
+    <DatePicker
+      value={value ? dayjs(value) : null}
+      format="DD/MM/YYYY"
+      disabledDate={(current) => current.isAfter(dayjs(), 'day')}
       onChange={(date: Dayjs | null) => onChange(date?.toISOString() ?? null)}
       style={{ width: 140 }}
       size="small"
@@ -311,9 +320,9 @@ const LeadPdv: React.FC = () => {
       render: (_value, lead) => editingId === lead.id && draft ? <InputMoney value={parseCurrencyToNumber(draft.vgv)} onChange={(value) => updateDraft('vgv', value ? value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : undefined)} /> : lead.vgv || '-',
     },
     { title: 'Origem', key: 'leadOrigin', width: 160, render: (_value, lead) => editingId === lead.id && draft ? renderSelect(draft.leadOrigin, LEAD_ORIGIN_OPTIONS, (value) => updateDraft('leadOrigin', value)) : getLabelFromValue(LEAD_ORIGIN_OPTIONS, lead.leadOrigin) },
-    { title: 'Faixa etária', key: 'ageRange', width: 130, render: (_value, lead) => editingId === lead.id && draft ? renderSelect(draft.ageRange, AGE_RANGE_OPTIONS, (value) => updateDraft('ageRange', value)) : getLabelFromValue(AGE_RANGE_OPTIONS, lead.ageRange) },
+    { title: 'Data de nascimento', key: 'birthDate', width: 150, render: (_value, lead) => editingId === lead.id && draft ? renderBirthDatePicker(draft.birthDate, (value) => updateDraft('birthDate', value)) : formatDateOnly(lead.birthDate) },
     { title: 'Gênero', key: 'gender', width: 130, render: (_value, lead) => editingId === lead.id && draft ? renderSelect(draft.gender, GENDER_OPTIONS, (value) => updateDraft('gender', value)) : getLabelFromValue(GENDER_OPTIONS, lead.gender) },
-    { title: 'Renda', key: 'incomeRange', width: 140, render: (_value, lead) => editingId === lead.id && draft ? renderSelect(draft.incomeRange, INCOME_RANGE_OPTIONS, (value) => updateDraft('incomeRange', value)) : getLabelFromValue(INCOME_RANGE_OPTIONS, lead.incomeRange) },
+    { title: 'Renda mensal', key: 'monthlyIncome', width: 160, render: (_value, lead) => editingId === lead.id && draft ? <InputMoney value={draft.monthlyIncome ?? 0} onChange={(value) => updateDraft('monthlyIncome', value)} /> : lead.monthlyIncome != null ? formatBRL(lead.monthlyIncome) : '-' },
     { title: 'Atuação', key: 'employmentType', width: 160, render: (_value, lead) => editingId === lead.id && draft ? renderSelect(draft.employmentType, EMPLOYMENT_TYPE_OPTIONS, (value) => updateDraft('employmentType', value)) : getLabelFromValue(EMPLOYMENT_TYPE_OPTIONS, lead.employmentType) },
     { title: 'Cidade', key: 'city', width: 150, render: (_value, lead) => editingId === lead.id && draft ? renderSelect(draft.city, CITY_OPTIONS, (value) => updateDraft('city', value)) : getLabelFromValue(CITY_OPTIONS, lead.city) },
     {

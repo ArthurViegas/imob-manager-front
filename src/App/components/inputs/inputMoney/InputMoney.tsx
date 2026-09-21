@@ -6,6 +6,7 @@ interface InputMoneyProps {
   value?: number;
   onChange?: (value: number) => void;
   addonBefore?: string;
+  disabled?: boolean;
 }
 
 const formatToBRL = (value: number): string => {
@@ -23,7 +24,7 @@ const parseValue = (input: string): number => {
   return numericValue ? parseFloat(numericValue) / 100 : 0; // Ajusta para centavos
 };
 
-const InputMoney: React.FC<InputMoneyProps> = ({ value = 0, onChange, addonBefore = "R$" }) => {
+const InputMoney: React.FC<InputMoneyProps> = ({ value = 0, onChange, addonBefore = "R$", disabled = false }) => {
   const [displayValue, setDisplayValue] = useState<string>(formatToBRL(value));
 
   useEffect(() => {
@@ -45,6 +46,7 @@ const InputMoney: React.FC<InputMoneyProps> = ({ value = 0, onChange, addonBefor
       // addonBefore={addonBefore}
       value={displayValue}
       onChange={handleOnChange}
+      disabled={disabled}
     />
   );
 };
