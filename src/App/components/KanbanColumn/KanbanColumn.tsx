@@ -1,13 +1,15 @@
 import React, { memo, useState } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { theme, Dropdown, type MenuProps } from 'antd'
-import { DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight } from '@phosphor-icons/react'
+import { theme, Dropdown, Select, Tooltip, type MenuProps } from 'antd'
+import { DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, Info } from '@phosphor-icons/react'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import { Lead, LeadStatus } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { stageFunctionMenuItems } from '../../../utils/pipelineStageMenu'
 import LeadCard from '../LeadCard/LeadCard'
+
+type SortOption = 'alphabetical' | 'createdAsc' | 'createdDesc'
 
 interface KanbanColumnProps {
   stage: PipelineStage
@@ -44,6 +46,20 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
   const { mode } = useThemeMode()
   const isDark = mode === 'dark'
   const [menuOpen, setMenuOpen] = useState(false)
+  const [sortOption, setSortOption] = useState<SortOption | undefined>()
+
+  const sortedLeads = React.useMemo(() => {
+    if (!sortOption) return leads
+
+    return [...leads].sort((a, b) => {
+      if (sortOption === 'alphabetical') {
+        return a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' })
+      }
+
+      const comparison = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      return sortOption === 'createdAsc' ? comparison : -comparison
+    })
+  }, [leads, sortOption])
 
   const statusLabel = stage.name.toUpperCase()
   const statusColor = stage.color
@@ -107,8 +123,18 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: '16px',
-    paddingBottom: '12px',
+    paddingBottom: '10px',
+    borderBottom: `1px solid ${token.colorBorderSecondary}`,
+  }
+
+  const commandsStyle: React.CSSProperties = {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: '8px',
+    minHeight: '32px',
+    marginBottom: '12px',
+    paddingTop: '8px',
     borderBottom: `1px solid ${token.colorBorderSecondary}`,
   }
 
@@ -180,6 +206,25 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
           <div style={countBadgeStyle}>
             {leadCount}
           </div>
+          {stage.requiredStageType?.description && (
+            <Tooltip
+              title={
+                <span style={{ whiteSpace: 'pre-line' }}>
+                  {stage.requiredStageType.description}
+                </span>
+              }
+              placement="top"
+            >
+              <button
+                type="button"
+                style={menuButtonStyle}
+                aria-label={`Descrição da função ${stage.requiredStageType.name}`}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Info size={18} />
+              </button>
+            </Tooltip>
+          )}
           {canManageStages && (
             <Dropdown
               menu={{ items: menuItems, onClick: handleMenuClick }}
@@ -201,18 +246,30 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
         </div>
       </div>
 
-      {headerExtra && (
-        <div style={{ marginBottom: '12px' }}>
-          {headerExtra}
-        </div>
-      )}
+      <div style={commandsStyle}>
+        <Select<SortOption>
+          size="small"
+          value={sortOption}
+          onChange={(value) => setSortOption(value)}
+          allowClear
+          placeholder="Ordenar por"
+          aria-label="Ordenar leads por"
+          style={{ width: '100%' }}
+          options={[
+            { value: 'alphabetical', label: 'Alfabética' },
+            { value: 'createdAsc', label: 'Criação crescente' },
+            { value: 'createdDesc', label: 'Criação decrescente' },
+          ]}
+        />
+        {headerExtra && <div style={{ width: '100%', minWidth: 0 }}>{headerExtra}</div>}
+      </div>
 
       <div
         ref={setNodeRef}
         style={contentStyle}
       >
-        <SortableContext items={leads.map((l) => l.id)} strategy={verticalListSortingStrategy}>
-          {leads.map((lead) => (
+        <SortableContext items={sortedLeads.map((l) => l.id)} strategy={verticalListSortingStrategy}>
+          {sortedLeads.map((lead) => (
             <LeadCard
               key={lead.id}
               lead={lead}

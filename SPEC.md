@@ -475,7 +475,7 @@ This section contains comprehensive documentation of all implemented features.
 
 ### Lead Pipeline Management
 
-**Overview**: Dynamic Kanban pipeline stages for lead (and sale) management with drag-and-drop support, custom stage creation, and stable semantic stage flags. Stage names and order are editable by administrators, but workflow behavior (lead entry, acceptance, required update and sale generation) is controlled by `RequiredStageType` semantic codes, not by display names or order values. After sale generation, the lead remains in `SALE_ALLOWED`; the related Sale uses the sales pipeline.
+**Overview**: Dynamic Kanban pipeline stages for lead (and sale) management with drag-and-drop support, custom stage creation, and stable semantic stage flags. Stage names and order are editable by administrators, but workflow behavior (lead entry, acceptance, required update and sale generation) is controlled by `RequiredStageType` semantic codes, not by display names or order values. After sale generation, the lead remains in `COMPANY_SIGNED`; the related Sale uses the sales pipeline.
 
 **Business Rules**:
 - Leads are organized into pipeline stages (single source of truth - no LeadStatus enum)
@@ -507,7 +507,7 @@ This section contains comprehensive documentation of all implemented features.
 | `LEAD_REQUIRES_UPDATE` | Necessita Atualizar o Lead | Lead (0) | Dragging a lead here opens the lead edit modal; the lead only moves after a successful save |
 | `LEAD_IN_ANALYSIS` | Em Análise | Lead (0) | Dragging a lead here opens the lead edit modal and stamps `SentToAnalysisAt`; exiting to a later stage stamps `AnalysisDoneAt`; a lead cannot move to any stage positioned after this column without `SentToAnalysisAt` |
 | `LEAD_VISIT` | Visita | Lead (0) | Dragging a lead here opens a modal requiring the visit to be scheduled (date+time → `VisitScheduled`/`VisitDate`) or registered as already performed (`VisitDoneAt`). Exiting with a scheduled, unconfirmed visit opens a confirmation modal ("Visita realizada" stamps `VisitDoneAt`; "Não realizada" preserves the schedule data). Moving to `LEAD_LOST` skips the modal. The column shows an internal filter (Todas / Agendadas / Realizadas) |
-| `SALE_ALLOWED` | Permite Gerar Venda | any (null) | The "GERAR VENDA" button is shown when the lead is in this stage; after a sale is generated the lead remains here and becomes immovable |
+| `COMPANY_SIGNED` | Assinado Construtora | any (null) | The "GERAR VENDA" button is shown when the lead is in this stage; after a sale is generated the lead remains here and becomes immovable |
 | `LEAD_LOST` | Lead Perdido | Lead (0) | Lead is considered lost when moved to a stage with this function; sets `Lead.IsLost` and `Lead.LostAt` |
 | `EM_PROCESSO` | Em Processo | Sale (1) | Newly generated sales land here in the Sale pipeline |
 
@@ -518,7 +518,7 @@ This section contains comprehensive documentation of all implemented features.
 4. Visita Agendada (optional)
 5. Em Análise → `LEAD_IN_ANALYSIS` (mandatory)
 6. Proposta Enviada (optional)
-7. Assinado Construtora → `SALE_ALLOWED` (mandatory)
+7. Assinado Construtora → `COMPANY_SIGNED` (mandatory)
 8. Perdido → `LEAD_LOST` (mandatory)
 9. Aguardando Revisão do Gerente (optional)
 
@@ -554,7 +554,7 @@ Admins can create new `RequiredStageType` catalog entries directly from the Kanb
 - The former `"Nova Etapa"` text button in both Kanban headers was replaced with an **icon-only add button**. Clicking it opens a dropdown with two options: `"Nova Etapa"` (unchanged flow, opens `PipelineStageFormModal`) and `"Nova Função"` (opens `RequiredStageTypeFormModal`).
 - `"Nova Função"` creates a new row in `RequiredStageTypes` via `POST /api/pipeline-stages/required-types`, with `Code`, `Name`, `Description` (all admin-provided, Portuguese), and `PipelineType` (defaults to the pipeline of the screen it was opened from — Lead in `LeadsKanban`, Sale in `SalesKanban` — with an option to make it available to "Qualquer funil").
 - `Code` is normalized server-side to `UPPER_SNAKE_CASE` regardless of how the admin typed it, and must be unique (case-insensitive); duplicates return a controlled `BusinessException`.
-- **Important distinction**: only the 8 system-recognized codes (`LEAD_ENTRY`, `LEAD_ACCEPTED`, `LEAD_REQUIRES_UPDATE`, `LEAD_IN_ANALYSIS`, `LEAD_VISIT`, `SALE_ALLOWED`, `LEAD_LOST`, `EM_PROCESSO`) trigger actual backend behavior. A custom function created through this flow (e.g. `TAG_VIP`) is stored and assignable to a stage like any other function, but has **no automatic business behavior** until a developer explicitly wires logic to that code — it behaves as an organizational/decorative flag. This is intentional and must not be silently hidden from the admin.
+- **Important distinction**: only the 8 system-recognized codes (`LEAD_ENTRY`, `LEAD_ACCEPTED`, `LEAD_REQUIRES_UPDATE`, `LEAD_IN_ANALYSIS`, `LEAD_VISIT`, `COMPANY_SIGNED`, `LEAD_LOST`, `EM_PROCESSO`) trigger actual backend behavior. A custom function created through this flow (e.g. `TAG_VIP`) is stored and assignable to a stage like any other function, but has **no automatic business behavior** until a developer explicitly wires logic to that code — it behaves as an organizational/decorative flag. This is intentional and must not be silently hidden from the admin.
 - There is no edit/delete UI for `RequiredStageType` entries yet (create-only); this is a known follow-up if needed later.
 
 **Lead Movement Rules** (all rules use `RequiredStageType.Code`):
@@ -565,8 +565,8 @@ Admins can create new `RequiredStageType` catalog entries directly from the Kanb
 - **Entry Stage Lock**: A lead sitting in a stage with `LEAD_ENTRY` can only be moved to a stage with `LEAD_ACCEPTED` — it must be accepted first. This applies to every profile, including ADMIN (supersedes the earlier admin exemption for entry-stage leads). Moving into a `LEAD_ACCEPTED` stage still follows the normal acceptance rules (broker-only auto-accept; assigned leads must use the accept button).
 - **Acceptance**: When a lead is accepted, it is moved to the stage with `LEAD_ACCEPTED`
 - **Required Update**: When a lead is dragged to the stage with `LEAD_REQUIRES_UPDATE`, the lead update modal opens first. The lead is only moved after a successful save
-- **Sale Generation**: The "GERAR VENDA" button appears on the lead card when the lead is in the stage with `SALE_ALLOWED` and does not yet have a `saleId`
-- **Post-Generation**: After a sale is generated, the lead **remains in the `SALE_ALLOWED` stage** and can no longer be moved (the `saleId` check blocks all manual movement); the new `Sale` is placed on the sale pipeline stage with `EM_PROCESSO`, the "GERAR VENDA" button disappears, and the card shows a "Venda Gerada" link to the sales pipeline
+- **Sale Generation**: The "GERAR VENDA" button appears on the lead card when the lead is in the stage with `COMPANY_SIGNED` and does not yet have a `saleId`
+- **Post-Generation**: After a sale is generated, the lead **remains in the `COMPANY_SIGNED` stage** and can no longer be moved (the `saleId` check blocks all manual movement); the new `Sale` is placed on the sale pipeline stage with `EM_PROCESSO`, the "GERAR VENDA" button disappears, and the card shows a "Venda Gerada" link to the sales pipeline
 |- **Lost Tracking**: When a lead is dragged to the stage with `LEAD_LOST`, `Lead.IsLost` is set to `true` and `Lead.LostAt` is set to the current UTC timestamp. Moving the lead to any other stage clears both fields
 - **Visit Tracking**: When a lead is dragged to a stage with `LEAD_VISIT`, a modal requires the broker to schedule the visit (date+time → `Lead.VisitScheduled`/`Lead.VisitDate`) or register an already-performed visit (`Lead.VisitDoneAt`) — the backend rejects the move without visit data. When a lead with a scheduled, unconfirmed visit leaves the stage, a confirmation modal asks whether the visit was performed: "Visita realizada" stamps `Lead.VisitDoneAt`, "Não realizada" moves the lead preserving the schedule data. Moving to `LEAD_LOST` skips this confirmation. The visit column has an internal filter (Todas / Agendadas / Realizadas) and visit datetimes are shown in the lead details modal
 - **Analysis Gate**: A lead cannot be moved to any stage with `Order` greater than the organization's `LEAD_IN_ANALYSIS` stage unless `Lead.SentToAnalysisAt` is set (i.e., the lead has entered analysis at least once — the marker is never cleared). Enforced by `ValidateAnalysisGateAsync` in both `MoveToStageAsync` and `Update` (closing the PUT `pipelineStageId` bypass), applies to every profile including ADMIN, with no `LEAD_LOST` exemption (the "Perdido" column is being discontinued). Backward moves and moves into the analysis stage itself are unaffected; orgs without a `LEAD_IN_ANALYSIS` stage are not gated. Leads already positioned past analysis were backfilled via `SQL/20260917_BackfillSentToAnalysisAtPostAnalysis.sql`
@@ -606,7 +606,7 @@ All lead entry, redistribution, and reset flows are resolved by the `LEAD_ENTRY`
   - **Admin + broker selected**: lead is inserted unassigned, then assigned via the shared reassignment domain logic — `Pending` `LeadAssignment` (no `ExpiresAt`, like manual reassignment), `AwaitingAcceptance` status on `LEAD_ENTRY`, WhatsApp notification queued after commit.
   - **Admin + no broker**: `New` unassigned lead on `LEAD_ENTRY`, assignable later via edit.
   - **Manual origin**: all manual `POST /api/leads` creations force `Source = LeadSource.Manual` and `LeadOrigin = "MANUAL"`; the client cannot classify a manual lead as another source.
-  - **Input sanitization**: `organizationId` (token), `pipelineStageId`, `saleId`, `customerId`, `isLost`, `acceptedAt`, `status` and all external/campaign fields are server-controlled — the body cannot forge them (e.g. create a lead directly in `SALE_ALLOWED` or for another organization/broker).
+  - **Input sanitization**: `organizationId` (token), `pipelineStageId`, `saleId`, `customerId`, `isLost`, `acceptedAt`, `status` and all external/campaign fields are server-controlled — the body cannot forge them (e.g. create a lead directly in `COMPANY_SIGNED` or for another organization/broker).
 - **Lead distribution / roulette**: `LeadDistributionService` loads the `LEAD_ENTRY` stage before assigning a broker and starting the acceptance timeout. When the roulette restarts or the broker is replaced, the lead is reset to `LEAD_ENTRY`.
 - **Broker reassignment**: `LeadsService` intelligently handles broker reassignment:
   - If lead is in `LEAD_ENTRY` stage (awaiting acceptance): Resets to `LEAD_ENTRY`, new broker must accept
@@ -627,7 +627,7 @@ All lead entry, redistribution, and reset flows are resolved by the `LEAD_ENTRY`
 - `POST /api/leads/{id}/generate-sale` - Generate sale from lead (ADMIN, BROKER)
 
 **Sale Generation from Lead**:
-- **Trigger**: Clicking "GERAR VENDA" button on lead card when the lead's stage has `RequiredStageType.Code = SALE_ALLOWED`
+- **Trigger**: Clicking "GERAR VENDA" button on lead card when the lead's stage has `RequiredStageType.Code = COMPANY_SIGNED`
 - **Endpoint**: `POST /api/leads/{id}/generate-sale`
 - **Request Body**: `GenerateSaleDTO` containing sale value, property ID, commission data (propertyCommissionPercent, brokerCommissionPercent, bonus), and optional notes
 - **Response**: Creates Customer (using basic lead data: Name, Email, PhoneNumber) and Sale in a single operation
@@ -635,8 +635,8 @@ All lead entry, redistribution, and reset flows are resolved by the `LEAD_ENTRY`
   - Sale data: Sale value, Company, Property, Notes
   - Commission data: Property commission %, Broker commission %, Bonus
   - Pre-fill: Company, Property, and VGV are auto-filled from lead data (builderName, projectName, vgv) if available
-- **Validation**: Lead must be in a stage with `SALE_ALLOWED` (not status or order based)
-- **Post-Generation**: Lead is marked with `saleId` and **remains in the `SALE_ALLOWED` stage** (the `saleId` check blocks all manual movement); the new `Sale` is placed on the sale pipeline stage with `EM_PROCESSO`; and "GERAR VENDA" button disappears, replaced by a "Venda Gerada" link to the sales pipeline
+- **Validation**: Lead must be in a stage with `COMPANY_SIGNED` (not status or order based)
+- **Post-Generation**: Lead is marked with `saleId` and **remains in the `COMPANY_SIGNED` stage** (the `saleId` check blocks all manual movement); the new `Sale` is placed on the sale pipeline stage with `EM_PROCESSO`; and "GERAR VENDA" button disappears, replaced by a "Venda Gerada" link to the sales pipeline
 - **Commission Data Storage**: Commission data (VGV, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) is stored in the Sale entity, not in a separate Commission entity
 - **Commission Creation**: Commissions are NOT automatically created during sale generation. They must be created separately when needed
 
@@ -653,7 +653,7 @@ All lead entry, redistribution, and reset flows are resolved by the `LEAD_ENTRY`
 - Lead cards with stage information
 - Stage dropdown menu (admin only) with edit/rename/delete/reorder options
 - Broker prioritization logic for `LEAD_ENTRY` stage
-- LeadCard with conditional "GERAR VENDA" button when `lead.pipelineStage.requiredStageType.code === SALE_ALLOWED`; when the lead has a `saleId` it shows a "Venda Gerada" link that opens the sales pipeline (`/vendas/kanban`) in a new tab, and the card cannot be dragged
+- LeadCard with conditional "GERAR VENDA" button when `lead.pipelineStage.requiredStageType.code === COMPANY_SIGNED`; when the lead has a `saleId` it shows a "Venda Gerada" link that opens the sales pipeline (`/vendas/kanban`) in a new tab, and the card cannot be dragged
 - Acceptance countdown pill (`LeadAcceptanceCountdown`) on cards awaiting acceptance (`AwaitingAcceptance` + `expiresAt`): remaining time is formatted via `src/utils/leadTime.ts` (`formatTimeAmountShort` → `2d 5h` / `4h 23min` / `12min 34s` / `45s`); once expired the pill shows "Expirado" (never a negative time), hovering reveals "Expirado há …" (`formatTimeAmountLong`), and the card border turns red until the lead is accepted or redistributed
 - LeadCard opens the details modal on card click (no dedicated info button); tags render in a single line at the top of the card via `LeadTagsDisplay` (`nowrap` + ellipsis, `+N` collapse chip with tooltip for hidden tags)
 - Lead details are rendered by the shared `LeadDetailsContent` component used by both the Kanban and Management detail modals: Tags section (title-only when empty), Informações Pessoais (3×2), Informações Financeiras and Origem e Análise side-by-side (analysis status tag derived from `sentToAnalysisAt`/`analysisDoneAt` plus both dates), Informações do Empreendimento (3 columns), and Informações Adicionais (4-column rows: Corretor Responsável / Origem / Cliente / Venda Gerada, then Status / Etapa / CCA / Corretor do Imóvel, Observações / Notas, and the four date fields Criado / Atualizado / Visita agendada / Visita realizada); `LeadFormModal` mirrors the same sectioned compact layout
@@ -668,7 +668,7 @@ export const REQUIRED_STAGE_CODES = {
   LeadRequiresUpdate: 'LEAD_REQUIRES_UPDATE',
   LeadInAnalysis: 'LEAD_IN_ANALYSIS',
   LeadVisit: 'LEAD_VISIT',
-  SaleAllowed: 'SALE_ALLOWED',
+  CompanySigned: 'COMPANY_SIGNED',
   LeadLost: 'LEAD_LOST',
 } as const
 ```
@@ -713,7 +713,7 @@ export const REQUIRED_STAGE_CODES = {
 - **2026-09-12**: Kanban Column Ordering by Stage Entry - Added `Lead.StageEnteredAt` (SQL script `SQL/20260912_AddStageEnteredAtToLead.sql`, backfilled via `COALESCE(AcceptedAt, UpdatedAt, CreatedAt)`); stamped on every stage transition in `LeadsService` (Create, Update, Accept, ConvertToCustomer, MoveToStage), `SalesService.GenerateSaleFromLeadAsync`, and `LeadDistributionService` resets. `LeadsKanban` now sorts every column by `stageEnteredAt ?? createdAt` desc so the last lead to enter stays on top; removed the obsolete `LEAD_ENTRY` broker-prioritization block and same-column local reordering (Spec: `2026-09-12-kanban-stage-entry-ordering`)
 - **2026-09-12**: Lead Entity Cleanup - Removed `Priority` and `LeadReceivedDate` from the Lead entity (`LeadReceivedDate` was redundant with `CreatedAt`); dropped both columns via migration `20260912000000_RemovePriorityAndLeadReceivedDateFromLead` (SQL script `SQL/20260912_RemovePriorityAndLeadReceivedDateFromLead.sql`); removed the fields from `PrivateLeadDTO`, `UpdateLeadAnalysisDTO`, and `LeadsService.UpdateLeadAnalysisAsync`; removed the "Prioridade" select and "Data que Recebeu o Lead" date picker from `LeadFormModal`, the corresponding display rows from `LeadsKanban` and Management `Leads` details modals, the `PRIORITY_OPTIONS`/`PRIORITY_COLORS` constants, and the unused `LeadAnalysisModal.tsx` component
 
-- **2026-09-14**: SALE_IN_PROGRESS Removal & Lead Pipeline Consolidation - Removed the "Em Processo de Venda" stage/function entirely. `GenerateSaleFromLeadAsync` keeps the lead in `SALE_ALLOWED` after creating the sale, while the related Sale enters the sales pipeline at `EM_PROCESSO`. Existing production data was migrated with `20260914_MoveLeadsFromSaleInProgressToSaleAllowed.sql` and `20260914_RemoveSaleInProgressStage.sql`. The application no longer references the removed stage/function; `LeadCard` shows a "Venda Gerada" link when `saleId` is set and cannot be dragged. Customer conversion is performed automatically by `GenerateSaleFromLeadAsync`; the legacy `/convert` endpoint remains only as a compatibility `400` response. (Spec: `2026-09-14-sale-in-progress-lock`)
+- **2026-09-14**: SALE_IN_PROGRESS Removal & Lead Pipeline Consolidation - Removed the "Em Processo de Venda" stage/function entirely. `GenerateSaleFromLeadAsync` keeps the lead in `COMPANY_SIGNED` after creating the sale, while the related Sale enters the sales pipeline at `EM_PROCESSO`. Existing production data was migrated with `20260914_MoveLeadsFromSaleInProgressToSaleAllowed.sql` and `20260914_RemoveSaleInProgressStage.sql`. The application no longer references the removed stage/function; `LeadCard` shows a "Venda Gerada" link when `saleId` is set and cannot be dragged. Customer conversion is performed automatically by `GenerateSaleFromLeadAsync`; the legacy `/convert` endpoint remains only as a compatibility `400` response. (Spec: `2026-09-14-sale-in-progress-lock`)
 - **2026-09-17**: Lead PDV - Added the ADMIN/BROKER `/leads/pdv` operational table for all leads with `SentToAnalysisAt`; added editable `AnalysisReferenceDate`, filtered `GET /api/leads/analysis`, transactional `PUT /api/leads/{id}/analysis-workspace`, inline row editing, tag/broker/company/property selectors and theme-aware row state colors. Fixed broker reassignment state loss in `LeadsService.Update` and removed the obsolete internal manual customer-conversion flow. (Spec: `2026-09-17-lead-pdv`)
 - **2026-09-17**: Lead Visit Function - Added the `LEAD_VISIT` stage function and `Lead.VisitDoneAt` (SQL script `SQL/20260917_AddLeadVisitFunction.sql`, idempotent, no automatic binding of existing "Visita" columns). `MoveLeadToStageDTO` accepts `visitScheduledFor`/`visitDoneAt`/`visitNotPerformed`; `MoveToStageAsync` enforces visit data when entering a `LEAD_VISIT` stage and stamps `VisitDoneAt` on confirmed exits (skips confirmation for `LEAD_LOST`). New `LeadVisitModal` (entry/exit modes with date+time picker), `KanbanColumn.headerExtra` slot hosting the per-column filter (Todas / Agendadas / Realizadas), visit datetime rows in the lead details modal, and `visitDoneAt` + time-enabled `visitDate` in `LeadFormModal`. (Spec: `2026-09-17-lead-visit-function`)
 - **2026-09-17**: Lead Card Expired State - Added `src/utils/leadTime.ts` (`formatTimeAmountShort`/`formatTimeAmountLong`) converting the acceptance countdown to hours/days units. `LeadAcceptanceCountdown` no longer renders negative time — expired leads show an "Expirado" pill with a hover tooltip for elapsed time and report the flip via `onExpiredChange`, letting `LeadCard` paint a red border. (Spec: `2026-09-17-lead-card-expired-state`)
