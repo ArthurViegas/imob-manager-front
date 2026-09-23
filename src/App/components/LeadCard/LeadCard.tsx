@@ -83,8 +83,8 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
   }
 
   const isConverted = lead.status === LeadStatus.InSalesProcess || lead.saleId !== null
-  // Check if lead is in the SALE_ALLOWED stage using the semantic flag from the backend
-  const canGenerateSale = lead.pipelineStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.SaleAllowed && !lead.saleId
+  // Check if lead is in the COMPANY_SIGNED stage using the semantic flag from the backend
+  const canGenerateSale = lead.pipelineStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.CompanySigned && !lead.saleId
   const isGeneratingSale = generatingSaleId === lead.id
   const resolvedBrokerName = brokerName ?? lead.assignedBrokerName ?? undefined
   const hasAssignedBroker = Boolean(lead.assignedBrokerId)

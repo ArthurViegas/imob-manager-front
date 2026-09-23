@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo, useRef } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors, useDroppable } from '@dnd-kit/core'
 import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { Input, Select, Button, Modal, Descriptions, Tag, Spin, theme, Dropdown, Tooltip, DatePicker, type MenuProps, Row, Col, Typography } from 'antd'
-import { MagnifyingGlass, Funnel, Plus, DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, User, Building, Calculator, FileText, Tag as TagIcon } from '@phosphor-icons/react'
+import { MagnifyingGlass, Funnel, Plus, DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, User, Building, Calculator, FileText, Info, Tag as TagIcon } from '@phosphor-icons/react'
 import { Sale } from '../../../types/sale'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { getSales, updateSaleStatus } from '../../../services/saleService'
@@ -24,7 +24,11 @@ import { formatCurrency } from '../../../utils/formatters'
 import { CommissionCalculator } from '../../../utils/commissionCalculator'
 import FormSectionCard from '../../components/forms/FormSectionCard'
 import dayjs, { type Dayjs } from 'dayjs'
+import ReportExportActions from '../../components/ReportExportActions/ReportExportActions'
+import { downloadSalesReport } from '../../../services/reportExportService'
 import 'dayjs/locale/pt-br'
+
+type SortOption = 'alphabetical' | 'createdAsc' | 'createdDesc'
 
 dayjs.locale('pt-br')
 
@@ -82,6 +86,7 @@ const SalesKanban: React.FC = () => {
   const [brokerFilter, setBrokerFilter] = useState<string>('')
   const [statusFilter, setStatusFilter] = useState<string | null>(null)
   const [entryPeriod, setEntryPeriod] = useState<EntryPeriodFilter | undefined>()
+  const [columnSortOption, setColumnSortOption] = useState<Record<string, SortOption | undefined>>({})
   const [activeId, setActiveId] = useState<string | null>(null)
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null)
@@ -150,8 +155,28 @@ const SalesKanban: React.FC = () => {
       }
     })
 
+    Object.keys(grouped).forEach((stageId) => {
+      const sortOption = columnSortOption[stageId]
+      if (!sortOption) return
+
+      grouped[stageId].sort((a, b) => {
+        if (sortOption === 'alphabetical') {
+          const nameA = a.customerName || a.leadName || ''
+          const nameB = b.customerName || b.leadName || ''
+          return nameA.localeCompare(nameB, 'pt-BR', { sensitivity: 'base' })
+        }
+
+        const comparison = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+        return sortOption === 'createdAsc' ? comparison : -comparison
+      })
+    })
+
     return grouped
-  }, [filteredSales, stages])
+  }, [filteredSales, stages, columnSortOption])
+
+  const handleColumnSort = (stageId: string, sortOption: SortOption | undefined) => {
+    setColumnSortOption((current) => ({ ...current, [stageId]: sortOption }))
+  }
 
   const loadSales = async (period: EntryPeriodFilter | undefined = entryPeriod) => {
     setLoading(true)
@@ -178,6 +203,17 @@ const SalesKanban: React.FC = () => {
 
     setEntryPeriod(undefined)
     void loadSales({})
+  }
+
+  const handleExport = async (format: 'xlsx' | 'pdf') => {
+    await downloadSalesReport(format, {
+      ...entryPeriod,
+      search: searchTerm,
+      customerName: customerFilter,
+      propertyName: propertyFilter,
+      brokerName: brokerFilter,
+      pipelineStageId: statusFilter,
+    })
   }
 
   const refreshSalesSilently = async () => {
@@ -537,8 +573,17 @@ const SalesKanban: React.FC = () => {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: '16px',
-    paddingBottom: '12px',
+    paddingBottom: '10px',
+    borderBottom: `1px solid ${token.colorBorderSecondary}`,
+  }
+
+  const columnCommandsStyle: React.CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    minHeight: '32px',
+    marginBottom: '12px',
+    paddingTop: '8px',
     borderBottom: `1px solid ${token.colorBorderSecondary}`,
   }
 
@@ -647,6 +692,8 @@ const SalesKanban: React.FC = () => {
             ))}
           </Select>
 
+          <ReportExportActions onExport={handleExport} />
+
           <Button
             icon={<Funnel size={18} weight="regular" />}
             onClick={() => {
@@ -720,6 +767,7 @@ const SalesKanban: React.FC = () => {
               if (key === 'rename') handleRenameStage(stage)
               if (key === 'delete') handleDeleteStage(stage)
             }
+            const sortOption = columnSortOption[stage.id]
 
             return (
               <div key={stage.id} style={columnStyle}>
@@ -734,6 +782,27 @@ const SalesKanban: React.FC = () => {
                     <div style={countBadgeStyle}>
                       {salesByStage[stage.id]?.length ?? 0}
                     </div>
+                    {stage.requiredStageType?.description && (
+                      <Tooltip
+                        title={
+                          <span style={{ whiteSpace: 'pre-line' }}>
+                            {stage.requiredStageType.description}
+                          </span>
+                        }
+                        placement="top"
+                      >
+                        <Button
+                          type="text"
+                          icon={<Info size={18} />}
+                          aria-label={`Descrição da função ${stage.requiredStageType.name}`}
+                          style={{
+                            padding: '4px 8px',
+                            color: token.colorTextSecondary,
+                          }}
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                      </Tooltip>
+                    )}
                     {user?.profileType === ProfileType.ADMIN && (
                       <Dropdown
                         menu={{ items: menuItems, onClick: handleMenuClick }}
@@ -749,6 +818,23 @@ const SalesKanban: React.FC = () => {
                       </Dropdown>
                     )}
                   </div>
+                </div>
+
+                <div style={columnCommandsStyle}>
+                  <Select<SortOption>
+                    size="small"
+                    value={sortOption}
+                    onChange={(value) => handleColumnSort(stage.id, value)}
+                    allowClear
+                    placeholder="Ordenar por"
+                    aria-label="Ordenar vendas por"
+                    style={{ minWidth: '145px' }}
+                    options={[
+                      { value: 'alphabetical', label: 'Alfabética' },
+                      { value: 'createdAsc', label: 'Criação crescente' },
+                      { value: 'createdDesc', label: 'Criação decrescente' },
+                    ]}
+                  />
                 </div>
 
                 <SalesKanbanColumnContent
