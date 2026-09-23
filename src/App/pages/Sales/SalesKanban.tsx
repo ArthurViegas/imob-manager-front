@@ -24,6 +24,8 @@ import { formatCurrency } from '../../../utils/formatters'
 import { CommissionCalculator } from '../../../utils/commissionCalculator'
 import FormSectionCard from '../../components/forms/FormSectionCard'
 import dayjs, { type Dayjs } from 'dayjs'
+import ReportExportActions from '../../components/ReportExportActions/ReportExportActions'
+import { downloadSalesReport } from '../../../services/reportExportService'
 import 'dayjs/locale/pt-br'
 
 type SortOption = 'alphabetical' | 'createdAsc' | 'createdDesc'
@@ -201,6 +203,17 @@ const SalesKanban: React.FC = () => {
 
     setEntryPeriod(undefined)
     void loadSales({})
+  }
+
+  const handleExport = async (format: 'xlsx' | 'pdf') => {
+    await downloadSalesReport(format, {
+      ...entryPeriod,
+      search: searchTerm,
+      customerName: customerFilter,
+      propertyName: propertyFilter,
+      brokerName: brokerFilter,
+      pipelineStageId: statusFilter,
+    })
   }
 
   const refreshSalesSilently = async () => {
@@ -678,6 +691,8 @@ const SalesKanban: React.FC = () => {
               </Select.Option>
             ))}
           </Select>
+
+          <ReportExportActions onExport={handleExport} />
 
           <Button
             icon={<Funnel size={18} weight="regular" />}

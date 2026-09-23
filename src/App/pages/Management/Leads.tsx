@@ -30,6 +30,8 @@ import LeadTagsModal from '../../components/modais/LeadTagsModal'
 import dayjs, { type Dayjs } from 'dayjs'
 import { toTitleCase } from '../../common/helpers'
 import type { LeadDateFilter } from '../../../types/dateFilter'
+import ReportExportActions from '../../components/ReportExportActions/ReportExportActions'
+import { downloadLeadsReport } from '../../../services/reportExportService'
 
 const { Text } = Typography
 const { Option } = Select
@@ -166,6 +168,17 @@ const LeadsManagement: React.FC = () => {
     } finally {
       setLoading(false)
     }
+  }
+
+  const handleExport = async (format: 'xlsx' | 'pdf') => {
+    await downloadLeadsReport(format, {
+      ...dateFilters,
+      search: searchValue,
+      source: sourceFilter,
+      assignedBrokerIds: brokerFilter,
+      pipelineStageId: statusFilter || undefined,
+      tagIds: tagFilter,
+    })
   }
 
   const handleClearFilters = () => {
@@ -503,6 +516,8 @@ const LeadsManagement: React.FC = () => {
           <Option value="name-desc">Nome (Z-A)</Option>
           <Option value="date-desc">Mais Recentes</Option>
         </Select>
+
+        <ReportExportActions onExport={handleExport} />
 
         <Button
           icon={<ReloadOutlined />}

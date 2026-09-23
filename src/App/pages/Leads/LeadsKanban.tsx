@@ -29,6 +29,8 @@ import LeadDetailsContent from '../../components/LeadDetailsContent'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useAuth } from '../../../contexts/AuthContext'
 import { useThemeMode } from '../../../contexts/ThemeContext'
+import ReportExportActions from '../../components/ReportExportActions/ReportExportActions'
+import { downloadLeadsReport } from '../../../services/reportExportService'
 
 const LeadsKanban: React.FC = () => {
   const ui = useUiFeedback()
@@ -275,6 +277,15 @@ const LeadsKanban: React.FC = () => {
 
     setEntryPeriod(undefined)
     void loadLeads({})
+  }
+
+  const handleExport = async (format: 'xlsx' | 'pdf') => {
+    await downloadLeadsReport(format, {
+      ...entryPeriod,
+      search: searchTerm,
+      source: sourceFilter,
+      assignedBrokerIds: brokerFilter ? [brokerFilter] : undefined,
+    })
   }
 
   const refreshLeadsSilently = async () => {
@@ -841,6 +852,8 @@ const LeadsKanban: React.FC = () => {
           >
             Limpar Filtros
           </Button>
+
+          <ReportExportActions onExport={handleExport} />
 
           <Button
             type="primary"
