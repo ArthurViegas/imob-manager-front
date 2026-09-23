@@ -489,7 +489,7 @@ This section contains comprehensive documentation of all implemented features.
 - Stage names must be unique per organization
 - **Kanban column ordering**: every column is ordered by `Lead.StageEnteredAt` descending — the last lead to enter a stage always appears on top. In the stage with `LEAD_ACCEPTED` function this equals the acceptance order (`StageEnteredAt` is stamped together with `AcceptedAt`)
 - `StageEnteredAt` is server-managed: stamped on every `PipelineStageId` transition (creation, acceptance, stage move, sale generation, distribution/expiration resets). Editing a lead does not change its position in the column
-- **Entry period filters**: Lead Kanban, Management Leads, and Sales Kanban expose an inclusive date-range filter based on record `CreatedAt`. The filter is sent to the backend (`startDate`/`endDate`) and combines with the existing role, organization, search, broker, source, tag, customer, property, and stage filters. It is not a filter by current-stage entry; `StageEnteredAt` remains an ordering field.
+- **Entry period filters**: Lead Kanban, Management Leads, and Sales Kanban expose an inclusive date-range filter based on record `CreatedAt`. The filter is sent to the backend (`startDate`/`endDate`) and combines with the existing role, organization, search, broker, source, tag, customer, property, and stage filters. It is not a filter by current-stage entry; `StageEnteredAt` remains an ordering field. Management Leads additionally supports an independent inclusive `SentToAnalysisAt` period filter.
 - **Stage names and order are presentation data**: business logic must use `RequiredStageType.Code`
 - A required stage type can only be assigned to **one** stage per (Organization, PipelineType)
 
@@ -624,6 +624,7 @@ All lead entry, redistribution, and reset flows are resolved by the `LEAD_ENTRY`
 - `DELETE /api/pipeline-stages/{id}` - Delete non-mandatory stage (ADMIN only)
 - `POST /api/pipeline-stages/reorder` - Reorder stages (ADMIN only)
 - `PATCH /api/leads/{id}/stage` - Move lead to stage (ADMIN, BROKER)
+- `GET /api/leads/export?format=xlsx|pdf&...` - Export the filtered Leads report as Excel or tabular PDF (ADMIN, BROKER)
 - `POST /api/leads/{id}/generate-sale` - Generate sale from lead (ADMIN, BROKER)
 
 **Sale Generation from Lead**:
@@ -648,9 +649,11 @@ All lead entry, redistribution, and reset flows are resolved by the `LEAD_ENTRY`
 **Frontend Components**:
 - Kanban board with drag-and-drop using @dnd-kit
 - Stage columns with color display and lead counts
+- When a stage has a `RequiredStageType.description`, its header shows a theme-aware info icon with a tooltip describing the stage function; this is available in both Lead and Sales Kanban headers and is hidden for functions without a description
 - Icon-only add button (Leads and Sales Kanban headers, admin only) with a dropdown offering `"Nova Etapa"` and `"Nova Função"` (`RequiredStageTypeFormModal`)
 - Stage management modal (admin only) with color picker and required stage type selector
 - Lead cards with stage information
+- Lead and Sales Kanban export actions (`ReportExportActions`) for filtered Excel/PDF tabular reports; backend-generated files preserve the same report columns and role/organization access rules
 - Stage dropdown menu (admin only) with edit/rename/delete/reorder options
 - Broker prioritization logic for `LEAD_ENTRY` stage
 - LeadCard with conditional "GERAR VENDA" button when `lead.pipelineStage.requiredStageType.code === COMPANY_SIGNED`; when the lead has a `saleId` it shows a "Venda Gerada" link that opens the sales pipeline (`/vendas/kanban`) in a new tab, and the card cannot be dragged
@@ -721,8 +724,10 @@ export const REQUIRED_STAGE_CODES = {
 - **2026-09-17**: Analysis Stage Gate - Leads can no longer skip the `LEAD_IN_ANALYSIS` column: moving to any stage ordered after it requires `SentToAnalysisAt`. Enforced by `ValidateAnalysisGateAsync` in `MoveToStageAsync` and `Update` (closing the PUT `pipelineStageId` bypass), for all profiles including ADMIN with no `LEAD_LOST` exemption; legacy post-analysis leads backfilled via `SQL/20260917_BackfillSentToAnalysisAtPostAnalysis.sql`; `LeadsKanban.handleDragEnd` pre-checks the rule and shows an error toast. (Spec: `2026-09-17-analysis-stage-gate`)
 - **2026-09-17**: Manual Lead Creation - Restored manual lead creation (removed in `0cc48cb`) with the complete `LeadFormModal` in create mode, available to ADMIN and BROKER on `/leads/kanban` (header "Novo Lead" button) and `/administracao/leads` (`PageHeader` action + `EmptyState` action). New `LeadsService.CreateManualAsync` persists the lead, its `LeadAssignment`, and stage resolution in a single transaction outside the roulette: brokers always self-assign and land `Accepted` on `LEAD_ACCEPTED`; admin-assigned leads become `AwaitingAcceptance` on `LEAD_ENTRY` with a `Pending` assignment (no `ExpiresAt`) and a queued notification; admin may also create unassigned. `POST /api/leads` now sanitizes server-managed fields (`organizationId` from token, `pipelineStageId`, `saleId`, `customerId`, `isLost`, `acceptedAt`, external/campaign fields) and `PrivateLeadDTO.DTOToModel` maps `AnalysisReferenceDate`. Frontend gained an explicit `CreateLeadPayload` interface, a create-mode `source` select, and a `notes` field (also editable on update). (Spec: `2026-09-17-manual-lead-creation`)
 - **2026-09-18**: Lead Birth Date and Exact Monthly Income - Replaced `AgeRange`/`IncomeRange` with nullable `BirthDate` and `MonthlyIncome` (`numeric(18,2)`) via `SQL/20260918_ReplaceLeadAgeIncomeFields.sql`; legacy values are intentionally discarded. Updated manual creation, LeadFormModal edit, LeadPdv inline editing, shared Kanban/Management details, DTOs, and API payloads; removed legacy range contracts/options from frontend source. Reviewed the full Sales Dashboard path and changed demographic aggregation to derive age/income buckets from precise values. (Spec: `2026-09-18-lead-birthdate-monthly-income`)
-- **2026-09-21**: Pipeline Entry Period Filter - Added inclusive `CreatedAt` period filtering to `GET /api/leads` and `GET /api/Sales`, with backend query filtering and `DatePicker.RangePicker` controls in the Lead Kanban, Management Leads, and Sales Kanban. Existing filters, polling, role scoping, and clear-filter behavior remain supported. (Spec: `2026-09-21-pipeline-entry-period-filter`)
+- **2026-09-21**: Pipeline Entry Period Filter - Added inclusive `CreatedAt` period filtering to `GET /api/leads` and `GET /api/Sales`, with backend query filtering and `DatePicker.RangePicker` controls in the Lead Kanban, Management Leads, and Sales Kanban. Existing filters, polling, role scoping, and clear-filter behavior remain supported. Management Leads also supports an independent inclusive `SentToAnalysisAt` period filter, and shows Observation plus analysis-entry date columns instead of the email column. (Spec: `2026-09-21-pipeline-entry-period-filter`)
 - **2026-09-21**: Manual Lead Source - Added `LeadSource.Manual = 8` and `LeadOrigin = "MANUAL"` enforcement for manual creation, added Manual to the Lead Kanban and Management Leads source filters, and updated the create form defaults. External integration source mapping remains unchanged. (Spec: `2026-09-21-manual-lead-source-filter`)
+- **2026-09-21**: Pipeline Function Description Info - Added a theme-aware `Info` icon with tooltip to Lead and Sales Kanban column headers when the stage's `RequiredStageType.description` is available, reusing the existing dashboard tooltip pattern and accessible labels.
+- **2026-09-23**: Lead and Sale Report Export - Added authenticated server-side `GET /api/leads/export` and `GET /api/sales/export` endpoints for filtered `.xlsx` and tabular `.pdf` reports. A shared report table definition guarantees Excel/PDF column parity; export controls were added to the Lead Kanban, Management Leads, and Sales Kanban, preserving organization and profile access rules. (Spec: `2026-09-22-lead-sale-report-export`)
 
 *Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
 
@@ -811,6 +816,7 @@ public enum PipelineType
 
 **API Endpoints**:
 - `GET /api/sales` - List sales (ADMIN, BROKER)
+- `GET /api/sales/export?format=xlsx|pdf&...` - Export the filtered Sales report as Excel or tabular PDF (ADMIN, BROKER)
 - `GET /api/sales/{id}` - Get sale by ID (ADMIN, BROKER)
 - `POST /api/sales` - Create sale (ADMIN, BROKER)
 - `PUT /api/sales/{id}` - Update sale (ADMIN, BROKER)
