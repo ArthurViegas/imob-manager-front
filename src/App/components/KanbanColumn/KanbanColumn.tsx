@@ -9,7 +9,7 @@ import { PipelineStage } from '../../../types/pipelineStage'
 import { stageFunctionMenuItems } from '../../../utils/pipelineStageMenu'
 import LeadCard from '../LeadCard/LeadCard'
 
-type SortOption = 'alphabetical' | 'createdAsc' | 'createdDesc'
+type SortOption = 'alphabeticalAsc' | 'alphabeticalDesc' | 'createdAsc' | 'createdDesc'
 
 interface KanbanColumnProps {
   stage: PipelineStage
@@ -52,8 +52,9 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
     if (!sortOption) return leads
 
     return [...leads].sort((a, b) => {
-      if (sortOption === 'alphabetical') {
-        return a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' })
+      if (sortOption === 'alphabeticalAsc' || sortOption === 'alphabeticalDesc') {
+        const comparison = a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' })
+        return sortOption === 'alphabeticalAsc' ? comparison : -comparison
       }
 
       const comparison = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
@@ -141,12 +142,12 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
   const headerLeftStyle: React.CSSProperties = {
     display: 'flex',
     alignItems: 'center',
-    gap: '10px',
+    gap: '8px',
   }
 
   const statusDotStyle: React.CSSProperties = {
-    width: '8px',
-    height: '8px',
+    width: '7px',
+    height: '7px',
     borderRadius: '50%',
     background: statusColor,
     boxShadow: `0 0 12px ${statusColor}40`,
@@ -154,7 +155,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
 
   const titleStyle: React.CSSProperties = {
     margin: 0,
-    fontSize: '13px',
+    fontSize: '11px',
     fontWeight: 600,
     color: 'var(--app-base-text)',
     letterSpacing: '0.02em',
@@ -164,11 +165,11 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
   const countBadgeStyle: React.CSSProperties = {
     background: token.colorFillSecondary,
     color: token.colorText,
-    padding: '4px 10px',
-    borderRadius: '16px',
-    fontSize: '12px',
+    padding: '2px 8px',
+    borderRadius: '12px',
+    fontSize: '11px',
     fontWeight: 500,
-    minWidth: '28px',
+    minWidth: '22px',
     textAlign: 'center',
   }
 
@@ -177,7 +178,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
     border: 'none',
     color: token.colorTextSecondary,
     cursor: 'pointer',
-    padding: '4px',
+    padding: '2px',
     borderRadius: '6px',
     display: 'flex',
     alignItems: 'center',
@@ -202,7 +203,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
             {statusLabel}
           </h3>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <div style={countBadgeStyle}>
             {leadCount}
           </div>
@@ -221,7 +222,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
                 aria-label={`Descrição da função ${stage.requiredStageType.name}`}
                 onClick={(e) => e.stopPropagation()}
               >
-                <Info size={18} />
+                <Info size={15} />
               </button>
             </Tooltip>
           )}
@@ -239,7 +240,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
                 onClick={(e) => e.stopPropagation()}
                 aria-label="Opções da etapa"
               >
-                <DotsThreeVertical size={18} weight="bold" />
+                <DotsThreeVertical size={15} weight="bold" />
               </button>
             </Dropdown>
           )}
@@ -254,9 +255,12 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
           allowClear
           placeholder="Ordenar por"
           aria-label="Ordenar leads por"
-          style={{ width: '100%' }}
+          className="kanban-sort-select"
+          style={{ width: '100%', fontSize: '11px' }}
+          styles={{ popup: { root: { fontSize: '11px' } } }}
           options={[
-            { value: 'alphabetical', label: 'Alfabética' },
+            { value: 'alphabeticalAsc', label: 'A - Z' },
+            { value: 'alphabeticalDesc', label: 'Z - A' },
             { value: 'createdAsc', label: 'Criação crescente' },
             { value: 'createdDesc', label: 'Criação decrescente' },
           ]}

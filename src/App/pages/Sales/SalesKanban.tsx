@@ -28,7 +28,7 @@ import ReportExportActions from '../../components/ReportExportActions/ReportExpo
 import { downloadSalesReport } from '../../../services/reportExportService'
 import 'dayjs/locale/pt-br'
 
-type SortOption = 'alphabetical' | 'createdAsc' | 'createdDesc'
+type SortOption = 'alphabeticalAsc' | 'alphabeticalDesc' | 'createdAsc' | 'createdDesc'
 
 dayjs.locale('pt-br')
 
@@ -160,10 +160,11 @@ const SalesKanban: React.FC = () => {
       if (!sortOption) return
 
       grouped[stageId].sort((a, b) => {
-        if (sortOption === 'alphabetical') {
+        if (sortOption === 'alphabeticalAsc' || sortOption === 'alphabeticalDesc') {
           const nameA = a.customerName || a.leadName || ''
           const nameB = b.customerName || b.leadName || ''
-          return nameA.localeCompare(nameB, 'pt-BR', { sensitivity: 'base' })
+          const comparison = nameA.localeCompare(nameB, 'pt-BR', { sensitivity: 'base' })
+          return sortOption === 'alphabeticalAsc' ? comparison : -comparison
         }
 
         const comparison = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
@@ -590,18 +591,18 @@ const SalesKanban: React.FC = () => {
   const columnHeaderLeftStyle: React.CSSProperties = {
     display: 'flex',
     alignItems: 'center',
-    gap: '10px',
+    gap: '8px',
   }
 
   const columnHeaderRightStyle: React.CSSProperties = {
     display: 'flex',
     alignItems: 'center',
-    gap: '8px',
+    gap: '6px',
   }
 
   const statusDotStyle = (color: string): React.CSSProperties => ({
-    width: '8px',
-    height: '8px',
+    width: '7px',
+    height: '7px',
     borderRadius: '50%',
     background: color,
     boxShadow: `0 0 12px ${color}40`,
@@ -609,7 +610,7 @@ const SalesKanban: React.FC = () => {
 
   const columnTitleStyle: React.CSSProperties = {
     margin: 0,
-    fontSize: '13px',
+    fontSize: '11px',
     fontWeight: 600,
     color: 'var(--app-base-text)',
     letterSpacing: '0.02em',
@@ -619,11 +620,11 @@ const SalesKanban: React.FC = () => {
   const countBadgeStyle: React.CSSProperties = {
     background: token.colorFillSecondary,
     color: token.colorText,
-    padding: '4px 10px',
-    borderRadius: '16px',
-    fontSize: '12px',
+    padding: '2px 8px',
+    borderRadius: '12px',
+    fontSize: '11px',
     fontWeight: 500,
-    minWidth: '28px',
+    minWidth: '22px',
     textAlign: 'center',
   }
 
@@ -793,10 +794,11 @@ const SalesKanban: React.FC = () => {
                       >
                         <Button
                           type="text"
-                          icon={<Info size={18} />}
+                          size="small"
+                          icon={<Info size={15} />}
                           aria-label={`Descrição da função ${stage.requiredStageType.name}`}
                           style={{
-                            padding: '4px 8px',
+                            padding: '2px 6px',
                             color: token.colorTextSecondary,
                           }}
                           onClick={(e) => e.stopPropagation()}
@@ -811,8 +813,9 @@ const SalesKanban: React.FC = () => {
                       >
                         <Button
                           type="text"
-                          icon={<DotsThreeVertical size={20} />}
-                          style={{ padding: '4px 8px', color: isDark ? token.colorTextSecondary : token.colorText }}
+                          size="small"
+                          icon={<DotsThreeVertical size={16} />}
+                          style={{ padding: '2px 6px', color: isDark ? token.colorTextSecondary : token.colorText }}
                           onClick={(e) => e.stopPropagation()}
                         />
                       </Dropdown>
@@ -828,9 +831,12 @@ const SalesKanban: React.FC = () => {
                     allowClear
                     placeholder="Ordenar por"
                     aria-label="Ordenar vendas por"
-                    style={{ minWidth: '145px' }}
+                    className="kanban-sort-select"
+                    style={{ minWidth: '145px', fontSize: '11px' }}
+                    styles={{ popup: { root: { fontSize: '11px' } } }}
                     options={[
-                      { value: 'alphabetical', label: 'Alfabética' },
+                      { value: 'alphabeticalAsc', label: 'A - Z' },
+                      { value: 'alphabeticalDesc', label: 'Z - A' },
                       { value: 'createdAsc', label: 'Criação crescente' },
                       { value: 'createdDesc', label: 'Criação decrescente' },
                     ]}
