@@ -9,7 +9,7 @@ import { PipelineStage } from '../../../types/pipelineStage'
 import { stageFunctionMenuItems } from '../../../utils/pipelineStageMenu'
 import LeadCard from '../LeadCard/LeadCard'
 
-type SortOption = 'alphabetical' | 'createdAsc' | 'createdDesc'
+type SortOption = 'alphabeticalAsc' | 'alphabeticalDesc' | 'createdAsc' | 'createdDesc'
 
 interface KanbanColumnProps {
   stage: PipelineStage
@@ -52,8 +52,9 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
     if (!sortOption) return leads
 
     return [...leads].sort((a, b) => {
-      if (sortOption === 'alphabetical') {
-        return a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' })
+      if (sortOption === 'alphabeticalAsc' || sortOption === 'alphabeticalDesc') {
+        const comparison = a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' })
+        return sortOption === 'alphabeticalAsc' ? comparison : -comparison
       }
 
       const comparison = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
@@ -254,9 +255,12 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
           allowClear
           placeholder="Ordenar por"
           aria-label="Ordenar leads por"
-          style={{ width: '100%' }}
+          className="kanban-sort-select"
+          style={{ width: '100%', fontSize: '11px' }}
+          styles={{ popup: { root: { fontSize: '11px' } } }}
           options={[
-            { value: 'alphabetical', label: 'Alfabética' },
+            { value: 'alphabeticalAsc', label: 'A - Z' },
+            { value: 'alphabeticalDesc', label: 'Z - A' },
             { value: 'createdAsc', label: 'Criação crescente' },
             { value: 'createdDesc', label: 'Criação decrescente' },
           ]}

@@ -28,7 +28,7 @@ import ReportExportActions from '../../components/ReportExportActions/ReportExpo
 import { downloadSalesReport } from '../../../services/reportExportService'
 import 'dayjs/locale/pt-br'
 
-type SortOption = 'alphabetical' | 'createdAsc' | 'createdDesc'
+type SortOption = 'alphabeticalAsc' | 'alphabeticalDesc' | 'createdAsc' | 'createdDesc'
 
 dayjs.locale('pt-br')
 
@@ -160,10 +160,11 @@ const SalesKanban: React.FC = () => {
       if (!sortOption) return
 
       grouped[stageId].sort((a, b) => {
-        if (sortOption === 'alphabetical') {
+        if (sortOption === 'alphabeticalAsc' || sortOption === 'alphabeticalDesc') {
           const nameA = a.customerName || a.leadName || ''
           const nameB = b.customerName || b.leadName || ''
-          return nameA.localeCompare(nameB, 'pt-BR', { sensitivity: 'base' })
+          const comparison = nameA.localeCompare(nameB, 'pt-BR', { sensitivity: 'base' })
+          return sortOption === 'alphabeticalAsc' ? comparison : -comparison
         }
 
         const comparison = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
@@ -828,9 +829,12 @@ const SalesKanban: React.FC = () => {
                     allowClear
                     placeholder="Ordenar por"
                     aria-label="Ordenar vendas por"
-                    style={{ minWidth: '145px' }}
+                    className="kanban-sort-select"
+                    style={{ minWidth: '145px', fontSize: '11px' }}
+                    styles={{ popup: { root: { fontSize: '11px' } } }}
                     options={[
-                      { value: 'alphabetical', label: 'Alfabética' },
+                      { value: 'alphabeticalAsc', label: 'A - Z' },
+                      { value: 'alphabeticalDesc', label: 'Z - A' },
                       { value: 'createdAsc', label: 'Criação crescente' },
                       { value: 'createdDesc', label: 'Criação decrescente' },
                     ]}
