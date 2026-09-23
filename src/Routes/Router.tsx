@@ -62,6 +62,7 @@ const AntdConfigBridge = ({ children }: { children: ReactNode }) => {
           },
           Message: { zIndexPopup: 9999 },
           Notification: { zIndexPopup: 9999 },
+          Tooltip: { zIndexPopup: 9999 },
         },
       }}
     >
