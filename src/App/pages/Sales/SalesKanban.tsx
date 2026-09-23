@@ -591,18 +591,18 @@ const SalesKanban: React.FC = () => {
   const columnHeaderLeftStyle: React.CSSProperties = {
     display: 'flex',
     alignItems: 'center',
-    gap: '10px',
+    gap: '8px',
   }
 
   const columnHeaderRightStyle: React.CSSProperties = {
     display: 'flex',
     alignItems: 'center',
-    gap: '8px',
+    gap: '6px',
   }
 
   const statusDotStyle = (color: string): React.CSSProperties => ({
-    width: '8px',
-    height: '8px',
+    width: '7px',
+    height: '7px',
     borderRadius: '50%',
     background: color,
     boxShadow: `0 0 12px ${color}40`,
@@ -610,7 +610,7 @@ const SalesKanban: React.FC = () => {
 
   const columnTitleStyle: React.CSSProperties = {
     margin: 0,
-    fontSize: '13px',
+    fontSize: '11px',
     fontWeight: 600,
     color: 'var(--app-base-text)',
     letterSpacing: '0.02em',
@@ -620,11 +620,11 @@ const SalesKanban: React.FC = () => {
   const countBadgeStyle: React.CSSProperties = {
     background: token.colorFillSecondary,
     color: token.colorText,
-    padding: '4px 10px',
-    borderRadius: '16px',
-    fontSize: '12px',
+    padding: '2px 8px',
+    borderRadius: '12px',
+    fontSize: '11px',
     fontWeight: 500,
-    minWidth: '28px',
+    minWidth: '22px',
     textAlign: 'center',
   }
 
@@ -794,10 +794,11 @@ const SalesKanban: React.FC = () => {
                       >
                         <Button
                           type="text"
-                          icon={<Info size={18} />}
+                          size="small"
+                          icon={<Info size={15} />}
                           aria-label={`Descrição da função ${stage.requiredStageType.name}`}
                           style={{
-                            padding: '4px 8px',
+                            padding: '2px 6px',
                             color: token.colorTextSecondary,
                           }}
                           onClick={(e) => e.stopPropagation()}
@@ -812,8 +813,9 @@ const SalesKanban: React.FC = () => {
                       >
                         <Button
                           type="text"
-                          icon={<DotsThreeVertical size={20} />}
-                          style={{ padding: '4px 8px', color: isDark ? token.colorTextSecondary : token.colorText }}
+                          size="small"
+                          icon={<DotsThreeVertical size={16} />}
+                          style={{ padding: '2px 6px', color: isDark ? token.colorTextSecondary : token.colorText }}
                           onClick={(e) => e.stopPropagation()}
                         />
                       </Dropdown>

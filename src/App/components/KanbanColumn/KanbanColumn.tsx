@@ -142,12 +142,12 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
   const headerLeftStyle: React.CSSProperties = {
     display: 'flex',
     alignItems: 'center',
-    gap: '10px',
+    gap: '8px',
   }
 
   const statusDotStyle: React.CSSProperties = {
-    width: '8px',
-    height: '8px',
+    width: '7px',
+    height: '7px',
     borderRadius: '50%',
     background: statusColor,
     boxShadow: `0 0 12px ${statusColor}40`,
@@ -155,7 +155,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
 
   const titleStyle: React.CSSProperties = {
     margin: 0,
-    fontSize: '13px',
+    fontSize: '11px',
     fontWeight: 600,
     color: 'var(--app-base-text)',
     letterSpacing: '0.02em',
@@ -165,11 +165,11 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
   const countBadgeStyle: React.CSSProperties = {
     background: token.colorFillSecondary,
     color: token.colorText,
-    padding: '4px 10px',
-    borderRadius: '16px',
-    fontSize: '12px',
+    padding: '2px 8px',
+    borderRadius: '12px',
+    fontSize: '11px',
     fontWeight: 500,
-    minWidth: '28px',
+    minWidth: '22px',
     textAlign: 'center',
   }
 
@@ -178,7 +178,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
     border: 'none',
     color: token.colorTextSecondary,
     cursor: 'pointer',
-    padding: '4px',
+    padding: '2px',
     borderRadius: '6px',
     display: 'flex',
     alignItems: 'center',
@@ -203,7 +203,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
             {statusLabel}
           </h3>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <div style={countBadgeStyle}>
             {leadCount}
           </div>
@@ -222,7 +222,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
                 aria-label={`Descrição da função ${stage.requiredStageType.name}`}
                 onClick={(e) => e.stopPropagation()}
               >
-                <Info size={18} />
+                <Info size={15} />
               </button>
             </Tooltip>
           )}
@@ -240,7 +240,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
                 onClick={(e) => e.stopPropagation()}
                 aria-label="Opções da etapa"
               >
-                <DotsThreeVertical size={18} weight="bold" />
+                <DotsThreeVertical size={15} weight="bold" />
               </button>
             </Dropdown>
           )}
