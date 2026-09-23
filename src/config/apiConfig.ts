@@ -10,8 +10,9 @@ export const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://localhost:7
  * Removes the '/api' suffix and appends '/api/integrations/leads'.
  */
 export const getWebhookUrl = (): string => {
-  const baseUrl = API_BASE_URL
-  // Remove trailing '/api' if present
-  const cleanBase = baseUrl.endsWith('/api') ? baseUrl.slice(0, -4) : baseUrl
+  // Production environment values may contain surrounding whitespace or a
+  // trailing slash. Normalize them before removing the API path segment.
+  const normalizedBaseUrl = API_BASE_URL.trim().replace(/\/+$/, '')
+  const cleanBase = normalizedBaseUrl.replace(/\/api$/i, '')
   return `${cleanBase}/api/integrations/leads`
 }
