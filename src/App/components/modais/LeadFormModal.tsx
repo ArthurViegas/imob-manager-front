@@ -38,9 +38,10 @@ interface Props {
   onCancel: () => void
   onSaved?: (lead: Lead) => void
   initialValues?: Lead
+  suppressSuccessMessage?: boolean
 }
 
-const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues }) => {
+const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues, suppressSuccessMessage = false }) => {
   const ui = useUiFeedback()
   const { mode } = useThemeMode()
   const { user } = useAuth()
@@ -241,7 +242,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         }
       }
 
-      ui.success('Lead atualizado com sucesso')
+      if (!suppressSuccessMessage) {
+        ui.success('Lead atualizado com sucesso')
+      }
       onSaved?.(updatedLead)
       onCancel()
     } catch (error) {

@@ -458,9 +458,13 @@ const LeadsKanban: React.FC = () => {
       return
     }
 
-    // Entering a LEAD_VISIT stage requires the visit modal: the broker either
-    // schedules the visit (Case 1) or registers an already-performed one (Case 2).
-    if (targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit) {
+    // Entering a LEAD_VISIT stage requires the visit modal unless the lead
+    // already has a completed visit recorded. In that case, preserve the
+    // existing visit data and move directly without asking again.
+    if (
+      targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit &&
+      !activeLead.visitDoneAt
+    ) {
       setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
       setVisitModalLead(activeLead)
       setVisitModalMode('entry')
@@ -993,8 +997,11 @@ const LeadsKanban: React.FC = () => {
           setPendingStageChange(null)
           setEditingLead(null)
         }}
+        suppressSuccessMessage={Boolean(pendingStageChange)}
         onSaved={async (updatedLead) => {
-          // Handle pending stage change to "Em Análise"
+          // Handle pending stage change to "Em Análise" without reloading the
+          // whole pipeline. The stage endpoint returns the complete lead, so
+          // replace only this card after the transition succeeds.
           if (pendingStageChange) {
             const previousLeads = [...leads]
             const targetStage = stages.find((s) => s.id === pendingStageChange.targetStageId)
@@ -1002,24 +1009,29 @@ const LeadsKanban: React.FC = () => {
               setLeads((prev) =>
                 prev.map((lead) =>
                   lead.id === pendingStageChange.leadId
-                    ? { 
-                        ...lead, 
+                    ? {
+                        ...lead,
+                        ...updatedLead,
                         pipelineStageId: pendingStageChange.targetStageId,
-                        pipelineStage: targetStage ?? lead.pipelineStage
+                        pipelineStage: targetStage ?? lead.pipelineStage,
+                        stageEnteredAt: new Date().toISOString(),
                       }
                     : lead
                 )
               )
-              await moveLeadToStage(pendingStageChange.leadId, pendingStageChange.targetStageId)
-              ui.success('Lead movido para Em Análise com sucesso')
+              const movedLead = await moveLeadToStage(pendingStageChange.leadId, pendingStageChange.targetStageId)
+              setLeads((prev) => prev.map((lead) => (lead.id === movedLead.id ? movedLead : lead)))
+              ui.success('Lead movido com sucesso')
             } catch (error) {
               setLeads(previousLeads)
               ui.error('Erro ao mover o lead para Em Análise')
             } finally {
               setPendingStageChange(null)
             }
+          } else {
+            // Regular edits also update only the saved card.
+            setLeads((prev) => prev.map((lead) => (lead.id === updatedLead.id ? updatedLead : lead)))
           }
-          await loadLeads()
           setDetailsModalOpen(false)
           setEditingLead(null)
         }}
