@@ -40,6 +40,7 @@ const formatDate = (value?: string) => (value ? dayjs(value).format('DD/MM/YYYY 
 const formatDateOnly = (value?: string) => (value ? dayjs(value).format('DD/MM/YYYY') : '-')
 
 type LeadPdvDraft = UpdateLeadPdvPayload
+type LeadPdvSortOption = 'nameAsc' | 'nameDesc' | 'recent'
 
 const LeadPdv: React.FC = () => {
   const ui = useUiFeedback()
@@ -58,6 +59,7 @@ const LeadPdv: React.FC = () => {
   const [stages, setStages] = useState<PipelineStage[]>([])
   const [loading, setLoading] = useState(false)
   const [filters, setFilters] = useState({ search: '', brokerId: '', tagIds: [] as string[], stageId: '', businessStatusIds: [] as string[] })
+  const [sortOption, setSortOption] = useState<LeadPdvSortOption>('recent')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [expandedRowKeys, setExpandedRowKeys] = useState<React.Key[]>([])
   const [draft, setDraft] = useState<LeadPdvDraft | null>(null)
@@ -96,7 +98,7 @@ const LeadPdv: React.FC = () => {
 
   const filteredLeads = useMemo(() => {
     const search = filters.search.trim().toLowerCase()
-    return leads.filter((lead) => {
+    const result = leads.filter((lead) => {
       if (search && !lead.name.toLowerCase().includes(search)) return false
       if (filters.brokerId && lead.assignedBrokerId !== filters.brokerId) return false
       if (filters.tagIds.length && !filters.tagIds.some((tagId) => lead.tags?.some((tag) => tag.id === tagId))) return false
@@ -104,7 +106,16 @@ const LeadPdv: React.FC = () => {
       if (filters.businessStatusIds.length && !filters.businessStatusIds.includes(lead.businessStatus?.id ?? '')) return false
       return true
     })
-  }, [filters, leads])
+
+    return [...result].sort((left, right) => {
+      if (sortOption === 'nameAsc' || sortOption === 'nameDesc') {
+        const comparison = left.name.localeCompare(right.name, 'pt-BR', { sensitivity: 'base' })
+        return sortOption === 'nameAsc' ? comparison : -comparison
+      }
+
+      return new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()
+    })
+  }, [filters, leads, sortOption])
 
   const updateDraft = <K extends keyof LeadPdvDraft>(key: K, value: LeadPdvDraft[K]) => {
     setDraft((current) => current ? { ...current, [key]: value } : current)
@@ -254,11 +265,9 @@ const LeadPdv: React.FC = () => {
 
     const label = `${lead.businessStatus.order} - ${lead.businessStatus.name}`
     return (
-      <Tooltip title={label} placement="topLeft">
-        <Tag color={token.colorPrimary} style={{ display: 'inline-block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {label}
-        </Tag>
-      </Tooltip>
+      <Tag color={token.colorPrimary} style={{ display: 'inline-block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {label}
+      </Tag>
     )
   }
 
@@ -338,64 +347,14 @@ const LeadPdv: React.FC = () => {
           {renderExpandedField('Visita agendada', rowDraft ? <Select size="small" value={rowDraft.visitScheduled ? 'yes' : 'no'} options={[{ value: 'yes', label: 'Sim' }, { value: 'no', label: 'Não' }]} onChange={(value) => updateDraft('visitScheduled', value === 'yes')} style={{ width: '100%' }} /> : lead.visitScheduled ? 'Sim' : 'Não')}
           {renderExpandedField('Data visita', rowDraft ? renderDatePicker(rowDraft.visitDate, (value) => updateDraft('visitDate', value ?? undefined)) : formatDateOnly(lead.visitDate))}
           {renderExpandedField('Análise concluída', formatDate(lead.analysisDoneAt))}
-          {renderExpandedField('Observações da análise', rowDraft ? <Input.TextArea value={rowDraft.analysisNotes} rows={2} onChange={(event) => updateDraft('analysisNotes', event.target.value)} /> : <Text ellipsis={{ tooltip: lead.analysisNotes }}>{lead.analysisNotes || '-'}</Text>, 12)}
-          {renderExpandedField('Notas', rowDraft ? <Input.TextArea value={rowDraft.notes} rows={2} onChange={(event) => updateDraft('notes', event.target.value)} /> : <Text ellipsis={{ tooltip: lead.notes }}>{lead.notes || '-'}</Text>, 12)}
+          {renderExpandedField('Observações da análise', rowDraft ? <Input.TextArea value={rowDraft.analysisNotes} rows={2} onChange={(event) => updateDraft('analysisNotes', event.target.value)} /> : <Text ellipsis>{lead.analysisNotes || '-'}</Text>, 12)}
+          {renderExpandedField('Notas', rowDraft ? <Input.TextArea value={rowDraft.notes} rows={2} onChange={(event) => updateDraft('notes', event.target.value)} /> : <Text ellipsis>{lead.notes || '-'}</Text>, 12)}
         </Row>
       </div>
     )
   }
 
   const allColumns: ColumnsType<Lead> = [
-    {
-      title: 'Nome',
-      dataIndex: 'name',
-      key: 'name',
-      width: isMobile ? 90 : 102,
-      ellipsis: { showTitle: false },
-      render: (value: string, lead) => editingId === lead.id && draft ? (
-        <Input size="small" value={draft.name} onChange={(event) => updateDraft('name', event.target.value)} />
-      ) : (
-        <Tooltip title={value} placement="topLeft">
-          <Text tabIndex={0} ellipsis style={{ display: 'block', whiteSpace: 'nowrap' }}>{value}</Text>
-        </Tooltip>
-      ),
-    },
-    {
-      title: 'Entrada análise',
-      dataIndex: 'sentToAnalysisAt',
-      key: 'sentToAnalysisAt',
-      width: 100,
-      render: (value: string) => <Tooltip title={formatDate(value)}>{formatDate(value)}</Tooltip>,
-    },
-    {
-      title: 'Status',
-      key: 'businessStatus',
-      width: isMobile ? 105 : 130,
-      sorter: (left, right) => (left.businessStatus?.order ?? Number.MAX_SAFE_INTEGER) - (right.businessStatus?.order ?? Number.MAX_SAFE_INTEGER),
-      sortDirections: ['ascend', 'descend'],
-      defaultSortOrder: 'ascend',
-      showSorterTooltip: false,
-      render: (_value, lead) => renderBusinessStatus(lead),
-    },
-    { title: 'Tags', key: 'tags', width: 120, render: (_value, lead) => renderTags(lead) },
-    {
-      title: 'Etapa',
-      key: 'stage',
-      width: 95,
-      render: (_value, lead) => {
-        const stageName = lead.pipelineStage?.name || lead.pipelineStageName || '-'
-        return (
-          <Tooltip title={stageName}>
-            <Tag
-              color={token.colorPrimary}
-              style={{ maxWidth: 88, overflow: 'hidden', textOverflow: 'ellipsis', verticalAlign: 'middle', whiteSpace: 'nowrap' }}
-            >
-              {stageName}
-            </Tag>
-          </Tooltip>
-        )
-      },
-    },
     {
       title: 'Corretor',
       key: 'broker',
@@ -413,16 +372,70 @@ const LeadPdv: React.FC = () => {
           size="small"
         />
       ) : (
-        <Tooltip title={lead.assignedBrokerName || '-'}>
-          <Text ellipsis>{lead.assignedBrokerName || '-'}</Text>
-        </Tooltip>
+        <Text ellipsis>{lead.assignedBrokerName || '-'}</Text>
       ),
     },
+    {
+      title: 'Data de envio para análise',
+      dataIndex: 'sentToAnalysisAt',
+      key: 'sentToAnalysisAt',
+      width: 100,
+      render: (value: string) => formatDate(value),
+    },
+    {
+      title: 'Nome do cliente',
+      dataIndex: 'name',
+      key: 'name',
+      width: isMobile ? 90 : 102,
+      sorter: (left, right) => left.name.localeCompare(right.name, 'pt-BR', { sensitivity: 'base' }),
+      sortDirections: ['ascend', 'descend'],
+      showSorterTooltip: false,
+      ellipsis: { showTitle: false },
+      render: (value: string, lead) => editingId === lead.id && draft ? (
+        <Input size="small" value={draft.name} onChange={(event) => updateDraft('name', event.target.value)} />
+      ) : (
+        <Text tabIndex={0} ellipsis style={{ display: 'block', whiteSpace: 'nowrap' }}>{value}</Text>
+      ),
+    },
+    { title: 'Tags', key: 'tags', width: 120, render: (_value, lead) => renderTags(lead) },
+    {
+      title: 'Status',
+      key: 'businessStatus',
+      width: isMobile ? 105 : 130,
+      sorter: (left, right) => (left.businessStatus?.order ?? Number.MAX_SAFE_INTEGER) - (right.businessStatus?.order ?? Number.MAX_SAFE_INTEGER),
+      sortDirections: ['ascend', 'descend'],
+      showSorterTooltip: false,
+      render: (_value, lead) => renderBusinessStatus(lead),
+    },
+    {
+      title: 'Observação',
+      key: 'analysisNotes',
+      width: 160,
+      render: (_value, lead) => editingId === lead.id && draft
+        ? <Input.TextArea value={draft.analysisNotes} rows={2} onChange={(event) => updateDraft('analysisNotes', event.target.value)} />
+        : <Text ellipsis>{lead.analysisNotes || '-'}</Text>,
+    },
+    {
+      title: 'Etapa',
+      key: 'stage',
+      width: 95,
+      render: (_value, lead) => {
+        const stageName = lead.pipelineStage?.name || lead.pipelineStageName || '-'
+        return (
+          <Tag
+            color={token.colorPrimary}
+            style={{ maxWidth: 88, overflow: 'hidden', textOverflow: 'ellipsis', verticalAlign: 'middle', whiteSpace: 'nowrap' }}
+          >
+            {stageName}
+          </Tag>
+        )
+      },
+    },
     { title: 'CCA', key: 'cca', width: 55, render: (_value, lead) => editingId === lead.id && draft ? renderSelect(draft.cca, CCA_OPTIONS, (value) => updateDraft('cca', value)) : getLabelFromValue(CCA_OPTIONS, lead.cca) },
-    { title: 'Construtora', key: 'builderName', width: 100, render: (_value, lead) => editingId === lead.id && draft ? renderBuilder() : <Tooltip title={lead.builderName || '-'}><Text ellipsis>{lead.builderName || '-'}</Text></Tooltip> },
-    { title: 'Empreendimento', key: 'projectName', width: 105, render: (_value, lead) => editingId === lead.id && draft ? renderProject() : <Tooltip title={lead.projectName || '-'}><Text ellipsis>{lead.projectName || '-'}</Text></Tooltip> },
-    { title: 'VGV', key: 'vgv', width: 70, render: (_value, lead) => editingId === lead.id && draft ? <InputMoney value={parseCurrencyToNumber(draft.vgv)} onChange={(value) => updateDraft('vgv', value ? value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : undefined)} /> : <Text ellipsis={{ tooltip: lead.vgv }}>{lead.vgv || '-'}</Text> },
-    { title: 'Origem', key: 'leadOrigin', width: 75, render: (_value, lead) => editingId === lead.id && draft ? renderSelect(draft.leadOrigin, LEAD_ORIGIN_OPTIONS, (value) => updateDraft('leadOrigin', value)) : <Text ellipsis={{ tooltip: getLabelFromValue(LEAD_ORIGIN_OPTIONS, lead.leadOrigin) }}>{getLabelFromValue(LEAD_ORIGIN_OPTIONS, lead.leadOrigin)}</Text> },
+    { title: 'Construtora', key: 'builderName', width: 100, render: (_value, lead) => editingId === lead.id && draft ? renderBuilder() : <Text ellipsis>{lead.builderName || '-'}</Text> },
+    { title: 'Empreendimento', key: 'projectName', width: 105, render: (_value, lead) => editingId === lead.id && draft ? renderProject() : <Text ellipsis>{lead.projectName || '-'}</Text> },
+    { title: 'VGV', key: 'vgv', width: 70, render: (_value, lead) => editingId === lead.id && draft ? <InputMoney value={parseCurrencyToNumber(draft.vgv)} onChange={(value) => updateDraft('vgv', value ? value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : undefined)} /> : <Text ellipsis>{lead.vgv || '-'}</Text> },
+    { title: 'Origem', key: 'leadOrigin', width: 75, render: (_value, lead) => editingId === lead.id && draft ? renderSelect(draft.leadOrigin, LEAD_ORIGIN_OPTIONS, (value) => updateDraft('leadOrigin', value)) : <Text ellipsis>{getLabelFromValue(LEAD_ORIGIN_OPTIONS, lead.leadOrigin)}</Text> },
     {
       title: '',
       key: 'actions',
@@ -484,6 +497,17 @@ const LeadPdv: React.FC = () => {
         <Select mode="multiple" placeholder="Tags" allowClear value={filters.tagIds} onChange={(value) => setFilters((current) => ({ ...current, tagIds: value }))} options={tags.map((tag) => ({ value: tag.id, label: tag.name }))} showSearch optionFilterProp="label" popupMatchSelectWidth={false} maxTagCount="responsive" style={{ width: 220 }} />
         <Select mode="multiple" placeholder="Status" allowClear value={filters.businessStatusIds} onChange={(value) => setFilters((current) => ({ ...current, businessStatusIds: value }))} options={businessStatusOptions} showSearch optionFilterProp="label" popupMatchSelectWidth={false} maxTagCount="responsive" style={{ width: 220 }} />
         <Select placeholder="Etapa atual" allowClear value={filters.stageId || undefined} onChange={(value) => setFilters((current) => ({ ...current, stageId: value || '' }))} options={stages.map((stage) => ({ value: stage.id, label: stage.name }))} showSearch optionFilterProp="label" popupMatchSelectWidth={false} style={{ width: 180 }} />
+        <Select<LeadPdvSortOption>
+          value={sortOption}
+          onChange={setSortOption}
+          options={[
+            { value: 'nameAsc', label: 'Nome (A-Z)' },
+            { value: 'nameDesc', label: 'Nome (Z-A)' },
+            { value: 'recent', label: 'Mais recentes' },
+          ]}
+          aria-label="Ordenar leads"
+          style={{ width: 160 }}
+        />
         <Button icon={<ReloadOutlined />} onClick={loadData} loading={loading}>Atualizar</Button>
       </div>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16, color: token.colorTextSecondary, fontSize: 12 }}>

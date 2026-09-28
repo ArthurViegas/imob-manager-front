@@ -7,9 +7,12 @@
   background-color: transparent;
 }
 
-.data-table-row-dark-even:hover,
-.data-table-row-dark-odd:hover {
-  background-color: rgba(255, 122, 24, 0.08) !important;
+/* Keep row state colors stable while hovering cells. */
+.data-table-row-dark-even:hover > td,
+.data-table-row-dark-odd:hover > td,
+.data-table-row-light-even:hover > td,
+.data-table-row-light-odd:hover > td {
+  background-color: inherit !important;
 }
 
 /* DataTable row alternating backgrounds for light mode */
@@ -19,9 +22,4 @@
 
 .data-table-row-light-odd {
   background-color: #ffffff;
-}
-
-.data-table-row-light-even:hover,
-.data-table-row-light-odd:hover {
-  background-color: rgba(255, 122, 24, 0.05) !important;
 }
