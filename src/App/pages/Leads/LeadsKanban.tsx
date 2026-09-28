@@ -6,7 +6,7 @@ import { MagnifyingGlass, Funnel, Plus, Tag as TagIcon, DotsThreeVertical } from
 import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_OPTIONS, canViewLeadContact } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
-import { getLeads, moveLeadToStage, generateSaleFromLead, updateLead, updateLeadBusinessStatus, acceptLead, rejectLead, setLeadTags, type GenerateSaleDTO, type MoveLeadToStageVisitPayload } from '../../../services/leadService'
+import { getLeads, moveLeadToStage, generateSaleFromLead, updateLead, acceptLead, rejectLead, setLeadTags, type GenerateSaleDTO, type MoveLeadToStageVisitPayload } from '../../../services/leadService'
 import type { RequiredStageType } from '../../../types/requiredStageType'
 import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
@@ -15,8 +15,6 @@ import { getCompanies, Company } from '../../../services/companyService'
 import { getProperties, Property } from '../../../services/propertyService'
 import { getTags, createTag, updateTag, deleteTag } from '../../../services/tagService'
 import type { Tag as TagModel } from '../../../types/tag'
-import type { LeadBusinessStatus } from '../../../types/leadBusinessStatus'
-import { getLeadBusinessStatuses } from '../../../services/leadBusinessStatusService'
 import { ProfileType, type User } from '../../../types/auth'
 import type { EntryPeriodFilter } from '../../../types/dateFilter'
 import KanbanColumn from '../../components/KanbanColumn/KanbanColumn'
@@ -56,6 +54,8 @@ const LeadsKanban: React.FC = () => {
   const [editingLead, setEditingLead] = useState<Lead | null>(null)
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [generateSaleModalOpen, setGenerateSaleModalOpen] = useState(false)
+  const [pendingSaleStageTransitionIds, setPendingSaleStageTransitionIds] = useState<Set<string>>(() => new Set())
+  const saleModalLeadIdRef = useRef<string | null>(null)
   const [generatingSale, setGeneratingSale] = useState(false)
   const [acceptingLeadId, setAcceptingLeadId] = useState<string | null>(null)
   const [rejectingLeadId, setRejectingLeadId] = useState<string | null>(null)
@@ -65,8 +65,6 @@ const LeadsKanban: React.FC = () => {
   const [loadingSaleData, setLoadingSaleData] = useState(false)
   const [stages, setStages] = useState<PipelineStage[]>([])
   const [stagesLoading, setStagesLoading] = useState(false)
-  const [businessStatuses, setBusinessStatuses] = useState<LeadBusinessStatus[]>([])
-  const [savingBusinessStatus, setSavingBusinessStatus] = useState(false)
   const [requiredStageTypes, setRequiredStageTypes] = useState<RequiredStageType[]>([])
   const [stageModalOpen, setStageModalOpen] = useState(false)
   const [editingStage, setEditingStage] = useState<PipelineStage | null>(null)
@@ -81,6 +79,7 @@ const LeadsKanban: React.FC = () => {
   const [visitModalOpen, setVisitModalOpen] = useState(false)
   const [visitModalMode, setVisitModalMode] = useState<LeadVisitModalMode>('entry')
   const [visitModalLead, setVisitModalLead] = useState<Lead | null>(null)
+  const [visitModalRestorePayload, setVisitModalRestorePayload] = useState<MoveLeadToStageVisitPayload | null>(null)
   const [savingVisit, setSavingVisit] = useState(false)
   // Internal filter of the LEAD_VISIT column: all | scheduled (pending) | done
   const [visitFilter, setVisitFilter] = useState<'all' | 'scheduled' | 'done'>('all')
@@ -398,9 +397,6 @@ const LeadsKanban: React.FC = () => {
       loadBrokers()
       loadSaleData()
       loadTags()
-      void getLeadBusinessStatuses()
-        .then(setBusinessStatuses)
-        .catch(() => ui.error('Erro ao carregar status dos leads'))
     }
 
     loadAll()
@@ -413,6 +409,32 @@ const LeadsKanban: React.FC = () => {
 
     return () => clearInterval(interval)
   }, [])
+
+  const setSaleStageTransitionPending = (leadId: string, pending: boolean) => {
+    setPendingSaleStageTransitionIds((current) => {
+      const next = new Set(current)
+      if (pending) next.add(leadId)
+      else next.delete(leadId)
+      return next
+    })
+  }
+
+  const closeGenerateSaleModal = (leadId?: string) => {
+    if (leadId && saleModalLeadIdRef.current !== leadId) return
+    saleModalLeadIdRef.current = null
+    setGenerateSaleModalOpen(false)
+  }
+
+  const maybeOpenSaleModalForEntry = (lead: Lead, destinationStage?: PipelineStage, transitionPending = false) => {
+    const stage = destinationStage ?? stages.find((item) => item.id === lead.pipelineStageId) ?? lead.pipelineStage
+    if (stage?.requiredStageType?.code !== REQUIRED_STAGE_CODES.CompanySigned || lead.saleId != null || generateSaleModalOpen || saleModalLeadIdRef.current !== null) return false
+
+    saleModalLeadIdRef.current = lead.id
+    setSelectedLead({ ...lead, pipelineStageId: stage.id, pipelineStage: stage })
+    setGenerateSaleModalOpen(true)
+    if (transitionPending) setSaleStageTransitionPending(lead.id, true)
+    return true
+  }
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(event.active.id as string)
@@ -542,11 +564,19 @@ const LeadsKanban: React.FC = () => {
       )
     )
 
+    const saleModalOpened = maybeOpenSaleModalForEntry(activeLead, targetStage, true)
+
     try {
-      await moveLeadToStage(activeId, targetStage.id)
+      const movedLead = await moveLeadToStage(activeId, targetStage.id)
+      setLeads((prev) => prev.map((lead) => (lead.id === movedLead.id ? movedLead : lead)))
+      if (saleModalOpened) setSaleStageTransitionPending(activeId, false)
       ui.success('Lead movido com sucesso')
     } catch (error) {
       setLeads(previousLeads)
+      if (saleModalOpened) {
+        setSaleStageTransitionPending(activeId, false)
+        closeGenerateSaleModal(activeId)
+      }
       ui.error('Erro ao mover o lead')
     }
   }
@@ -555,6 +585,14 @@ const LeadsKanban: React.FC = () => {
     if (!pendingStageChange) return
     const previousLeads = [...leads]
     const targetStage = stages.find((s) => s.id === pendingStageChange.targetStageId)
+    const leadBeingMoved = leads.find((lead) => lead.id === pendingStageChange.leadId) ?? visitModalLead
+    const saleModalOpened = targetStage && leadBeingMoved
+      ? maybeOpenSaleModalForEntry(leadBeingMoved, targetStage, true)
+      : false
+    if (saleModalOpened) {
+      setVisitModalRestorePayload(payload)
+      setVisitModalOpen(false)
+    }
     setSavingVisit(true)
     try {
       setLeads((prev) =>
@@ -575,12 +613,19 @@ const LeadsKanban: React.FC = () => {
       )
       const updated = await moveLeadToStage(pendingStageChange.leadId, pendingStageChange.targetStageId, payload)
       setLeads((prev) => prev.map((lead) => (lead.id === updated.id ? updated : lead)))
+      if (saleModalOpened) setSaleStageTransitionPending(pendingStageChange.leadId, false)
       ui.success('Lead movido com sucesso')
       setVisitModalOpen(false)
       setVisitModalLead(null)
+      setVisitModalRestorePayload(null)
       setPendingStageChange(null)
     } catch (error) {
       setLeads(previousLeads)
+      if (saleModalOpened) {
+        setSaleStageTransitionPending(pendingStageChange.leadId, false)
+        closeGenerateSaleModal(pendingStageChange.leadId)
+        setVisitModalOpen(true)
+      }
       ui.error('Erro ao mover o lead')
     } finally {
       setSavingVisit(false)
@@ -588,17 +633,19 @@ const LeadsKanban: React.FC = () => {
   }
 
   const handleGenerateSale = (lead: Lead) => {
+    saleModalLeadIdRef.current = lead.id
     setSelectedLead(lead)
     setGenerateSaleModalOpen(true)
   }
 
   const handleGenerateSaleSubmit = async (leadId: string, payload: GenerateSaleDTO) => {
+    if (pendingSaleStageTransitionIds.has(leadId)) return
     setGeneratingSale(true)
     setGeneratingSaleCardId(leadId)
     try {
       await generateSaleFromLead(leadId, payload)
       ui.success('Venda gerada com sucesso!')
-      setGenerateSaleModalOpen(false)
+      closeGenerateSaleModal(leadId)
       await loadLeads()
     } catch (error) {
       ui.error('Erro ao gerar venda')
@@ -611,21 +658,6 @@ const LeadsKanban: React.FC = () => {
   const handleViewDetails = (lead: Lead) => {
     setSelectedLead(lead)
     setDetailsModalOpen(true)
-  }
-
-  const handleBusinessStatusChange = async (businessStatusId: string) => {
-    if (!selectedLead) return
-    setSavingBusinessStatus(true)
-    try {
-      const updated = await updateLeadBusinessStatus(selectedLead.id, businessStatusId)
-      setLeads((current) => current.map((lead) => lead.id === updated.id ? updated : lead))
-      setSelectedLead(updated)
-      ui.success('Status do lead atualizado com sucesso')
-    } catch {
-      ui.error('Erro ao atualizar status do lead')
-    } finally {
-      setSavingBusinessStatus(false)
-    }
   }
 
   const handleEdit = (lead: Lead) => {
@@ -1072,9 +1104,6 @@ const LeadsKanban: React.FC = () => {
           <LeadDetailsContent
             lead={selectedLead}
             resolveBrokerName={resolveBrokerName}
-            businessStatuses={businessStatuses}
-            onBusinessStatusChange={canViewLeadContact(selectedLead, user) ? handleBusinessStatusChange : undefined}
-            businessStatusSaving={savingBusinessStatus}
           />
         )}
       </Modal>
@@ -1132,8 +1161,9 @@ const LeadsKanban: React.FC = () => {
         availableStages={stages}
         stagesLoading={stagesLoading}
         onCancel={() => setCreateModalOpen(false)}
-        onSaved={async () => {
-          await loadLeads()
+        onSaved={(createdLead) => {
+          maybeOpenSaleModalForEntry(createdLead)
+          void loadLeads()
         }}
       />
 
@@ -1141,10 +1171,12 @@ const LeadsKanban: React.FC = () => {
         open={visitModalOpen}
         mode={visitModalMode}
         lead={visitModalLead}
+        initialPayload={visitModalRestorePayload}
         submitting={savingVisit}
         onCancel={() => {
           setVisitModalOpen(false)
           setVisitModalLead(null)
+          setVisitModalRestorePayload(null)
           setPendingStageChange(null)
         }}
         onSubmit={handleVisitModalSubmit}
@@ -1157,7 +1189,8 @@ const LeadsKanban: React.FC = () => {
         properties={properties}
         loadingSaleData={loadingSaleData}
         submitting={generatingSale}
-        onCancel={() => setGenerateSaleModalOpen(false)}
+        stageTransitionPending={Boolean(selectedLead && pendingSaleStageTransitionIds.has(selectedLead.id))}
+        onCancel={() => closeGenerateSaleModal()}
         onSubmit={handleGenerateSaleSubmit}
       />
 

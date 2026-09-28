@@ -15,6 +15,7 @@ interface LeadVisitModalProps {
   open: boolean
   mode: LeadVisitModalMode
   lead: Lead | null
+  initialPayload?: MoveLeadToStageVisitPayload | null
   submitting?: boolean
   onCancel: () => void
   onSubmit: (payload: MoveLeadToStageVisitPayload) => void
@@ -26,6 +27,7 @@ const LeadVisitModal: React.FC<LeadVisitModalProps> = ({
   open,
   mode,
   lead,
+  initialPayload,
   submitting,
   onCancel,
   onSubmit,
@@ -37,10 +39,11 @@ const LeadVisitModal: React.FC<LeadVisitModalProps> = ({
 
   useEffect(() => {
     if (open) {
-      setEntryKind('schedule')
-      setVisitAt(mode === 'exit' && lead?.visitDate ? dayjs(lead.visitDate) : null)
+      const restoredVisitAt = initialPayload?.visitScheduledFor ?? initialPayload?.visitDoneAt
+      setEntryKind(mode === 'entry' && initialPayload?.visitDoneAt ? 'done' : 'schedule')
+      setVisitAt(restoredVisitAt ? dayjs(restoredVisitAt) : mode === 'exit' && lead?.visitDate ? dayjs(lead.visitDate) : null)
     }
-  }, [open, mode, lead])
+  }, [open, mode, lead, initialPayload])
 
   const handleConfirm = () => {
     if (!visitAt) return
