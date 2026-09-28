@@ -21,6 +21,7 @@ export interface UpdateLeadPdvPayload {
   name: string
   notes?: string
   assignedBrokerId?: string | null
+  businessStatusId?: string | null
   tagIds: string[]
   gender?: string
   birthDate?: string | null
@@ -43,20 +44,26 @@ export const updateLeadPdv = async (id: string, body: UpdateLeadPdvPayload): Pro
   return data
 }
 
+export const updateLeadBusinessStatus = async (id: string, businessStatusId: string): Promise<Lead> => {
+  const { data } = await api.patch<Lead>(`/leads/${id}/business-status`, { businessStatusId })
+  return data
+}
+
 export const getLeadById = async (id: string): Promise<Lead> => {
   const { data } = await api.get<Lead>(`/leads/${id}`)
   return data
 }
 
 // Manual lead creation payload: server-managed fields (id, organizationId,
-// status, pipelineStageId, sale/customer links, external/dedup fields) are
-// never sent — the API resolves them. `assignedBrokerId` is only honored
-// for ADMIN users; brokers are always self-assigned server-side.
+// status, sale/customer links, external/dedup fields) are never sent. The
+// selected initial pipeline stage and acquisition source are provided by the form;
+// `assignedBrokerId` is only honored for ADMIN users.
 export interface CreateLeadPayload {
   name: string
-  phoneNumber?: string
+  phoneNumber: string
   email?: string
   source: LeadSource
+  pipelineStageId: string
   notes?: string
   assignedBrokerId?: string
   gender?: string
@@ -64,7 +71,6 @@ export interface CreateLeadPayload {
   city?: string
   monthlyIncome?: number | null
   employmentType?: string
-  leadOrigin?: string
   analysisStatus?: string
   vgv?: string
   analysisNotes?: string

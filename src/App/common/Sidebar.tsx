@@ -1,8 +1,7 @@
 import {
   Drawer, List, IconButton, Box, Typography,
-  Switch, Avatar, Divider, Tooltip,
 } from "@mui/material";
-import { X, Moon, Sun } from "@phosphor-icons/react";
+import { X } from "@phosphor-icons/react";
 import { darkColorConfigs, lightColorConfigs } from "../../configs/colorConfigs.ts";
 import sizeConfigs from "../../configs/sizeConfigs.ts";
 import appRoutes from "../../Routes/AppRoutes.tsx";
@@ -11,10 +10,11 @@ import SidebarItemMb from "./SidebarItemMb.tsx";
 import type { RouteType } from "../../Routes/config.ts";
 import { Link as RouterLink } from 'react-router-dom';
 import logo from '../../assets/logo.jpg';
-import { createContext } from "react";
+import { createContext, useEffect, useState } from "react";
 import { useThemeMode } from "../../contexts/ThemeContext.tsx";
 import { useAuth } from "../../contexts/AuthContext.tsx";
 import { ProfileType } from "../../types/auth.ts";
+import { getAuthHealth } from "../../services/authService.ts";
 
 export const SidebarContext = createContext({
   openMenu: "",
@@ -36,27 +36,29 @@ interface SidebarProps {
   isMobile?: boolean;
 }
 
-function getProfileLabel(profileType?: ProfileType): string {
-  switch (profileType) {
-    case ProfileType.ADMIN: return "Administrador";
-    case ProfileType.BROKER: return "Corretor";
-    default: return "Usuário";
-  }
-}
-
-function getInitials(name?: string | null): string {
-  if (!name) return "U";
-  const parts = name.trim().split(" ");
-  if (parts.length === 1) return parts[0][0].toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
 const Sidebar: React.FC<SidebarProps> = ({ open, toggleDrawer, isMobile = false }) => {
   const drawerVariant = isMobile ? "temporary" : "permanent";
-  const { mode, toggleTheme } = useThemeMode();
+  const { mode } = useThemeMode();
   const { user } = useAuth();
   const colors = mode === "dark" ? darkColorConfigs : lightColorConfigs;
-  const isDark = mode === "dark";
+  const [systemVersion, setSystemVersion] = useState<string | null>(null);
+  const [versionLoaded, setVersionLoaded] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    getAuthHealth()
+      .then(({ version }) => {
+        if (!isMounted) return;
+        setSystemVersion(version ?? null);
+        setVersionLoaded(true);
+      })
+      .catch(() => {
+        if (isMounted) setVersionLoaded(true);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const isAdmin = user?.profileType === ProfileType.ADMIN;
   const renderedGroups: string[] = [];
@@ -73,11 +75,15 @@ const Sidebar: React.FC<SidebarProps> = ({ open, toggleDrawer, isMobile = false 
         className={isMobile ? "mobile-sidebar" : ""}
         keepMounted={true}
         sx={{
-          width: open ? sizeConfigs.sidebar.width : "80px",
+          width: isMobile
+            ? sizeConfigs.sidebar.mobileWidth
+            : open
+              ? sizeConfigs.sidebar.width
+              : "80px",
           flexShrink: 0,
           "& .MuiDrawer-paper": {
             width: isMobile
-              ? `min(${sizeConfigs.sidebar.width}, 85vw)`
+              ? `min(${sizeConfigs.sidebar.mobileWidth}, 85vw)`
               : open
                 ? sizeConfigs.sidebar.width
                 : "80px",
@@ -182,150 +188,27 @@ const Sidebar: React.FC<SidebarProps> = ({ open, toggleDrawer, isMobile = false 
             ))}
           </List>
         )}
-
-        {/* ── Footer ── */}
         <Box
+          component="footer"
           sx={{
             flexShrink: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: open ? "flex-start" : "center",
+            px: open ? "20px" : 0,
+            py: "10px",
+            minHeight: 40,
             borderTop: `1px solid ${colors.sidebar.borderColor}`,
+            color: colors.sidebar.groupLabel,
           }}
         >
-          {/* Theme toggle */}
-          {open ? (
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                px: "16px",
-                py: "10px",
-                gap: 1,
-                cursor: "pointer",
-                "&:hover": { backgroundColor: colors.sidebar.hoverBg },
-                borderRadius: "8px",
-                mx: "8px",
-                mt: "8px",
-              }}
-              onClick={toggleTheme}
-            >
-              {isDark ? (
-                <Moon size={18} color={colors.sidebar.groupLabel} weight="regular" />
-              ) : (
-                <Sun size={18} color={colors.sidebar.groupLabel} weight="regular" />
-              )}
-              <Typography
-                variant="body2"
-                sx={{ flexGrow: 1, color: colors.sidebar.color, fontSize: "0.82rem" }}
-              >
-                {isDark ? "Modo Escuro" : "Modo Claro"}
-              </Typography>
-              <Switch
-                size="small"
-                checked={isDark}
-                onChange={toggleTheme}
-                onClick={e => e.stopPropagation()}
-                sx={{
-                  "& .MuiSwitch-switchBase.Mui-checked": { color: "#FF7A18" },
-                  "& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track": {
-                    backgroundColor: "#FF7A18",
-                  },
-                }}
-              />
-            </Box>
-          ) : (
-            <Tooltip title={isDark ? "Modo Escuro" : "Modo Claro"} placement="right">
-              <Box
-                sx={{
-                  display: "flex",
-                  justifyContent: "center",
-                  py: "10px",
-                  cursor: "pointer",
-                  "&:hover": { backgroundColor: colors.sidebar.hoverBg },
-                  mx: "8px",
-                  mt: "8px",
-                  borderRadius: "8px",
-                }}
-                onClick={toggleTheme}
-              >
-                {isDark ? (
-                  <Moon size={20} color={colors.sidebar.groupLabel} weight="regular" />
-                ) : (
-                  <Sun size={20} color={colors.sidebar.groupLabel} weight="regular" />
-                )}
-              </Box>
-            </Tooltip>
-          )}
-
-          {/* User card */}
-          <Divider sx={{ borderColor: colors.sidebar.borderColor, mx: "8px", my: "6px" }} />
-          {open ? (
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                px: "16px",
-                py: "10px",
-                gap: "10px",
-              }}
-            >
-              <Avatar
-                sx={{
-                  width: 32,
-                  height: 32,
-                  bgcolor: "#FF7A18",
-                  fontSize: "0.75rem",
-                  fontWeight: 700,
-                  flexShrink: 0,
-                }}
-              >
-                {getInitials(user?.name)}
-              </Avatar>
-              <Box sx={{ overflow: "hidden" }}>
-                <Typography
-                  variant="body2"
-                  sx={{
-                    color: colors.sidebar.color,
-                    fontWeight: 600,
-                    fontSize: "0.82rem",
-                    whiteSpace: "nowrap",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                  }}
-                >
-                  {user?.name || "Usuário"}
-                </Typography>
-                <Typography
-                  variant="caption"
-                  sx={{ color: colors.sidebar.groupLabel, fontSize: "0.70rem" }}
-                >
-                  {getProfileLabel(user?.profileType)}
-                </Typography>
-              </Box>
-            </Box>
-          ) : (
-            <Tooltip title={user?.name || "Usuário"} placement="right">
-              <Box
-                sx={{
-                  display: "flex",
-                  justifyContent: "center",
-                  py: "10px",
-                }}
-              >
-                <Avatar
-                  sx={{
-                    width: 28,
-                    height: 28,
-                    bgcolor: "#FF7A18",
-                    fontSize: "0.68rem",
-                    fontWeight: 700,
-                  }}
-                >
-                  {getInitials(user?.name)}
-                </Avatar>
-              </Box>
-            </Tooltip>
-          )}
-
-
+          <Typography variant="caption" sx={{ fontSize: "0.68rem", lineHeight: 1.2, whiteSpace: "nowrap" }}>
+            {systemVersion
+              ? open ? `Versão ${systemVersion}` : `v${systemVersion}`
+              : versionLoaded
+                ? open ? 'Versão indisponível' : 'v—'
+                : open ? 'Carregando versão…' : 'v…'}
+          </Typography>
         </Box>
       </Drawer>
     </>

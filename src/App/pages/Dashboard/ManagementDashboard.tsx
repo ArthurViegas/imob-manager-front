@@ -50,6 +50,7 @@ const LEAD_SOURCE_LABELS: Record<string, string> = {
   WalkIn: 'Visita ao escritório',
   WhatsApp: 'WhatsApp',
   Other: 'Outro',
+  Manual: 'Desconhecido',
 }
 
 

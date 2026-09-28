@@ -1,12 +1,12 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react'
 import dayjs, { type Dayjs } from 'dayjs'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
-import { Input, Select, Button, Modal, Spin, theme, Tooltip, Segmented, DatePicker } from 'antd'
-import { MagnifyingGlass, Funnel, Plus, Tag as TagIcon } from '@phosphor-icons/react'
-import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_LABELS, canViewLeadContact } from '../../../types/lead'
+import { Input, Select, Button, Modal, Spin, theme, Segmented, DatePicker, Dropdown, Tooltip, type MenuProps } from 'antd'
+import { MagnifyingGlass, Funnel, Plus, Tag as TagIcon, DotsThreeVertical } from '@phosphor-icons/react'
+import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_OPTIONS, canViewLeadContact } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
-import { getLeads, moveLeadToStage, generateSaleFromLead, updateLead, acceptLead, rejectLead, setLeadTags, type GenerateSaleDTO, type MoveLeadToStageVisitPayload } from '../../../services/leadService'
+import { getLeads, moveLeadToStage, generateSaleFromLead, updateLead, updateLeadBusinessStatus, acceptLead, rejectLead, setLeadTags, type GenerateSaleDTO, type MoveLeadToStageVisitPayload } from '../../../services/leadService'
 import type { RequiredStageType } from '../../../types/requiredStageType'
 import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
@@ -15,6 +15,8 @@ import { getCompanies, Company } from '../../../services/companyService'
 import { getProperties, Property } from '../../../services/propertyService'
 import { getTags, createTag, updateTag, deleteTag } from '../../../services/tagService'
 import type { Tag as TagModel } from '../../../types/tag'
+import type { LeadBusinessStatus } from '../../../types/leadBusinessStatus'
+import { getLeadBusinessStatuses } from '../../../services/leadBusinessStatusService'
 import { ProfileType, type User } from '../../../types/auth'
 import type { EntryPeriodFilter } from '../../../types/dateFilter'
 import KanbanColumn from '../../components/KanbanColumn/KanbanColumn'
@@ -29,13 +31,15 @@ import LeadDetailsContent from '../../components/LeadDetailsContent'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useAuth } from '../../../contexts/AuthContext'
 import { useThemeMode } from '../../../contexts/ThemeContext'
-import ReportExportActions from '../../components/ReportExportActions/ReportExportActions'
+import { useBreakpoint } from '../../../hooks/useBreakpoint'
 import { downloadLeadsReport } from '../../../services/reportExportService'
+import KanbanToolbar from '../../components/KanbanToolbar/KanbanToolbar'
 
 const LeadsKanban: React.FC = () => {
   const ui = useUiFeedback()
   const { user } = useAuth()
   const { mode } = useThemeMode()
+  const { isMobile } = useBreakpoint()
   const { token } = theme.useToken()
   const isDark = mode === 'dark'
   const [leads, setLeads] = useState<Lead[]>([])
@@ -60,6 +64,9 @@ const LeadsKanban: React.FC = () => {
   const [properties, setProperties] = useState<Property[]>([])
   const [loadingSaleData, setLoadingSaleData] = useState(false)
   const [stages, setStages] = useState<PipelineStage[]>([])
+  const [stagesLoading, setStagesLoading] = useState(false)
+  const [businessStatuses, setBusinessStatuses] = useState<LeadBusinessStatus[]>([])
+  const [savingBusinessStatus, setSavingBusinessStatus] = useState(false)
   const [requiredStageTypes, setRequiredStageTypes] = useState<RequiredStageType[]>([])
   const [stageModalOpen, setStageModalOpen] = useState(false)
   const [editingStage, setEditingStage] = useState<PipelineStage | null>(null)
@@ -77,6 +84,9 @@ const LeadsKanban: React.FC = () => {
   const [savingVisit, setSavingVisit] = useState(false)
   // Internal filter of the LEAD_VISIT column: all | scheduled (pending) | done
   const [visitFilter, setVisitFilter] = useState<'all' | 'scheduled' | 'done'>('all')
+
+  const hasActiveFilters =
+    searchTerm.length > 0 || sourceFilter !== null || brokerFilter !== null || entryPeriod !== undefined
 
   // Configure sensors to prevent micro-drags from clicks
   const sensors = useSensors(
@@ -279,13 +289,26 @@ const LeadsKanban: React.FC = () => {
     void loadLeads({})
   }
 
-  const handleExport = async (format: 'xlsx' | 'pdf') => {
-    await downloadLeadsReport(format, {
-      ...entryPeriod,
-      search: searchTerm,
-      source: sourceFilter,
-      assignedBrokerIds: brokerFilter ? [brokerFilter] : undefined,
-    })
+  const handleClearFilters = () => {
+    setSearchTerm('')
+    setSourceFilter(null)
+    setBrokerFilter(null)
+    setEntryPeriod(undefined)
+    void loadLeads({})
+  }
+
+  const handleExport = async (stage: PipelineStage, format: 'xlsx' | 'pdf') => {
+    try {
+      await downloadLeadsReport(format, {
+        ...entryPeriod,
+        search: searchTerm,
+        source: sourceFilter,
+        assignedBrokerIds: brokerFilter ? [brokerFilter] : undefined,
+        pipelineStageId: stage.id,
+      })
+    } catch {
+      ui.error('Não foi possível exportar o relatório')
+    }
   }
 
   const refreshLeadsSilently = async () => {
@@ -311,11 +334,14 @@ const LeadsKanban: React.FC = () => {
   }
 
   const loadStages = async () => {
+    setStagesLoading(true)
     try {
       const data = await getPipelineStagesByType(PipelineType.Lead)
       setStages([...data].sort((a, b) => a.order - b.order))
     } catch (error) {
       ui.error('Erro ao carregar etapas do funil')
+    } finally {
+      setStagesLoading(false)
     }
   }
 
@@ -372,6 +398,9 @@ const LeadsKanban: React.FC = () => {
       loadBrokers()
       loadSaleData()
       loadTags()
+      void getLeadBusinessStatuses()
+        .then(setBusinessStatuses)
+        .catch(() => ui.error('Erro ao carregar status dos leads'))
     }
 
     loadAll()
@@ -584,6 +613,21 @@ const LeadsKanban: React.FC = () => {
     setDetailsModalOpen(true)
   }
 
+  const handleBusinessStatusChange = async (businessStatusId: string) => {
+    if (!selectedLead) return
+    setSavingBusinessStatus(true)
+    try {
+      const updated = await updateLeadBusinessStatus(selectedLead.id, businessStatusId)
+      setLeads((current) => current.map((lead) => lead.id === updated.id ? updated : lead))
+      setSelectedLead(updated)
+      ui.success('Status do lead atualizado com sucesso')
+    } catch {
+      ui.error('Erro ao atualizar status do lead')
+    } finally {
+      setSavingBusinessStatus(false)
+    }
+  }
+
   const handleEdit = (lead: Lead) => {
     if (!canViewLeadContact(lead, user)) {
       ui.warning('Dados de contato restritos até o aceite do lead.')
@@ -666,6 +710,35 @@ const LeadsKanban: React.FC = () => {
     setStageModalOpen(true)
   }
 
+  const headerActionMenuItems: MenuProps['items'] = [
+    {
+      key: 'new-lead',
+      label: 'Novo Lead',
+      icon: <Plus size={16} weight="bold" />,
+    },
+    ...(user?.profileType === ProfileType.ADMIN
+      ? [
+          { type: 'divider' as const },
+          {
+            key: 'manage-tags',
+            label: 'Gerenciar Tags',
+            icon: <TagIcon size={16} weight="regular" />,
+          },
+          {
+            key: 'new-stage',
+            label: 'Nova Etapa',
+            icon: <Plus size={16} weight="bold" />,
+          },
+        ]
+      : []),
+  ]
+
+  const handleHeaderActionMenuClick: MenuProps['onClick'] = ({ key }) => {
+    if (key === 'new-lead') setCreateModalOpen(true)
+    if (key === 'manage-tags') setTagManagementModalOpen(true)
+    if (key === 'new-stage') handleOpenCreateStage()
+  }
+
   const handleRenameStage = (stage: PipelineStage) => {
     setEditingStage(stage)
     setStageModalOpen(true)
@@ -730,41 +803,44 @@ const LeadsKanban: React.FC = () => {
   }
 
   const containerStyle: React.CSSProperties = {
-    height: '100vh',
+    height: '100dvh',
     display: 'flex',
     flexDirection: 'column',
     background: 'var(--app-base-bg)',
-    padding: '24px',
+    padding: isMobile ? '16px 12px' : '24px',
     overflow: 'hidden',
   }
 
   const headerStyle: React.CSSProperties = {
-    marginBottom: '24px',
+    marginBottom: '20px',
     paddingBottom: '16px',
     borderBottom: `1px solid ${token.colorBorderSecondary}`,
   }
 
-
-  const filtersStyle: React.CSSProperties = {
-    display: 'flex',
-    gap: '12px',
-    flexWrap: 'wrap',
-  }
-
   const inputStyle: React.CSSProperties = {
-    width: '300px',
-    background: 'var(--app-surface)',
+    width: isMobile ? '100%' : '300px',
+    background: token.colorBgContainer,
     border: `1px solid ${token.colorBorderSecondary}`,
   }
 
   const selectStyle: React.CSSProperties = {
-    width: '180px',
-    background: 'var(--app-surface)',
+    width: isMobile ? '100%' : '180px',
+    background: token.colorBgContainer,
   }
 
-  const buttonStyle: React.CSSProperties = {
-    borderColor: token.colorBorderSecondary,
+  const overflowButtonStyle: React.CSSProperties = {
+    width: isMobile ? '48px' : '40px',
+    minWidth: isMobile ? '48px' : '40px',
+    minHeight: isMobile ? '48px' : '40px',
+    paddingInline: 0,
     color: token.colorTextSecondary,
+    alignSelf: isMobile ? 'flex-end' : undefined,
+  }
+
+  const clearButtonStyle: React.CSSProperties = {
+    marginLeft: isMobile ? 0 : 'auto',
+    color: token.colorTextSecondary,
+    minHeight: isMobile ? '44px' : undefined,
   }
 
   const boardStyle: React.CSSProperties = {
@@ -783,7 +859,7 @@ const LeadsKanban: React.FC = () => {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: 'var(--app-base-bg)' }}>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100dvh', background: 'var(--app-base-bg)' }}>
         <Spin size="large" />
       </div>
     )
@@ -792,100 +868,93 @@ const LeadsKanban: React.FC = () => {
   return (
     <div style={containerStyle}>
       <div style={headerStyle}>
-        <div style={filtersStyle}>
-          <Input
-            placeholder="Buscar por nome, e-mail ou telefone..."
-            prefix={<MagnifyingGlass size={18} weight="regular" />}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            style={inputStyle}
-          />
-
-          <DatePicker.RangePicker
-            value={entryPeriod ? [dayjs(entryPeriod.startDate), dayjs(entryPeriod.endDate)] : null}
-            onChange={handleEntryPeriodChange}
-            format="DD/MM/YYYY"
-            placeholder={['Data inicial', 'Data final']}
-            style={{ ...selectStyle, width: 250 }}
-          />
-
-          <Select
-            placeholder="Filtrar por origem"
-            value={sourceFilter}
-            onChange={(value) => setSourceFilter(value as LeadSource | null)}
-            allowClear
-            style={selectStyle}
-          >
-            {Object.entries(LEAD_SOURCE_LABELS).map(([value, label]) => (
-              <Select.Option key={value} value={parseInt(value)}>
-                {label}
-              </Select.Option>
-            ))}
-          </Select>
-
-          {user?.profileType === ProfileType.ADMIN && (
-          <Select
-            placeholder="Filtrar por Corretor"
-            value={brokerFilter}
-            onChange={(value) => setBrokerFilter(value as string | null)}
-            allowClear
-            style={selectStyle}
-          >
-            {brokers.map((broker) => (
-              <Select.Option key={broker.id} value={broker.id}>
-                {broker.name}
-              </Select.Option>
-            ))}
-          </Select>
-          )}
-
-          <Button
-            icon={<Funnel size={18} weight="regular" />}
-            onClick={() => {
-              setSearchTerm('')
-              setSourceFilter(null)
-              setBrokerFilter(null)
-              setEntryPeriod(undefined)
-              void loadLeads({})
-            }}
-            style={buttonStyle}
-          >
-            Limpar Filtros
-          </Button>
-
-          <ReportExportActions onExport={handleExport} />
-
-          <Button
-            type="primary"
-            icon={<Plus size={18} weight="bold" />}
-            onClick={() => setCreateModalOpen(true)}
-          >
-            Novo Lead
-          </Button>
-
-          {user?.profileType === ProfileType.ADMIN && (
-            <Tooltip title="Gerenciar Tags">
-              <Button
-                icon={<TagIcon size={18} weight="regular" />}
-                onClick={() => setTagManagementModalOpen(true)}
-                style={buttonStyle}
-                aria-label="Gerenciar tags"
+        <KanbanToolbar
+          isMobile={isMobile}
+          filterLabel="Filtros de leads"
+          filters={
+            <>
+              <Input
+                size={isMobile ? 'large' : 'middle'}
+                placeholder="Buscar por nome, e-mail ou telefone..."
+                prefix={<MagnifyingGlass size={18} weight="regular" />}
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                style={inputStyle}
               />
-            </Tooltip>
-          )}
 
-          {user?.profileType === ProfileType.ADMIN && (
-            <Tooltip title="Nova Etapa">
-              <Button
-                type="primary"
-                icon={<Plus size={18} weight="bold" />}
-                aria-label="Adicionar nova etapa"
-                onClick={handleOpenCreateStage}
+              <DatePicker.RangePicker
+                size={isMobile ? 'large' : 'middle'}
+                value={entryPeriod ? [dayjs(entryPeriod.startDate), dayjs(entryPeriod.endDate)] : null}
+                onChange={handleEntryPeriodChange}
+                format="DD/MM/YYYY"
+                placeholder={['Data inicial', 'Data final']}
+                style={{ ...selectStyle, width: isMobile ? '100%' : '250px' }}
               />
-            </Tooltip>
-          )}
 
-        </div>
+              <Select
+                size={isMobile ? 'large' : 'middle'}
+                placeholder="Filtrar por origem"
+                value={sourceFilter}
+                onChange={(value) => setSourceFilter(value ?? null)}
+                allowClear
+                style={selectStyle}
+              >
+                {LEAD_SOURCE_OPTIONS.map(({ value, label }) => (
+                  <Select.Option key={value} value={value}>
+                    {label}
+                  </Select.Option>
+                ))}
+              </Select>
+
+              {user?.profileType === ProfileType.ADMIN && (
+                <Select
+                  size={isMobile ? 'large' : 'middle'}
+                  placeholder="Filtrar por Corretor"
+                  value={brokerFilter}
+                  onChange={(value) => setBrokerFilter(value ?? null)}
+                  allowClear
+                  style={selectStyle}
+                >
+                  {brokers.map((broker) => (
+                    <Select.Option key={broker.id} value={broker.id}>
+                      {broker.name}
+                    </Select.Option>
+                  ))}
+                </Select>
+              )}
+
+              {hasActiveFilters && (
+                <Button
+                  size="small"
+                  type="text"
+                  icon={<Funnel size={16} weight="regular" />}
+                  onClick={handleClearFilters}
+                  style={clearButtonStyle}
+                  aria-label="Limpar filtros"
+                >
+                  Limpar
+                </Button>
+              )}
+            </>
+          }
+          actionLabel="Ações de leads"
+          actions={
+            <Dropdown
+              menu={{ items: headerActionMenuItems, onClick: handleHeaderActionMenuClick }}
+              trigger={['click']}
+              placement="bottomRight"
+            >
+              <Tooltip title="Ações de leads">
+                <Button
+                  type="text"
+                  icon={<DotsThreeVertical size={20} weight="bold" />}
+                  aria-label="Ações de leads"
+                  style={overflowButtonStyle}
+                />
+              </Tooltip>
+            </Dropdown>
+          }
+        />
       </div>
 
       <div style={boardStyle}>
@@ -917,6 +986,7 @@ const LeadsKanban: React.FC = () => {
               canMoveLeft={index > 0}
               canMoveRight={index < stages.length - 1}
               canManageStages={user?.profileType === ProfileType.ADMIN}
+              onExport={handleExport}
               onEditTags={handleEditTags}
               isAdmin={user?.profileType === ProfileType.ADMIN}
               headerExtra={
@@ -999,7 +1069,13 @@ const LeadsKanban: React.FC = () => {
         }}
       >
         {selectedLead && (
-          <LeadDetailsContent lead={selectedLead} resolveBrokerName={resolveBrokerName} />
+          <LeadDetailsContent
+            lead={selectedLead}
+            resolveBrokerName={resolveBrokerName}
+            businessStatuses={businessStatuses}
+            onBusinessStatusChange={canViewLeadContact(selectedLead, user) ? handleBusinessStatusChange : undefined}
+            businessStatusSaving={savingBusinessStatus}
+          />
         )}
       </Modal>
 
@@ -1053,6 +1129,8 @@ const LeadsKanban: React.FC = () => {
 
       <LeadFormModal
         open={createModalOpen}
+        availableStages={stages}
+        stagesLoading={stagesLoading}
         onCancel={() => setCreateModalOpen(false)}
         onSaved={async () => {
           await loadLeads()

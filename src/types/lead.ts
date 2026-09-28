@@ -1,4 +1,5 @@
 import type { RequiredStageType } from './requiredStageType'
+import type { LeadBusinessStatus } from './leadBusinessStatus'
 import type { Tag } from './tag'
 import { ProfileType, type User } from './auth'
 
@@ -37,6 +38,7 @@ export interface Lead {
   source: LeadSource
   sourceRaw?: string
   status: LeadStatus
+  businessStatus?: LeadBusinessStatus | null
   pipelineStageId: string
   pipelineStageName?: string
   assignedBrokerId?: string
@@ -113,8 +115,12 @@ export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
   [LeadSource.WalkIn]: 'Visita ao escritório',
   [LeadSource.WhatsApp]: 'WhatsApp',
   [LeadSource.Other]: 'Outro',
-  [LeadSource.Manual]: 'Manual',
+  [LeadSource.Manual]: 'Desconhecido',
 }
+
+export const LEAD_SOURCE_OPTIONS = Object.entries(LEAD_SOURCE_LABELS)
+  .filter(([value]) => Number(value) !== LeadSource.Manual)
+  .map(([value, label]) => ({ value: Number(value) as LeadSource, label }))
 
 // When the source couldn't be mapped to a known LeadSource (Other/Unknown),
 // show the raw string received from the integration (e.g. "fb_ads") instead
@@ -122,7 +128,9 @@ export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
 export function getLeadSourceLabel(lead: Pick<Lead, 'source' | 'sourceRaw'>): string {
   const isUnmapped = lead.source === LeadSource.Other || lead.source === LeadSource.Unknown
   if (isUnmapped && lead.sourceRaw) {
-    return lead.sourceRaw
+    return lead.sourceRaw.trim().toLowerCase() === 'manual'
+      ? LEAD_SOURCE_LABELS[LeadSource.Unknown]
+      : lead.sourceRaw
   }
   return LEAD_SOURCE_LABELS[lead.source]
 }
