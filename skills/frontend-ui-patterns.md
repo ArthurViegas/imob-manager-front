@@ -319,6 +319,16 @@ References:
 - Double-click expansion pattern is acceptable in management tables.
 - For long child tables, use `ExpandableTable` with gradient “Ver mais / Mostrar menos”.
 
+### Dense operational tables without horizontal scroll
+
+- Prioritize the workflow-critical columns in the main table and use responsive breakpoints to collapse secondary columns on narrow screens.
+- Move secondary data into an expandable row; preserve its edit controls there so compacting the table never removes an existing edit path.
+- Avoid fixed left columns and horizontal scrolling for this pattern. Give long values ellipsis with a keyboard-focusable tooltip.
+- Keep one row draft and one Save/Cancel action set while editing; expanding a row should expose the supplemental fields and those actions.
+- When to use: wide operational workspaces such as a PDV where users need several fields but should not pan horizontally.
+- When not to use: reports whose primary task is comparing every field across many rows; keep those as exports or dedicated report views.
+- Migration guidance: keep summary fields in the main table and move only secondary fields into the expanded editor; do not silently drop editing support.
+
 ### Hover states
 
 - Row hover should indicate interactivity with subtle contrast shift.
@@ -331,7 +341,8 @@ References:
 
 ### Action placement
 
-- Keep actions in final column (`Ações`).
+- Keep secondary and destructive actions in the final column (`Ações`).
+- For dense operational tables, a narrow untitled final action column may combine expand/edit icon buttons with a minimal gap; Save/Cancel belong in the expanded edit panel.
 - Use icon-only text buttons with tooltips for compactness.
 - Destructive action must be explicit (danger + confirmation).
 
@@ -600,6 +611,18 @@ Cross-cutting infrastructure:
   - Reuse the standard modal shell: `destroyOnHidden`, theme-aware `styles.content`, `Cancelar` + primary action, `useUiFeedback` for errors.
 - When to use: any new `RequiredStageType` code whose stage transition must collect data or confirmation from the user before persisting.
 - When not to use: purely visual stage flags (organizational functions) or transitions with no required input — let them move directly.
+
+### Kanban filter/action toolbar
+- Purpose: keep global filters and page actions visually distinct on dense Kanban headers so users can scan and operate them without confusing actions with filters.
+- Location/reference implementation: `src/App/components/KanbanToolbar/KanbanToolbar.tsx`, used by `src/App/pages/Leads/LeadsKanban.tsx` and `src/App/pages/Sales/SalesKanban.tsx`.
+- Behavior:
+  - Renders separate accessible `role="group"` regions for filters and actions, with independent theme-token surfaces and borders.
+  - Desktop places the flexible, wrapping filters group beside the compact actions group; mobile stacks the groups and uses full-width actions. Responsiveness uses the shared `useBreakpoint()` hook.
+  - Keep filter clearing compact and conditional on active filters. Normally keep the primary/common action visible; when the toolbar must be especially compact, the action set may be grouped under one overflow `Dropdown`, with the most frequent action first and explicit labels on all menu items.
+  - An icon-only overflow trigger must have an accessible name and tooltip. The component owns only grouping/layout. Each page owns its filter state, permissions, handlers, and action content.
+- When to use: Kanban headers with multiple global filters and separate page-level actions.
+- When not to use: filter-only toolbars, single-action headers, or non-Kanban surfaces that have an existing page-specific header pattern.
+- Migration guidance: pass filters and actions as separate React nodes with meaningful accessible group labels; do not place action buttons in the filter slot or recreate the group surfaces/styles in each Kanban page.
 
 ### Kanban column internal filter
 - Purpose: let a single kanban column filter its own cards when a stage function produces meaningful sub-states (e.g. LEAD_VISIT → Agendadas vs Realizadas).
