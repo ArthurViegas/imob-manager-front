@@ -20,6 +20,7 @@ interface Props {
   properties: Property[]
   loadingSaleData?: boolean
   submitting?: boolean
+  stageTransitionPending?: boolean
   onCancel: () => void
   onSubmit: (leadId: string, payload: GenerateSaleDTO) => Promise<void>
 }
@@ -33,6 +34,7 @@ const LeadConversionModal: React.FC<Props> = ({
   properties,
   loadingSaleData,
   submitting,
+  stageTransitionPending = false,
   onCancel,
   onSubmit,
 }) => {
@@ -87,7 +89,7 @@ const LeadConversionModal: React.FC<Props> = ({
   }
 
   const handleFinish = async (values: any) => {
-    if (!lead?.id) return
+    if (!lead?.id || stageTransitionPending) return
 
     const payload: GenerateSaleDTO = {
       saleValue: typeof values.saleValue === 'number' ? values.saleValue : 0,
@@ -105,7 +107,7 @@ const LeadConversionModal: React.FC<Props> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <span style={{ fontSize: 16, fontWeight: 700 }}>Gerar Venda</span>
       <Text style={{ fontSize: 12, fontWeight: 400, color: isDark ? '#9da8c8' : '#6b7280' }}>
-        Preencha os dados do imóvel e da venda
+        {stageTransitionPending ? 'Salvando a etapa do lead; a venda será liberada ao concluir.' : 'Preencha os dados do imóvel e da venda'}
       </Text>
     </div>
   )
@@ -120,6 +122,7 @@ const LeadConversionModal: React.FC<Props> = ({
         icon={null}
         alwaysShowLabel
         loading={submitting}
+        disabled={stageTransitionPending}
         onClick={() => form.submit()}
         variant="inline"
         style={{ position: 'relative' }}
@@ -151,65 +154,77 @@ const LeadConversionModal: React.FC<Props> = ({
           title="Dados da Venda"
           color="#1890ff"
         >
-          <Form.Item
-            label="Valor da Venda"
-            name="saleValue"
-            rules={[{ required: true, message: 'Valor da venda é obrigatório' }]}
-          >
-            <InputMoney
-              value={form.getFieldValue('saleValue') || 0}
-              onChange={(val) => form.setFieldValue('saleValue', val)}
-            />
-          </Form.Item>
+          <Row gutter={16}>
+            <Col xs={24} md={8}>
+              <Form.Item
+                label="Construtora"
+                name="companyId"
+                rules={[{ required: true, message: 'Selecione a construtora' }]}
+              >
+                <Select
+                  placeholder="Selecionar construtora"
+                  loading={loadingSaleData}
+                  onChange={handleCompanyChange}
+                  showSearch
+                  optionFilterProp="children"
+                  popupMatchSelectWidth={false}
+                  filterOption={(input, option) =>
+                    String(option?.children ?? '').toLowerCase().includes(input.toLowerCase())
+                  }
+                >
+                  {companies.map((c) => (
+                    <Select.Option key={c.id} value={c.id}>{c.name}</Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item
+                label="Imóvel"
+                name="propertyId"
+                rules={[{ required: true, message: 'Selecione o imóvel' }]}
+              >
+                <Select
+                  placeholder="Selecionar imóvel"
+                  disabled={!selectedCompanyId}
+                  showSearch
+                  optionFilterProp="children"
+                  popupMatchSelectWidth={false}
+                  filterOption={(input, option) =>
+                    String(option?.children ?? '').toLowerCase().includes(input.toLowerCase())
+                  }
+                >
+                  {filteredProperties.map((p) => (
+                    <Select.Option key={p.id} value={p.id}>{p.name}</Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item
+                label="VGV"
+                name="saleValue"
+                rules={[{ required: true, message: 'VGV é obrigatório' }]}
+              >
+                <InputMoney
+                  value={form.getFieldValue('saleValue') || 0}
+                  onChange={(val) => form.setFieldValue('saleValue', val)}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
 
-          <Form.Item
-            label="Construtora"
-            name="companyId"
-            rules={[{ required: true, message: 'Selecione a construtora' }]}
-          >
-            <Select
-              placeholder="Selecionar construtora"
-              loading={loadingSaleData}
-              onChange={handleCompanyChange}
-              showSearch
-              optionFilterProp="children"
-              filterOption={(input, option) =>
-                String(option?.children ?? '').toLowerCase().includes(input.toLowerCase())
-              }
-            >
-              {companies.map((c) => (
-                <Select.Option key={c.id} value={c.id}>{c.name}</Select.Option>
-              ))}
-            </Select>
-          </Form.Item>
-
-          <Form.Item
-            label="Imóvel"
-            name="propertyId"
-            rules={[{ required: true, message: 'Selecione o imóvel' }]}
-          >
-            <Select
-              placeholder="Selecionar imóvel"
-              disabled={!selectedCompanyId}
-              showSearch
-              optionFilterProp="children"
-              filterOption={(input, option) =>
-                String(option?.children ?? '').toLowerCase().includes(input.toLowerCase())
-              }
-            >
-              {filteredProperties.map((p) => (
-                <Select.Option key={p.id} value={p.id}>{p.name}</Select.Option>
-              ))}
-            </Select>
-          </Form.Item>
-
-          <Form.Item label="Observações" name="notes">
-            <Input.TextArea
-              rows={2}
-              placeholder="Observações sobre a venda..."
-              style={{ resize: 'vertical' }}
-            />
-          </Form.Item>
+          <Row gutter={16}>
+            <Col span={24}>
+              <Form.Item label="Observações" name="notes">
+                <Input.TextArea
+                  rows={2}
+                  placeholder="Observações sobre a venda..."
+                  style={{ resize: 'vertical' }}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
         </FormSectionCard>
 
         <FormSectionCard

@@ -47,7 +47,7 @@ export const LEAD_ORIGIN_OPTIONS = [
   { value: 'LINKTREE_IMOB', label: 'Linktree Imob' },
   { value: 'NETWORKING', label: 'Networking' },
   { value: 'ACAO_EXTERNA', label: 'Ação Externa' },
-  { value: 'MANUAL', label: 'Manual' },
+  { value: 'MANUAL', label: 'Não informado (legado)', disabled: true },
 ]
 
 export const ANALYSIS_STATUS_OPTIONS = [

@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Briefcase,
   Building,
-  CurrencyDollar,
   House,
   Tag as TagIcon,
   User as UserIcon,
@@ -12,7 +11,6 @@ import {
 import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
 import FormSectionCard from '../forms/FormSectionCard'
-import { useThemeMode } from '../../../contexts/ThemeContext'
 import { formatBRL, formatPhoneNumber, toTitleCase } from '../../common/helpers'
 import {
   BUILDER_NAME_OPTIONS,
@@ -29,7 +27,6 @@ import {
   getLeadSourceLabel,
   type Lead,
 } from '../../../types/lead'
-
 interface LeadDetailsContentProps {
   lead: Lead
   resolveBrokerName?: (lead: Lead) => string | undefined
@@ -54,8 +51,6 @@ const formatDateTime = (value?: string) => (value ? dayjs(value).format('DD/MM/Y
 const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBrokerName }) => {
   const navigate = useNavigate()
   const { token } = theme.useToken()
-  const { mode } = useThemeMode()
-  const isDark = mode === 'dark'
 
   const brokerName = resolveBrokerName?.(lead) ?? lead.assignedBrokerName
 
@@ -65,6 +60,13 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
     <Tag color="orange">Em Análise</Tag>
   ) : (
     <Tag>Não enviado</Tag>
+  )
+  const businessStatusNode = !lead.sentToAnalysisAt ? (
+    <Tag>Não enviado para análise</Tag>
+  ) : lead.businessStatus ? (
+    <Tag color={token.colorPrimary}>{`${lead.businessStatus.order} - ${lead.businessStatus.name}`}</Tag>
+  ) : (
+    '-'
   )
 
   return (
@@ -122,56 +124,46 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
             <Field label="Cidade">{getLabelFromValue(CITY_OPTIONS, lead.city)}</Field>
           </Col>
         </Row>
+        <Row gutter={16} style={{ marginTop: '16px' }}>
+          <Col xs={24} md={12}>
+            <Field label="Renda mensal">{lead.monthlyIncome != null ? formatBRL(lead.monthlyIncome) : '-'}</Field>
+          </Col>
+          <Col xs={24} md={12}>
+            <Field label="Tipo de Emprego">{getLabelFromValue(EMPLOYMENT_TYPE_OPTIONS, lead.employmentType)}</Field>
+          </Col>
+        </Row>
+        <Row gutter={16} style={{ marginTop: '16px' }}>
+          <Col span={24}>
+            <Field label="Observações do Lead">
+              <span style={{ fontSize: '14px', fontWeight: 400, whiteSpace: 'pre-wrap' }}>{lead.notes || '-'}</span>
+            </Field>
+          </Col>
+        </Row>
       </FormSectionCard>
 
-      <Row gutter={16} style={{ marginBottom: 16 }}>
-        <Col xs={24} md={12}>
-          <FormSectionCard
-            icon={<CurrencyDollar size={16} />}
-            title="Informações Financeiras"
-            color="#52C41A"
-            style={{ height: '100%', marginBottom: 0 }}
-          >
-            <Row gutter={16}>
-              <Col xs={24} md={12}>
-                <Field label="Renda mensal">{lead.monthlyIncome != null ? formatBRL(lead.monthlyIncome) : '-'}</Field>
-              </Col>
-              <Col xs={24} md={12}>
-                <Field label="Tipo de Emprego">
-                  {getLabelFromValue(EMPLOYMENT_TYPE_OPTIONS, lead.employmentType)}
-                </Field>
-              </Col>
-            </Row>
-          </FormSectionCard>
-        </Col>
-        <Col xs={24} md={12}>
-          <FormSectionCard
-            icon={<Briefcase size={16} />}
-            title="Origem e Análise"
-            color="#722ED1"
-            style={{ height: '100%', marginBottom: 0 }}
-          >
-            <Row gutter={16}>
-              <Col xs={24} md={12}>
-                <Field label="Origem do Lead">
-                  {getLabelFromValue(LEAD_ORIGIN_OPTIONS, lead.leadOrigin)}
-                </Field>
-              </Col>
-              <Col xs={24} md={12}>
-                <Field label="Status da Análise">{analysisStatusNode}</Field>
-              </Col>
-            </Row>
-            <Row gutter={16} style={{ marginTop: '16px' }}>
-              <Col xs={24} md={12}>
-                <Field label="Enviado para análise em">{formatDateTime(lead.sentToAnalysisAt)}</Field>
-              </Col>
-              <Col xs={24} md={12}>
-                <Field label="Análise concluída em">{formatDateTime(lead.analysisDoneAt)}</Field>
-              </Col>
-            </Row>
-          </FormSectionCard>
-        </Col>
-      </Row>
+      <FormSectionCard icon={<Briefcase size={16} />} title="Origem e Análise" color="#722ED1">
+        <Row gutter={16}>
+          <Col xs={24} md={6}>
+            <Field label="Origem do Lead">{getLabelFromValue(LEAD_ORIGIN_OPTIONS, lead.leadOrigin)}</Field>
+          </Col>
+          <Col xs={24} md={6}>
+            <Field label="Status da Análise">{analysisStatusNode}</Field>
+          </Col>
+          <Col xs={24} md={6}>
+            <Field label="Enviado para análise em">{formatDateTime(lead.sentToAnalysisAt)}</Field>
+          </Col>
+          <Col xs={24} md={6}>
+            <Field label="Análise concluída em">{formatDateTime(lead.analysisDoneAt)}</Field>
+          </Col>
+        </Row>
+        <Row gutter={16} style={{ marginTop: '16px' }}>
+          <Col span={24}>
+            <Field label="Observações da análise">
+              <span style={{ fontSize: '14px', fontWeight: 400, whiteSpace: 'pre-wrap' }}>{lead.analysisNotes || '-'}</span>
+            </Field>
+          </Col>
+        </Row>
+      </FormSectionCard>
 
       <FormSectionCard icon={<Building size={16} />} title="Informações do Empreendimento" color="#FA8C16">
         <Row gutter={16}>
@@ -243,14 +235,17 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
 
         <Row gutter={16} style={{ marginTop: '16px' }}>
           <Col xs={24} md={6}>
-            <Field label="Status">
-              <Tag color="blue">{LEAD_STATUS_LABELS[lead.status]}</Tag>
-            </Field>
+            <Field label="Status">{businessStatusNode}</Field>
           </Col>
           <Col xs={24} md={6}>
             <Field label="Etapa">
               {lead.pipelineStageName ? (
-                <Tag color={LEAD_STATUS_COLORS[lead.status]}>{toTitleCase(lead.pipelineStageName)}</Tag>
+                <Tag
+                  color={LEAD_STATUS_COLORS[lead.status]}
+                  style={{ maxWidth: '100%', display: 'inline-block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'middle' }}
+                >
+                  {toTitleCase(lead.pipelineStageName)}
+                </Tag>
               ) : (
                 '-'
               )}
@@ -260,23 +255,8 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
             <Field label="CCA">{getLabelFromValue(CCA_OPTIONS, lead.cca)}</Field>
           </Col>
           <Col xs={24} md={6}>
-            <Field label="Corretor do Imóvel">{lead.brokerName || '-'}</Field>
-          </Col>
-        </Row>
-
-        <Row gutter={16} style={{ marginTop: '16px' }}>
-          <Col xs={24} md={12}>
-            <Field label="Observações">
-              <span style={{ fontSize: '14px', fontWeight: 400, whiteSpace: 'pre-wrap' }}>
-                {lead.analysisNotes || '-'}
-              </span>
-            </Field>
-          </Col>
-          <Col xs={24} md={12}>
-            <Field label="Notas">
-              <span style={{ fontSize: '14px', fontWeight: 400, whiteSpace: 'pre-wrap' }}>
-                {lead.notes || '-'}
-              </span>
+            <Field label="Situação do aceite">
+              <Tag color={LEAD_STATUS_COLORS[lead.status]}>{LEAD_STATUS_LABELS[lead.status]}</Tag>
             </Field>
           </Col>
         </Row>

@@ -13,8 +13,7 @@ import { PipelineType } from '../../../types/pipelineType'
 import {
   Lead,
   LeadSource,
-  LeadStatus,
-  LEAD_SOURCE_LABELS,
+  LEAD_SOURCE_OPTIONS,
   LEAD_STATUS_COLORS,
   canViewLeadContact,
 } from '../../../types/lead'
@@ -64,6 +63,7 @@ const LeadsManagement: React.FC = () => {
   const [analysisPeriod, setAnalysisPeriod] = useState<LeadDateFilter | undefined>()
   const [brokers, setBrokers] = useState<User[]>([])
   const [stages, setStages] = useState<PipelineStage[]>([])
+  const [stagesLoading, setStagesLoading] = useState(false)
   const [pageSize, setPageSize] = useState(10)
   const dateFilters: LeadDateFilter = {
     ...entryPeriod,
@@ -105,14 +105,18 @@ const LeadsManagement: React.FC = () => {
     fetchBrokers()
 
     const fetchStages = async () => {
+      setStagesLoading(true)
       try {
         const data = await getPipelineStagesByType(PipelineType.Lead)
-        setStages(data)
+        setStages([...data].sort((a, b) => a.order - b.order))
       } catch {
         // silently ignore, stage filter is not critical
+      } finally {
+        setStagesLoading(false)
       }
     }
     fetchStages()
+
   }, [])
 
   const handleViewDetails = (lead: Lead) => {
@@ -436,8 +440,8 @@ const LeadsManagement: React.FC = () => {
           allowClear
           style={{ width: 160 }}
         >
-          {Object.entries(LEAD_SOURCE_LABELS).map(([value, label]) => (
-            <Option key={value} value={Number(value)}>
+          {LEAD_SOURCE_OPTIONS.map(({ value, label }) => (
+            <Option key={value} value={value}>
               {label}
             </Option>
           ))}
@@ -615,7 +619,9 @@ const LeadsManagement: React.FC = () => {
         }}
       >
         {selectedLead && (
-          <LeadDetailsContent lead={selectedLead} />
+          <LeadDetailsContent
+            lead={selectedLead}
+          />
         )}
       </Modal>
 
@@ -631,6 +637,8 @@ const LeadsManagement: React.FC = () => {
 
       <LeadFormModal
         open={createModalOpen}
+        availableStages={stages}
+        stagesLoading={stagesLoading}
         onCancel={() => setCreateModalOpen(false)}
         onSaved={async () => {
           setCreateModalOpen(false)

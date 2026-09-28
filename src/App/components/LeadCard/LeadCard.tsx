@@ -347,21 +347,21 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
           </div>
         )}
 
-        {!contactRestricted && lead.phoneNumber && (
-          <div style={infoRowStyle}>
-            <Phone size={14} weight="regular" />
-            <span>{formatPhoneNumber(lead.phoneNumber)}</span>
-          </div>
-        )}
+        <div
+          style={infoRowStyle}
+          aria-label={contactRestricted ? 'Telefone indisponível até o aceite' : !lead.phoneNumber ? 'Telefone não informado' : undefined}
+        >
+          <Phone size={14} weight="regular" aria-hidden="true" />
+          <span>{!contactRestricted && lead.phoneNumber ? formatPhoneNumber(lead.phoneNumber) : ''}</span>
+        </div>
 
-        {!contactRestricted && lead.email && (
-          <div style={infoRowStyle}>
-            <Envelope size={14} weight="regular" />
-            <span style={emailTextStyle}>
-              {lead.email}
-            </span>
-          </div>
-        )}
+        <div
+          style={infoRowStyle}
+          aria-label={contactRestricted ? 'E-mail indisponível até o aceite' : !lead.email ? 'E-mail não informado' : undefined}
+        >
+          <Envelope size={14} weight="regular" aria-hidden="true" />
+          <span style={emailTextStyle}>{!contactRestricted ? lead.email ?? '' : ''}</span>
+        </div>
 
         <div style={{ ...metaRowStyle, marginTop: '4px', gap: '6px', flexWrap: 'wrap' }}>
           <span style={sourceBadgeStyle}>

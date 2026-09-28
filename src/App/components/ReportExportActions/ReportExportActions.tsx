@@ -6,9 +6,10 @@ import type { ReportExportFormat } from '../../../services/reportExportService'
 
 interface ReportExportActionsProps {
   onExport: (format: ReportExportFormat) => Promise<void>
+  buttonStyle?: React.CSSProperties
 }
 
-const ReportExportActions: React.FC<ReportExportActionsProps> = ({ onExport }) => {
+const ReportExportActions: React.FC<ReportExportActionsProps> = ({ onExport, buttonStyle }) => {
   const ui = useUiFeedback()
   const [loadingFormat, setLoadingFormat] = useState<ReportExportFormat | null>(null)
 
@@ -51,6 +52,7 @@ const ReportExportActions: React.FC<ReportExportActionsProps> = ({ onExport }) =
         icon={<DownloadSimple size={18} />}
         loading={loadingFormat !== null}
         aria-label="Exportar relatório"
+        style={buttonStyle}
       >
         Exportar
       </Button>

@@ -10,10 +10,11 @@ import {
   DatePicker,
   Button,
 } from 'antd'
-import { User as UserIcon, Briefcase, CurrencyDollar, Building, House } from '@phosphor-icons/react'
+import { User as UserIcon, Briefcase, Building, House } from '@phosphor-icons/react'
 import dayjs from 'dayjs'
 import InputMoney from '../../components/inputs/inputMoney/InputMoney'
-import { Lead, LeadSource, LEAD_SOURCE_LABELS } from '../../../types/lead'
+import { Lead, LEAD_SOURCE_OPTIONS } from '../../../types/lead'
+import type { LeadBusinessStatus } from '../../../types/leadBusinessStatus'
 import {
   GENDER_OPTIONS,
   CITY_OPTIONS,
@@ -21,7 +22,8 @@ import {
   LEAD_ORIGIN_OPTIONS,
   CCA_OPTIONS,
 } from '../../../constants/leadConstants'
-import { updateLeadAnalysis, UpdateLeadAnalysisDTO, updateLead, assignBroker, createLead } from '../../../services/leadService'
+import { updateLeadAnalysis, UpdateLeadAnalysisDTO, updateLead, updateLeadBusinessStatus, assignBroker, createLead } from '../../../services/leadService'
+import { getLeadBusinessStatuses } from '../../../services/leadBusinessStatusService'
 import { getCompanies, type Company } from '../../../services/companyService'
 import { getProperties, type Property } from '../../../services/propertyService'
 import { getUsers } from '../../../services/userService'
@@ -30,6 +32,8 @@ import { useThemeMode } from '../../../contexts/ThemeContext'
 import { useAuth } from '../../../contexts/AuthContext'
 import type { User } from '../../../types/auth'
 import { ProfileType } from '../../../types/auth'
+import type { PipelineStage } from '../../../types/pipelineStage'
+import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
 import FormSectionCard from '../forms/FormSectionCard'
 import { parseCurrencyToNumber } from '../../common/helpers'
 
@@ -39,9 +43,11 @@ interface Props {
   onSaved?: (lead: Lead) => void
   initialValues?: Lead
   suppressSuccessMessage?: boolean
+  availableStages?: PipelineStage[]
+  stagesLoading?: boolean
 }
 
-const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues, suppressSuccessMessage = false }) => {
+const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues, suppressSuccessMessage = false, availableStages = [], stagesLoading = false }) => {
   const ui = useUiFeedback()
   const { mode } = useThemeMode()
   const { user } = useAuth()
@@ -52,16 +58,20 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null)
   const [brokers, setBrokers] = useState<User[]>([])
   const [draftBrokerId, setDraftBrokerId] = useState<string | undefined>()
+  const [businessStatuses, setBusinessStatuses] = useState<LeadBusinessStatus[]>([])
+  const [businessStatusLoading, setBusinessStatusLoading] = useState(false)
 
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const isDark = mode === 'dark'
   const isCreate = !initialValues?.id
+  const entryStageId = availableStages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id
   // Sensitive contact/personal fields are disabled when the API masked them
   // (lead not accepted by the current broker). The API also rejects writes (403).
   const contactRestricted = !isAdmin && initialValues?.contactInfoRestricted === true
+  const originAnalysisColumnSpan = isCreate ? 12 : 8
 
   const formInitialValues = useMemo(() => {
-    if (!initialValues) return { source: LeadSource.Manual, leadOrigin: 'MANUAL' }
+    if (!initialValues) return {}
     return {
       name: initialValues.name,
       email: initialValues.email,
@@ -75,7 +85,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
       leadOrigin: initialValues.leadOrigin,
       vgv: parseCurrencyToNumber(initialValues.vgv),
       analysisNotes: initialValues.analysisNotes,
-      analysisReferenceDate: initialValues.analysisReferenceDate ? dayjs(initialValues.analysisReferenceDate) : undefined,
+      businessStatusId: initialValues.businessStatus?.id,
       builderName: initialValues.builderName,
       projectName: initialValues.projectName,
       visitScheduled: initialValues.visitScheduled || false,
@@ -105,7 +115,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         leadOrigin: initialValues.leadOrigin,
         vgv: parseCurrencyToNumber(initialValues.vgv),
         analysisNotes: initialValues.analysisNotes,
-        analysisReferenceDate: initialValues.analysisReferenceDate ? dayjs(initialValues.analysisReferenceDate) : undefined,
+          businessStatusId: initialValues.businessStatus?.id,
         builderName: initialValues.builderName,
         projectName: initialValues.projectName,
         cca: initialValues.cca,
@@ -115,10 +125,17 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
       })
       setDraftBrokerId(initialValues.assignedBrokerId)
     } else if (open) {
+      form.resetFields()
       setDraftBrokerId(undefined)
       setSelectedCompanyId(null)
     }
   }, [open, initialValues, form])
+
+  useEffect(() => {
+    if (open && isCreate && isAdmin && !draftBrokerId && entryStageId) {
+      form.setFieldValue('pipelineStageId', entryStageId)
+    }
+  }, [open, isCreate, isAdmin, draftBrokerId, entryStageId, form])
 
   // Pre-select company when companies are loaded
   useEffect(() => {
@@ -137,7 +154,18 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         loadBrokers()
       }
     }
-  }, [open, isAdmin])
+
+    if (open && initialValues?.sentToAnalysisAt) {
+      setBusinessStatusLoading(true)
+      void getLeadBusinessStatuses()
+        .then(setBusinessStatuses)
+        .catch((error) => console.error('Error loading lead business statuses:', error))
+        .finally(() => setBusinessStatusLoading(false))
+    } else {
+      setBusinessStatuses([])
+      setBusinessStatusLoading(false)
+    }
+  }, [open, isAdmin, initialValues?.id, initialValues?.sentToAnalysisAt])
 
   const loadCompaniesAndProperties = async () => {
     try {
@@ -162,6 +190,30 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
     }
   }
 
+  const renderBrokerSelect = (label: string) => (
+    <Form.Item label={label} style={{ marginBottom: 0 }}>
+      <Select
+        placeholder={draftBrokerId ? undefined : 'Selecione um corretor'}
+        onChange={setDraftBrokerId}
+        value={draftBrokerId}
+        showSearch
+        optionLabelProp="label"
+        allowClear
+        filterOption={(input, option) =>
+          String(option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+        }
+      >
+        {brokers
+          .filter((broker) => (broker.profileType === ProfileType.BROKER && broker.status) || (!isCreate && broker.id === draftBrokerId))
+          .map((broker) => (
+            <Select.Option key={broker.id} value={broker.id} label={broker.name}>
+              {broker.name}
+            </Select.Option>
+          ))}
+      </Select>
+    </Form.Item>
+  )
+
   const handleCompanyChange = (companyName: string) => {
     const company = companies.find(c => c.name === companyName)
     setSelectedCompanyId(company?.id || null)
@@ -178,7 +230,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           name: values.name,
           phoneNumber: values.phoneNumber,
           email: values.email,
-          source: LeadSource.Manual,
+          source: values.source,
+          pipelineStageId: values.pipelineStageId,
           notes: values.notes,
           assignedBrokerId: isAdmin ? draftBrokerId : undefined,
           gender: values.gender,
@@ -186,10 +239,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           city: values.city,
           monthlyIncome: values.monthlyIncome,
           employmentType: values.employmentType,
-          leadOrigin: 'MANUAL',
           vgv: values.vgv ? values.vgv.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : undefined,
           analysisNotes: values.analysisNotes,
-          analysisReferenceDate: values.analysisReferenceDate ? values.analysisReferenceDate.toISOString() : undefined,
           builderName: values.builderName,
           projectName: values.projectName,
           cca: values.cca,
@@ -224,7 +275,6 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         leadOrigin: values.leadOrigin,
         vgv: values.vgv ? values.vgv.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : undefined,
         analysisNotes: values.analysisNotes,
-        analysisReferenceDate: values.analysisReferenceDate ? values.analysisReferenceDate.toISOString() : undefined,
         builderName: values.builderName,
         projectName: values.projectName,
         cca: values.cca,
@@ -233,12 +283,23 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         visitDoneAt: values.visitDoneAt ? values.visitDoneAt.toISOString() : undefined,
       }
 
-      const updatedLead = await updateLeadAnalysis(initialValues.id, analysisPayload)
+      let updatedLead = await updateLeadAnalysis(initialValues.id, analysisPayload)
 
       // Handle broker assignment for admin
       if (isAdmin && draftBrokerId !== initialValues.assignedBrokerId) {
         if (draftBrokerId) {
-          await assignBroker(initialValues.id, draftBrokerId)
+          updatedLead = await assignBroker(initialValues.id, draftBrokerId)
+        }
+      }
+
+      if (values.businessStatusId && values.businessStatusId !== initialValues.businessStatus?.id) {
+        try {
+          updatedLead = await updateLeadBusinessStatus(initialValues.id, values.businessStatusId)
+        } catch {
+          ui.error('Lead atualizado, mas não foi possível atualizar o status. Reabra o modal para tentar novamente.')
+          onSaved?.(updatedLead)
+          onCancel()
+          return
         }
       }
 
@@ -293,23 +354,91 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         autoComplete="off"
         initialValues={formInitialValues}
       >
+        {isCreate && (
+          <FormSectionCard
+            icon={<UserIcon size={16} />}
+            title="Dados de Entrada"
+            color="#FF7A18"
+          >
+            <Row gutter={16}>
+              <Col xs={24} md={isAdmin ? 8 : 12}>
+                <Form.Item name="name" label="Nome" rules={[{ required: true, whitespace: true, message: 'Nome é obrigatório' }]}>
+                  <Input placeholder="Nome completo" />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={isAdmin ? 8 : 12}>
+                <Form.Item name="phoneNumber" label="Telefone" rules={[{ required: true, whitespace: true, message: 'Telefone é obrigatório' }]}>
+                  <Input placeholder="(00) 00000-0000" />
+                </Form.Item>
+              </Col>
+              {isAdmin && (
+                <Col xs={24} md={8}>
+                  {renderBrokerSelect('Corretor Responsável')}
+                </Col>
+              )}
+            </Row>
+
+            <Row gutter={16}>
+              <Col xs={24} md={12}>
+                <Form.Item name="source" label="Origem" rules={[{ required: true, message: 'Origem é obrigatória' }]}>
+                  <Select placeholder="Selecione a origem">
+                    {LEAD_SOURCE_OPTIONS.map(({ value, label }) => (
+                      <Select.Option key={value} value={value}>
+                        {label}
+                      </Select.Option>
+                    ))}
+                  </Select>
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item
+                  name="pipelineStageId"
+                  label="Etapa que entra"
+                  rules={[{ required: true, message: 'Selecione a etapa inicial' }]}
+                  extra={isAdmin && !draftBrokerId ? 'Sem corretor atribuído, o lead inicia em Entrada.' : undefined}
+                >
+                  <Select
+                    placeholder="Selecione a etapa"
+                    disabled={isAdmin && !draftBrokerId}
+                    loading={stagesLoading}
+                    notFoundContent={stagesLoading ? 'Carregando etapas...' : 'Nenhuma etapa disponível'}
+                  >
+                    {availableStages.map((stage) => (
+                      <Select.Option key={stage.id} value={stage.id}>
+                        {stage.name}
+                      </Select.Option>
+                    ))}
+                  </Select>
+                </Form.Item>
+              </Col>
+            </Row>
+            {!isAdmin && (
+              <div style={{ marginBottom: 0, padding: '8px 12px', borderRadius: 8, background: 'rgba(24, 144, 255, 0.08)', border: '1px solid rgba(24, 144, 255, 0.25)', fontSize: 13 }}>
+                O lead será criado e atribuído a você.
+              </div>
+            )}
+          </FormSectionCard>
+        )}
+
         <FormSectionCard
           icon={<UserIcon size={16} />}
           title="Informações Pessoais"
           color="#FF7A18"
         >
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <Form.Item name="name" label="Nome" rules={[{ required: true, message: 'Nome é obrigatório' }]}>
-                <Input placeholder="Nome completo" />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="phoneNumber" label="Telefone">
-                <Input placeholder="(00) 00000-0000" disabled={contactRestricted} />
-              </Form.Item>
-            </Col>
-          </Row>
+          {!isCreate && (
+            <Row gutter={16}>
+              <Col xs={24} md={12}>
+                <Form.Item name="name" label="Nome" rules={[{ required: true, message: 'Nome é obrigatório' }]}>
+                  <Input placeholder="Nome completo" />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item name="phoneNumber" label="Telefone">
+                  <Input placeholder="(00) 00000-0000" disabled={contactRestricted} />
+                </Form.Item>
+              </Col>
+            </Row>
+          )}
 
           <Row gutter={16}>
             <Col xs={24} md={12}>
@@ -356,6 +485,25 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           </Row>
 
           <Row gutter={16}>
+            <Col xs={24} md={12}>
+              <Form.Item name="monthlyIncome" label="Renda mensal">
+                <InputMoney disabled={contactRestricted} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item name="employmentType" label="Tipo de Emprego">
+                <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
+                  {EMPLOYMENT_TYPE_OPTIONS.map((option) => (
+                    <Select.Option key={option.value} value={option.value}>
+                      {option.label}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Row gutter={16}>
             <Col span={24}>
               <Form.Item name="notes" label="Observações do Lead" style={{ marginBottom: 0 }}>
                 <Input.TextArea rows={2} placeholder="Anotações gerais sobre o lead" disabled={contactRestricted} />
@@ -364,7 +512,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           </Row>
         </FormSectionCard>
 
-        {isAdmin && (
+        {isAdmin && !isCreate && (
           <FormSectionCard
             icon={<UserIcon size={16} />}
             title="Corretor Responsável"
@@ -372,21 +520,31 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           >
             <Row gutter={16}>
               <Col xs={24} md={12}>
-                <Form.Item label="Corretor" style={{ marginBottom: 0 }}>
+                {renderBrokerSelect('Corretor')}
+              </Col>
+            </Row>
+          </FormSectionCard>
+        )}
+
+        {!isCreate && initialValues?.sentToAnalysisAt && (
+          <FormSectionCard
+            icon={<House size={16} />}
+            title="Informações Adicionais"
+            color="#1890FF"
+          >
+            <Row gutter={16}>
+              <Col xs={24} md={8}>
+                <Form.Item name="businessStatusId" label="Status" style={{ marginBottom: 0 }}>
                   <Select
-                    placeholder={draftBrokerId ? undefined : 'Selecione um corretor'}
-                    onChange={setDraftBrokerId}
-                    value={draftBrokerId}
+                    placeholder="Selecione o status"
+                    loading={businessStatusLoading}
+                    disabled={contactRestricted || businessStatusLoading || businessStatuses.length === 0}
                     showSearch
-                    optionLabelProp="label"
-                    allowClear
-                    filterOption={(input, option) =>
-                      String(option?.label ?? '').toLowerCase().includes(input.toLowerCase())
-                    }
+                    optionFilterProp="label"
                   >
-                    {brokers.map((broker) => (
-                      <Select.Option key={broker.id} value={broker.id} label={broker.name}>
-                        {broker.name}
+                    {businessStatuses.map((status) => (
+                      <Select.Option key={status.id} value={status.id} label={`${status.order} - ${status.name}`}>
+                        {status.order} - {status.name}
                       </Select.Option>
                     ))}
                   </Select>
@@ -396,103 +554,44 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           </FormSectionCard>
         )}
 
-        {!isAdmin && isCreate && (
-          <div style={{ marginBottom: 16, padding: '8px 12px', borderRadius: 8, background: 'rgba(24, 144, 255, 0.08)', border: '1px solid rgba(24, 144, 255, 0.25)', fontSize: 13 }}>
-            O lead será criado e atribuído a você.
-          </div>
-        )}
-
-        <Row gutter={16} style={{ marginBottom: 16 }}>
-          <Col xs={24} md={12}>
-            <FormSectionCard
-              icon={<CurrencyDollar size={16} />}
-              title="Informações Financeiras"
-              color="#52C41A"
-              style={{ height: '100%', marginBottom: 0 }}
-            >
-              <Row gutter={16}>
-                <Col xs={24} md={12}>
-                  <Form.Item name="monthlyIncome" label="Renda mensal" style={{ marginBottom: 0 }}>
-                    <InputMoney disabled={contactRestricted} />
-                  </Form.Item>
-                </Col>
-                <Col xs={24} md={12}>
-                  <Form.Item name="employmentType" label="Tipo de Emprego" style={{ marginBottom: 0 }}>
-                    <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
-                      {EMPLOYMENT_TYPE_OPTIONS.map((option) => (
-                        <Select.Option key={option.value} value={option.value}>
-                          {option.label}
-                        </Select.Option>
-                      ))}
-                    </Select>
-                  </Form.Item>
-                </Col>
-              </Row>
-            </FormSectionCard>
-          </Col>
-          <Col xs={24} md={12}>
-            <FormSectionCard
-              icon={<Briefcase size={16} />}
-              title="Origem e Análise"
-              color="#722ED1"
-              style={{ height: '100%', marginBottom: 0 }}
-            >
-              <Row gutter={16}>
-                <Col xs={24} md={12}>
-                  <Form.Item name="leadOrigin" label="Origem do Lead">
-                    <Select placeholder="Selecione" allowClear>
-                      {LEAD_ORIGIN_OPTIONS.map((option) => (
-                        <Select.Option key={option.value} value={option.value}>
-                          {option.label}
-                        </Select.Option>
-                      ))}
-                    </Select>
-                  </Form.Item>
-                </Col>
-                <Col xs={24} md={12}>
-                  <Form.Item name="cca" label="CCA">
-                    <Select placeholder="Selecione" allowClear>
-                      {CCA_OPTIONS.map((option) => (
-                        <Select.Option key={option.value} value={option.value}>
-                          {option.label}
-                        </Select.Option>
-                      ))}
-                    </Select>
-                  </Form.Item>
-                </Col>
-              </Row>
-
-              <Row gutter={16}>
-                <Col xs={24} md={12}>
-                  <Form.Item name="analysisReferenceDate" label="Data de referência da análise">
-                    <DatePicker format="DD/MM/YYYY" placeholder="Selecione" style={{ width: '100%' }} />
-                  </Form.Item>
-                </Col>
-                {isCreate && (
-                  <Col xs={24} md={12}>
-                    <Form.Item name="source" label="Fonte do Lead">
-                      <Select placeholder="Selecione">
-                        {Object.entries(LEAD_SOURCE_LABELS).map(([value, label]) => (
-                          <Select.Option key={value} value={parseInt(value)}>
-                            {label}
-                          </Select.Option>
-                        ))}
-                      </Select>
-                    </Form.Item>
-                  </Col>
-                )}
-              </Row>
-
-              <Row gutter={16}>
-                <Col span={24}>
-                  <Form.Item name="analysisNotes" label="Observações" style={{ marginBottom: 0 }}>
-                    <Input.TextArea rows={3} placeholder="Observações sobre a análise" disabled={contactRestricted} />
-                  </Form.Item>
-                </Col>
-              </Row>
-            </FormSectionCard>
-          </Col>
-        </Row>
+        <FormSectionCard
+          icon={<Briefcase size={16} />}
+          title="Origem e Análise"
+          color="#722ED1"
+          style={{ marginBottom: 0 }}
+        >
+          <Row gutter={16}>
+            {!isCreate && (
+              <Col xs={24} md={originAnalysisColumnSpan}>
+                <Form.Item name="leadOrigin" label="Origem do Lead" style={{ marginBottom: 0 }}>
+                  <Select placeholder="Selecione" allowClear>
+                    {LEAD_ORIGIN_OPTIONS.map((option) => (
+                      <Select.Option key={option.value} value={option.value} disabled={option.disabled}>
+                        {option.label}
+                      </Select.Option>
+                    ))}
+                  </Select>
+                </Form.Item>
+              </Col>
+            )}
+            <Col xs={24} md={originAnalysisColumnSpan}>
+              <Form.Item name="cca" label="CCA" style={{ marginBottom: 0 }}>
+                <Select placeholder="Selecione" allowClear>
+                  {CCA_OPTIONS.map((option) => (
+                    <Select.Option key={option.value} value={option.value}>
+                      {option.label}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={originAnalysisColumnSpan}>
+              <Form.Item name="analysisNotes" label="Observações da análise" style={{ marginBottom: 0 }}>
+                <Input.TextArea rows={2} placeholder="Observações sobre a análise" disabled={contactRestricted} />
+              </Form.Item>
+            </Col>
+          </Row>
+        </FormSectionCard>
 
         <FormSectionCard
           icon={<Building size={16} />}

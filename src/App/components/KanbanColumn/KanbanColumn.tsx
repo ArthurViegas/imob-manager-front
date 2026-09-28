@@ -2,7 +2,7 @@ import React, { memo, useState } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { theme, Dropdown, Select, Tooltip, type MenuProps } from 'antd'
-import { DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, Info } from '@phosphor-icons/react'
+import { DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, Info, DownloadSimple, MicrosoftExcelLogo, FilePdf } from '@phosphor-icons/react'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import { Lead, LeadStatus } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
@@ -31,6 +31,7 @@ interface KanbanColumnProps {
   canMoveLeft?: boolean
   canMoveRight?: boolean
   canManageStages?: boolean
+  onExport?: (stage: PipelineStage, format: 'xlsx' | 'pdf') => void
   onEditTags?: (lead: Lead) => void
   isAdmin?: boolean
   // Optional control rendered between the column header and the card list
@@ -38,7 +39,7 @@ interface KanbanColumnProps {
   headerExtra?: React.ReactNode
 }
 
-const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onEditTags, isAdmin, headerExtra }) => {
+const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onExport, onEditTags, isAdmin, headerExtra }) => {
   const { setNodeRef, isOver } = useDroppable({
     id: stage.id,
   })
@@ -67,36 +68,60 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
   const leadCount = leads.length
 
   const menuItems: MenuProps['items'] = [
-    ...stageFunctionMenuItems(stage),
     {
-      key: 'move-left',
-      label: 'Mover para a esquerda',
-      icon: <ArrowLeft size={14} />,
-      disabled: !canMoveLeft,
+      key: 'export',
+      label: 'Exportar relatório',
+      icon: <DownloadSimple size={14} />,
+      children: [
+        {
+          key: 'export-xlsx',
+          label: 'Excel (.xlsx)',
+          icon: <MicrosoftExcelLogo size={14} />,
+        },
+        {
+          key: 'export-pdf',
+          label: 'PDF (.pdf)',
+          icon: <FilePdf size={14} />,
+        },
+      ],
     },
-    {
-      key: 'move-right',
-      label: 'Mover para a direita',
-      icon: <ArrowRight size={14} />,
-      disabled: !canMoveRight,
-    },
-    {
-      key: 'rename',
-      label: 'Editar etapa',
-      icon: <PencilSimple size={14} />,
-    },
-    {
-      key: 'delete',
-      label: 'Excluir etapa',
-      icon: <Trash size={14} />,
-      danger: true,
-      disabled: stage.isMandatory,
-    },
+    ...(canManageStages
+      ? [
+          { type: 'divider' as const },
+          ...stageFunctionMenuItems(stage),
+          {
+            key: 'move-left',
+            label: 'Mover para a esquerda',
+            icon: <ArrowLeft size={14} />,
+            disabled: !canMoveLeft,
+          },
+          {
+            key: 'move-right',
+            label: 'Mover para a direita',
+            icon: <ArrowRight size={14} />,
+            disabled: !canMoveRight,
+          },
+          {
+            key: 'rename',
+            label: 'Editar etapa',
+            icon: <PencilSimple size={14} />,
+          },
+          {
+            key: 'delete',
+            label: 'Excluir etapa',
+            icon: <Trash size={14} />,
+            danger: true,
+            disabled: stage.isMandatory,
+          },
+        ]
+      : []),
   ]
 
   const handleMenuClick: MenuProps['onClick'] = ({ key, domEvent }) => {
     domEvent.stopPropagation()
     setMenuOpen(false)
+    if (key === 'export-xlsx') onExport?.(stage, 'xlsx')
+    if (key === 'export-pdf') onExport?.(stage, 'pdf')
     if (key === 'move-left') onMoveStageLeft?.(stage)
     if (key === 'move-right') onMoveStageRight?.(stage)
     if (key === 'rename') onRenameStage?.(stage)
@@ -226,24 +251,22 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
               </button>
             </Tooltip>
           )}
-          {canManageStages && (
-            <Dropdown
-              menu={{ items: menuItems, onClick: handleMenuClick }}
-              trigger={['click']}
-              open={menuOpen}
-              onOpenChange={setMenuOpen}
-              placement="bottomRight"
+          <Dropdown
+            menu={{ items: menuItems, onClick: handleMenuClick }}
+            trigger={['click']}
+            open={menuOpen}
+            onOpenChange={setMenuOpen}
+            placement="bottomRight"
+          >
+            <button
+              type="button"
+              style={menuButtonStyle}
+              onClick={(e) => e.stopPropagation()}
+              aria-label="Opções da etapa"
             >
-              <button
-                type="button"
-                style={menuButtonStyle}
-                onClick={(e) => e.stopPropagation()}
-                aria-label="Opções da etapa"
-              >
-                <DotsThreeVertical size={15} weight="bold" />
-              </button>
-            </Dropdown>
-          )}
+              <DotsThreeVertical size={15} weight="bold" />
+            </button>
+          </Dropdown>
         </div>
       </div>
 

@@ -1,10 +1,11 @@
-import { AppBar, Toolbar, Typography, IconButton, Menu, MenuItem, Box, Divider, Popover } from "@mui/material";
+import { AppBar, Toolbar, Typography, IconButton, Menu, MenuItem, Box, Divider, Popover, Tooltip } from "@mui/material";
 import { useState } from 'react';
 import { darkColorConfigs, lightColorConfigs } from "../../configs/colorConfigs";
 import sizeConfigs from "../../configs/sizeConfigs";
 import MenuIcon from '@mui/icons-material/Menu';
 import AccountCircle from '@mui/icons-material/AccountCircle';
 import ContentCopy from '@mui/icons-material/ContentCopy';
+import { Moon, Sun } from '@phosphor-icons/react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from "../../contexts/AuthContext";
 import { ProfileType } from "../../types/auth";
@@ -24,7 +25,7 @@ const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile
   const [auth, setAuth] = useState(true);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [tenantAnchor, setTenantAnchor] = useState<null | HTMLElement>(null);
-  const { mode } = useThemeMode();
+  const { mode, toggleTheme } = useThemeMode();
   const colors = mode === "dark" ? darkColorConfigs : lightColorConfigs;
   const navigate = useNavigate();
   const ui = useUiFeedback();
@@ -195,6 +196,18 @@ const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile
               </Typography>
             </Box>
           )}
+          {/* Theme toggle */}
+          <Tooltip title={mode === "dark" ? "Ativar modo claro" : "Ativar modo escuro"} placement="bottom">
+            <IconButton
+              aria-label={mode === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
+              onClick={toggleTheme}
+              color="inherit"
+              size={isMobile ? "medium" : "small"}
+              sx={{ width: isMobile ? 48 : 44, height: isMobile ? 48 : 44 }}
+            >
+              {mode === "dark" ? <Moon size={20} weight="regular" /> : <Sun size={20} weight="regular" />}
+            </IconButton>
+          </Tooltip>
           {auth && (
             <>
               <div>

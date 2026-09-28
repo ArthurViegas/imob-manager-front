@@ -2,11 +2,11 @@ import React, { useEffect, useState, useMemo, useRef } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors, useDroppable } from '@dnd-kit/core'
 import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { Input, Select, Button, Modal, Descriptions, Tag, Spin, theme, Dropdown, Tooltip, DatePicker, type MenuProps, Row, Col, Typography } from 'antd'
-import { MagnifyingGlass, Funnel, Plus, DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, User, Building, Calculator, FileText, Info, Tag as TagIcon } from '@phosphor-icons/react'
+import { MagnifyingGlass, Funnel, Plus, DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, User, Building, Calculator, FileText, Info } from '@phosphor-icons/react'
 import { Sale } from '../../../types/sale'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { getSales, updateSaleStatus } from '../../../services/saleService'
-import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages, createRequiredStageType } from '../../../services/pipelineStageService'
+import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
 import type { RequiredStageType } from '../../../types/requiredStageType'
 import { findStageByName, SALE_STAGE_CONCLUIDO } from '../../../utils/pipelineStageHelpers'
@@ -14,8 +14,9 @@ import { stageFunctionMenuItems } from '../../../utils/pipelineStageMenu'
 import CommissionForm, { SaleContext } from '../../components/modais/CommissionForm'
 import SaleCard from '../../components/SaleCard/SaleCard'
 import PipelineStageFormModal from '../../components/modais/PipelineStageFormModal'
-import RequiredStageTypeFormModal from '../../components/modais/RequiredStageTypeFormModal'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
+import { useBreakpoint } from '../../../hooks/useBreakpoint'
+import KanbanToolbar from '../../components/KanbanToolbar/KanbanToolbar'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
 import type { EntryPeriodFilter } from '../../../types/dateFilter'
@@ -24,8 +25,6 @@ import { formatCurrency } from '../../../utils/formatters'
 import { CommissionCalculator } from '../../../utils/commissionCalculator'
 import FormSectionCard from '../../components/forms/FormSectionCard'
 import dayjs, { type Dayjs } from 'dayjs'
-import ReportExportActions from '../../components/ReportExportActions/ReportExportActions'
-import { downloadSalesReport } from '../../../services/reportExportService'
 import 'dayjs/locale/pt-br'
 
 type SortOption = 'alphabeticalAsc' | 'alphabeticalDesc' | 'createdAsc' | 'createdDesc'
@@ -73,6 +72,7 @@ const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ sta
 const SalesKanban: React.FC = () => {
   const ui = useUiFeedback()
   const { user } = useAuth()
+  const { isMobile } = useBreakpoint()
   const { token } = theme.useToken()
   const { mode } = useThemeMode()
   const isDark = mode === 'dark'
@@ -96,8 +96,10 @@ const SalesKanban: React.FC = () => {
   const [stageModalOpen, setStageModalOpen] = useState(false)
   const [editingStage, setEditingStage] = useState<PipelineStage | null>(null)
   const [savingStage, setSavingStage] = useState(false)
-  const [requiredStageTypeModalOpen, setRequiredStageTypeModalOpen] = useState(false)
-  const [savingRequiredStageType, setSavingRequiredStageType] = useState(false)
+
+  const hasActiveFilters =
+    searchTerm !== '' || customerFilter !== '' || propertyFilter !== '' || brokerFilter !== '' ||
+    statusFilter !== null || entryPeriod !== undefined
 
   // Configure sensors to prevent micro-drags from clicks
   const sensors = useSensors(
@@ -206,15 +208,14 @@ const SalesKanban: React.FC = () => {
     void loadSales({})
   }
 
-  const handleExport = async (format: 'xlsx' | 'pdf') => {
-    await downloadSalesReport(format, {
-      ...entryPeriod,
-      search: searchTerm,
-      customerName: customerFilter,
-      propertyName: propertyFilter,
-      brokerName: brokerFilter,
-      pipelineStageId: statusFilter,
-    })
+  const handleClearFilters = () => {
+    setSearchTerm('')
+    setCustomerFilter('')
+    setPropertyFilter('')
+    setBrokerFilter('')
+    setStatusFilter(null)
+    setEntryPeriod(undefined)
+    void loadSales({})
   }
 
   const refreshSalesSilently = async () => {
@@ -394,45 +395,16 @@ const SalesKanban: React.FC = () => {
     setStageModalOpen(true)
   }
 
-  const handleOpenCreateRequiredStageType = () => {
-    setRequiredStageTypeModalOpen(true)
-  }
-
-  const handleRequiredStageTypeFormSubmit = async (
-    code: string,
-    name: string,
-    description: string | undefined,
-    scopedPipelineType: PipelineType | undefined,
-  ) => {
-    setSavingRequiredStageType(true)
-    try {
-      await createRequiredStageType(code, name, description, scopedPipelineType)
-      ui.success('Função criada com sucesso')
-      setRequiredStageTypeModalOpen(false)
-      await loadRequiredStageTypes()
-    } catch (error) {
-      ui.error('Erro ao criar função. Verifique se o código já está em uso.')
-    } finally {
-      setSavingRequiredStageType(false)
-    }
-  }
-
-  const addStageMenuItems: MenuProps['items'] = [
+  const stageActionsMenuItems: MenuProps['items'] = [
     {
       key: 'new-stage',
       label: 'Nova Etapa',
-      icon: <Plus size={14} weight="bold" />,
-    },
-    {
-      key: 'new-function',
-      label: 'Nova Função',
-      icon: <TagIcon size={14} weight="bold" />,
+      icon: <Plus size={16} weight="bold" />,
     },
   ]
 
-  const handleAddStageMenuClick: MenuProps['onClick'] = ({ key }) => {
+  const handleStageActionsMenuClick: MenuProps['onClick'] = ({ key }) => {
     if (key === 'new-stage') handleOpenCreateStage()
-    if (key === 'new-function') handleOpenCreateRequiredStageType()
   }
 
   const handleRenameStage = (stage: PipelineStage) => {
@@ -505,16 +477,16 @@ const SalesKanban: React.FC = () => {
   const activeSale = sales.find((s) => s.id === activeId)
 
   const containerStyle: React.CSSProperties = {
-    height: '100vh',
+    height: '100dvh',
     display: 'flex',
     flexDirection: 'column',
     background: 'var(--app-base-bg)',
-    padding: '24px',
+    padding: isMobile ? '16px 12px' : '24px',
     overflow: 'hidden',
   }
 
   const headerStyle: React.CSSProperties = {
-    marginBottom: '24px',
+    marginBottom: '20px',
     paddingBottom: '16px',
     borderBottom: `1px solid ${token.colorBorderSecondary}`,
   }
@@ -527,26 +499,30 @@ const SalesKanban: React.FC = () => {
     letterSpacing: '-0.01em',
   }
 
-  const filtersStyle: React.CSSProperties = {
-    display: 'flex',
-    gap: '12px',
-    flexWrap: 'wrap',
-  }
-
   const inputStyle: React.CSSProperties = {
-    width: '300px',
-    background: 'var(--app-surface)',
+    width: isMobile ? '100%' : '300px',
+    background: token.colorBgContainer,
     border: `1px solid ${token.colorBorderSecondary}`,
   }
 
   const selectStyle: React.CSSProperties = {
-    width: '180px',
+    width: isMobile ? '100%' : '180px',
     background: token.colorBgContainer,
   }
 
-  const buttonStyle: React.CSSProperties = {
-    borderColor: token.colorBorderSecondary,
+  const overflowButtonStyle: React.CSSProperties = {
+    width: isMobile ? '48px' : '40px',
+    minWidth: isMobile ? '48px' : '40px',
+    minHeight: isMobile ? '48px' : '40px',
+    paddingInline: 0,
     color: token.colorTextSecondary,
+    alignSelf: isMobile ? 'flex-end' : undefined,
+  }
+
+  const clearButtonStyle: React.CSSProperties = {
+    marginLeft: isMobile ? 0 : 'auto',
+    color: token.colorTextSecondary,
+    minHeight: isMobile ? '44px' : undefined,
   }
 
   const boardStyle: React.CSSProperties = {
@@ -630,7 +606,7 @@ const SalesKanban: React.FC = () => {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: 'var(--app-base-bg)' }}>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100dvh', background: 'var(--app-base-bg)' }}>
         <Spin size="large" />
       </div>
     )
@@ -639,90 +615,106 @@ const SalesKanban: React.FC = () => {
   return (
     <div style={containerStyle}>
       <div style={headerStyle}>
-        <div style={filtersStyle}>
-          <Input
-            placeholder="Buscar por cliente, imóvel ou corretor..."
-            prefix={<MagnifyingGlass size={18} weight="regular" />}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            style={inputStyle}
-          />
+        <KanbanToolbar
+          isMobile={isMobile}
+          filterLabel="Filtros de vendas"
+          filters={
+            <>
+              <Input
+                size={isMobile ? 'large' : 'middle'}
+                placeholder="Buscar por cliente, imóvel ou corretor..."
+                prefix={<MagnifyingGlass size={18} weight="regular" />}
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                style={inputStyle}
+              />
 
-          <DatePicker.RangePicker
-            value={entryPeriod ? [dayjs(entryPeriod.startDate), dayjs(entryPeriod.endDate)] : null}
-            onChange={handleEntryPeriodChange}
-            format="DD/MM/YYYY"
-            placeholder={['Data inicial', 'Data final']}
-            style={{ ...inputStyle, width: 250 }}
-          />
+              <DatePicker.RangePicker
+                size={isMobile ? 'large' : 'middle'}
+                value={entryPeriod ? [dayjs(entryPeriod.startDate), dayjs(entryPeriod.endDate)] : null}
+                onChange={handleEntryPeriodChange}
+                format="DD/MM/YYYY"
+                placeholder={['Data inicial', 'Data final']}
+                style={{ ...inputStyle, width: isMobile ? '100%' : '250px' }}
+              />
 
-          <Input
-            placeholder="Filtrar por cliente"
-            value={customerFilter}
-            onChange={(e) => setCustomerFilter(e.target.value)}
-            style={{ ...inputStyle, width: '200px' }}
-          />
+              <Input
+                size={isMobile ? 'large' : 'middle'}
+                placeholder="Filtrar por cliente"
+                value={customerFilter}
+                onChange={(e) => setCustomerFilter(e.target.value)}
+                style={{ ...inputStyle, width: isMobile ? '100%' : '200px' }}
+              />
 
-          <Input
-            placeholder="Filtrar por imóvel"
-            value={propertyFilter}
-            onChange={(e) => setPropertyFilter(e.target.value)}
-            style={{ ...inputStyle, width: '200px' }}
-          />
+              <Input
+                size={isMobile ? 'large' : 'middle'}
+                placeholder="Filtrar por imóvel"
+                value={propertyFilter}
+                onChange={(e) => setPropertyFilter(e.target.value)}
+                style={{ ...inputStyle, width: isMobile ? '100%' : '200px' }}
+              />
 
-          {user?.profileType === ProfileType.ADMIN && (
-            <Input
-              placeholder="Filtrar por corretor"
-              value={brokerFilter}
-              onChange={(e) => setBrokerFilter(e.target.value)}
-              style={{ ...inputStyle, width: '200px' }}
-            />
-          )}
-
-          <Select
-            placeholder="Filtrar por etapa"
-            value={statusFilter}
-            onChange={(value) => setStatusFilter(value as string | null)}
-            allowClear
-            style={selectStyle}
-          >
-            {stages.map((stage) => (
-              <Select.Option key={stage.id} value={stage.id}>
-                {stage.name}
-              </Select.Option>
-            ))}
-          </Select>
-
-          <ReportExportActions onExport={handleExport} />
-
-          <Button
-            icon={<Funnel size={18} weight="regular" />}
-            onClick={() => {
-              setSearchTerm('')
-              setCustomerFilter('')
-              setPropertyFilter('')
-              setBrokerFilter('')
-              setStatusFilter(null)
-              setEntryPeriod(undefined)
-              void loadSales({})
-            }}
-            style={buttonStyle}
-          >
-            Limpar Filtros
-          </Button>
-
-          {user?.profileType === ProfileType.ADMIN && (
-            <Dropdown menu={{ items: addStageMenuItems, onClick: handleAddStageMenuClick }} trigger={['click']} placement="bottomRight">
-              <Tooltip title="Adicionar">
-                <Button
-                  type="primary"
-                  icon={<Plus size={18} weight="bold" />}
-                  aria-label="Adicionar etapa ou função"
+              {user?.profileType === ProfileType.ADMIN && (
+                <Input
+                  size={isMobile ? 'large' : 'middle'}
+                  placeholder="Filtrar por corretor"
+                  value={brokerFilter}
+                  onChange={(e) => setBrokerFilter(e.target.value)}
+                  style={{ ...inputStyle, width: isMobile ? '100%' : '200px' }}
                 />
-              </Tooltip>
-            </Dropdown>
-          )}
-        </div>
+              )}
+
+              <Select
+                size={isMobile ? 'large' : 'middle'}
+                placeholder="Filtrar por etapa"
+                value={statusFilter}
+                onChange={(value) => setStatusFilter(value ?? null)}
+                allowClear
+                style={selectStyle}
+              >
+                {stages.map((stage) => (
+                  <Select.Option key={stage.id} value={stage.id}>
+                    {stage.name}
+                  </Select.Option>
+                ))}
+              </Select>
+
+              {hasActiveFilters && (
+                <Button
+                  size="small"
+                  type="text"
+                  icon={<Funnel size={16} weight="regular" />}
+                  onClick={handleClearFilters}
+                  style={clearButtonStyle}
+                  aria-label="Limpar filtros"
+                >
+                  Limpar
+                </Button>
+              )}
+            </>
+          }
+          actionLabel="Ações de vendas"
+          actions={
+            <>
+              {user?.profileType === ProfileType.ADMIN && (
+                <Dropdown
+                  menu={{ items: stageActionsMenuItems, onClick: handleStageActionsMenuClick }}
+                  trigger={['click']}
+                  placement="bottomRight"
+                >
+                  <Tooltip title="Mais ações">
+                    <Button
+                      type="text"
+                      icon={<DotsThreeVertical size={20} weight="bold" />}
+                      aria-label="Mais ações"
+                      style={overflowButtonStyle}
+                    />
+                  </Tooltip>
+                </Dropdown>
+              )}
+            </>
+          }
+        />
       </div>
 
       <div style={boardStyle}>
@@ -1173,13 +1165,6 @@ const SalesKanban: React.FC = () => {
         onSubmit={handleStageFormSubmit}
       />
 
-      <RequiredStageTypeFormModal
-        open={requiredStageTypeModalOpen}
-        submitting={savingRequiredStageType}
-        pipelineType={PipelineType.Sale}
-        onCancel={() => setRequiredStageTypeModalOpen(false)}
-        onSubmit={handleRequiredStageTypeFormSubmit}
-      />
     </div>
   )
 }

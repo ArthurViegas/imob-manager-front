@@ -1,4 +1,4 @@
-import axios, { type AxiosResponse } from 'axios'
+import axios from 'axios'
 import type { AuthResponse } from '../types/auth'
 
 const api = axios.create({
@@ -29,6 +29,13 @@ export interface AcceptInvitePayload {
   email: string
   password: string
   confirmPassword: string
+}
+
+export interface AuthHealthResponse {
+  status: string
+  environment: string
+  serverDateTime: string
+  version?: string | null
 }
 
 export const login = async (payload: LoginPayload): Promise<AuthResponse> => {
@@ -74,6 +81,11 @@ export const resetPassword = async (payload: ResetPasswordPayload): Promise<Auth
     }
     throw error
   }
+}
+
+export const getAuthHealth = async (): Promise<AuthHealthResponse> => {
+  const { data } = await api.get<AuthHealthResponse>('/auth/health')
+  return data
 }
 
 export const acceptInvite = async (payload: AcceptInvitePayload): Promise<AuthResponse> => {

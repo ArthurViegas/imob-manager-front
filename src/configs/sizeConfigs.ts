@@ -1,6 +1,7 @@
 const sizeConfigs = {
     sidebar: {
-      width: "300px"
+      width: "240px",
+      mobileWidth: "300px",
     }
   };
   
