@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-09-28T16:40:00Z
+**Last Updated**: 2026-09-28T18:47:15Z
 **Version**: 2.0.0
 **Status**: Active
-**Last Synced**: 2026-09-28T16:40:00Z
+**Last Synced**: 2026-09-28T18:47:15Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-09-28T16:40:00Z
+**Last Synced**: 2026-09-28T18:47:15Z
 
 ---
 
@@ -509,7 +509,7 @@ This section contains comprehensive documentation of all implemented features.
 | `LEAD_REQUIRES_UPDATE` | Necessita Atualizar o Lead | Lead (0) | Dragging a lead here opens the lead edit modal; the lead only moves after a successful save |
 | `LEAD_IN_ANALYSIS` | Em Análise | Lead (0) | Dragging a lead here opens the lead edit modal and stamps `SentToAnalysisAt`; exiting to a later stage stamps `AnalysisDoneAt`; a lead cannot move to any stage positioned after this column without `SentToAnalysisAt` |
 | `LEAD_VISIT` | Visita | Lead (0) | Dragging a lead here opens a modal requiring the visit to be scheduled (date+time → `VisitScheduled`/`VisitDate`) or registered as already performed (`VisitDoneAt`). Exiting with a scheduled, unconfirmed visit opens a confirmation modal ("Visita realizada" stamps `VisitDoneAt`; "Não realizada" preserves the schedule data). Moving to `LEAD_LOST` skips the modal. The column shows an internal filter (Todas / Agendadas / Realizadas) |
-| `COMPANY_SIGNED` | Assinado Construtora | any (null) | The "GERAR VENDA" button is shown when the lead is in this stage; after a sale is generated the lead remains here and becomes immovable |
+| `COMPANY_SIGNED` | Assinado Construtora | any (null) | The sale modal opens immediately when a move to this stage begins, before the stage API response; submit stays disabled until the move succeeds and failure rolls the stage back/closes the modal. Direct creation here opens the modal after creation succeeds. "GERAR VENDA" remains a manual fallback; a sold lead remains here and becomes immovable |
 | `LEAD_LOST` | Lead Perdido | Lead (0) | Lead is considered lost when moved to a stage with this function; sets `Lead.IsLost` and `Lead.LostAt` |
 | `EM_PROCESSO` | Em Processo | Sale (1) | Newly generated sales land here in the Sale pipeline |
 
@@ -631,12 +631,12 @@ Automated lead entry, roulette distribution, redistribution, and reset flows use
 - `POST /api/leads/{id}/generate-sale` - Generate sale from lead (ADMIN, BROKER)
 
 **Sale Generation from Lead**:
-- **Trigger**: Clicking "GERAR VENDA" button on lead card when the lead's stage has `RequiredStageType.Code = COMPANY_SIGNED`
+- **Trigger**: A drag/drop transition optimistically opens the modal as soon as the move starts, before the stage API response; sale submission stays disabled until the stage update succeeds. If the update fails, the optimistic stage is reverted and the auto-opened modal closes; when the transition came from visit confirmation, the visit modal and entered values are restored. A lead created directly in `COMPANY_SIGNED` opens the modal after creation succeeds. The "GERAR VENDA" button remains a manual fallback, and sale generation still requires modal submission.
 - **Endpoint**: `POST /api/leads/{id}/generate-sale`
 - **Request Body**: `GenerateSaleDTO` containing sale value, property ID, commission data (propertyCommissionPercent, brokerCommissionPercent, bonus), and optional notes
 - **Response**: Creates Customer (using basic lead data: Name, Email, PhoneNumber) and Sale in a single operation
 - **Frontend Modal**: `LeadConversionModal` with single-step form containing:
-  - Sale data: Sale value, Company, Property, Notes
+  - Sale data fields, in order: Company, Property, VGV (Sale Value), Notes
   - Commission data: Property commission %, Broker commission %, Bonus
   - Pre-fill: Company, Property, and VGV are auto-filled from lead data (builderName, projectName, vgv) if available
 - **Validation**: Lead must be in a stage with `COMPANY_SIGNED` (not status or order based)
@@ -655,10 +655,9 @@ Automated lead entry, roulette distribution, redistribution, and reset flows use
 - When a stage has a `RequiredStageType.description`, its header shows a theme-aware info icon with a tooltip describing the stage function; this is available in both Lead and Sales Kanban headers and is hidden for functions without a description
 - Shared `KanbanToolbar` on Leads and Sales screens separates filters from page actions using theme-aware surfaces; the compact `Limpar` action appears only while filters are active and groups stack on mobile
 - Leads header actions: a single compact icon menu is available to all profiles with `Novo Lead` as its first entry; ADMIN additionally sees labeled `Gerenciar Tags` and `Nova Etapa` entries
-- Sales header actions: report export remains visible; a compact admin-only `Mais ações` menu contains `Nova Etapa`; neither Kanban header exposes `Nova Função`
+- Sales header actions: a compact admin-only `Mais ações` menu contains `Nova Etapa`; the Sales Kanban header does not expose export or `Nova Função`
 - Stage management modal (admin only) with color picker and required stage type selector using the existing catalog
 - Lead cards with stage information
-- Sales Kanban export uses `ReportExportActions` for filtered Excel/PDF tabular reports; backend-generated files preserve the same report columns and role/organization access rules
 - Lead report export is available from each `KanbanColumn` options menu and can be scoped to that stage
 - Stage dropdown menu (admin only) with edit/rename/delete/reorder options
 - Broker prioritization logic for `LEAD_ENTRY` stage
@@ -666,8 +665,8 @@ Automated lead entry, roulette distribution, redistribution, and reset flows use
 - Acceptance countdown pill (`LeadAcceptanceCountdown`) on cards awaiting acceptance (`AwaitingAcceptance` + `expiresAt`): remaining time is formatted via `src/utils/leadTime.ts` (`formatTimeAmountShort` → `2d 5h` / `4h 23min` / `12min 34s` / `45s`); once expired the pill shows "Expirado" (never a negative time), hovering reveals "Expirado há …" (`formatTimeAmountLong`), and the card border turns red until the lead is accepted or redistributed
 - LeadCard opens the details modal on card click (no dedicated info button); tags render in a single line at the top of the card via `LeadTagsDisplay` (`nowrap` + ellipsis, `+N` collapse chip with tooltip for hidden tags)
 - Lead cards always display phone and email icons; when a value is missing or contact is restricted, the value area stays blank while contact restrictions remain enforced
-- Lead details are rendered by the shared `LeadDetailsContent` component used by both the Kanban and Management detail modals: Tags section (title-only when empty), Informações Pessoais (3×2 identity rows plus Renda mensal / Tipo de Emprego), a full-width Origem e Análise row with four responsive columns (origin, derived analysis status, sent/completed dates), Informações do Empreendimento (3 columns), and Informações Adicionais (4-column rows: Corretor Responsável / Origem / Cliente / Venda Gerada, then Status (`LeadBusinessStatus`) / Etapa / CCA / Corretor do Imóvel; the legacy enum is labeled Situação do aceite, with `Notes` rendered as Observações do Lead under Informações Pessoais and `AnalysisNotes` rendered as Observações da análise under Origem e Análise, followed by the four date fields Criado / Atualizado / Visita agendada / Visita realizada); `LeadFormModal` mirrors the same sectioned compact layout
-- LeadConversionModal for generating sales from leads
+- Lead details are rendered by the shared `LeadDetailsContent` component used by both the Kanban and Management detail modals: Tags section (title-only when empty), Informações Pessoais (3×2 identity rows plus Renda mensal / Tipo de Emprego), a full-width Origem e Análise row with four responsive columns (origin, derived analysis status, sent/completed dates), Informações do Empreendimento (3 columns), and Informações Adicionais (4-column rows: Corretor Responsável / Origem / Cliente / Venda Gerada, then Status (`LeadBusinessStatus`) / Etapa / CCA / Situação do aceite; the legacy enum is labeled Situação do aceite, with `Notes` rendered as Observações do Lead under Informações Pessoais and `AnalysisNotes` rendered as Observações da análise under Origem e Análise, followed by the four date fields Criado / Atualizado / Visita agendada / Visita realizada); `LeadFormModal` mirrors the same sectioned compact layout; its editable `LeadBusinessStatus` selector is in Informações Adicionais, not Origem e Análise. The legacy `Lead.BrokerName`/`brokerName` field is not presented as Corretor do Imóvel in the detail view; the displayed broker is the assigned/responsible broker.
+- `LeadConversionModal` opens immediately on the optimistic transition into `COMPANY_SIGNED`, with submission disabled until the stage API succeeds; on failure the optimistic stage is reverted and the modal closes. Direct creation there opens the modal after creation. The manual `GERAR VENDA` action remains available while no sale exists.
 
 **Constants**:
 ```typescript
@@ -794,9 +793,9 @@ export const REQUIRED_STAGE_CODES = {
 - `Lead.Status` and `LeadAssignment.Status` remain unchanged and continue supporting acceptance/distribution.
 
 **Frontend**:
-- Lead PDV adds the ordered business status column, inline selector, sorting by catalog `Order` (0–14) in the Status column, and top multi-select filters for Status and Tags (matching any selected value); its responsive table avoids horizontal scrolling and keeps secondary fields editable in an expanded row.
-- Shared `LeadDetailsContent` displays and allows status updates in Lead Kanban and Management Leads detail modals.
-- `LeadFormModal` edit mode also exposes the business status for leads with `SentToAnalysisAt`; create mode does not offer a status.
+- Lead PDV starts with the columns Corretor, Data de envio para análise, Nome do cliente, Tags, Status and Observação (from `AnalysisNotes`); it adds the ordered business status column, inline selector, sorting by catalog `Order` (0–14) in Status, Name asc/desc sorting, and a top selector for Nome (A-Z), Nome (Z-A) and Mais recentes by `createdAt`; top multi-select filters for Status and Tags match any selected value, and the responsive table avoids horizontal scrolling while keeping secondary fields editable in an expanded row.
+- Shared `LeadDetailsContent` displays the business status as a read-only value in Lead Kanban and Management Leads detail modals; changing it is done through the standard Edit action and `LeadFormModal`.
+- `LeadFormModal` edit mode exposes the business status for leads with `SentToAnalysisAt` in Informações Adicionais; create mode does not offer a status.
 - The Kanban card remains organized by `PipelineStage`; no business-status Kanban columns/cards are introduced in V1.
 
 ### Lead PDV (Leads in Analysis)
@@ -1749,6 +1748,14 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 The production deploy is triggered by merging `develop` into the production branch through a descriptive Pull Request (PR/MR). Each platform watches its production branch and redeploys automatically.
 
+### Application Versioning Policy
+
+- The runtime version displayed in the Sidebar comes from `GET /api/auth/health`, which reports the backend assembly version. Set the release version explicitly in `imob-manager/imob-manager.csproj` (`<Version>`). The `Version` field at the top of this file is the specification version, not the application version.
+- Every new deployable release must use Semantic Versioning and bump the application version **before building/merging/deploying**, so the deployed artifact reports the release version.
+- Choose the bump by impact, not file count: `PATCH` for fixes and small UI/polish changes; `MINOR` for backward-compatible features or workflow enhancements; `MAJOR` for breaking API/data contracts or incompatible behavior.
+- Promoting the same built artifact from non-production to production is the same release and keeps its version. A different release artifact requires a new bump.
+- After deployment, verify `/api/auth/health` and the Sidebar report the expected version, and record the version/impact in the release PR and Implementation History. A version change made only after deployment requires a subsequent build/deploy to appear in the running system.
+
 **Frontend - Vercel**:
 - Production branch: `main`
 - Source: `https://github.com/ArthurViegas/imob-manager-front.git`
@@ -1779,6 +1786,8 @@ The production deploy is triggered by merging `develop` into the production bran
 
 **Source branch:** `develop`
 **Target branch:** `main` / `master`
+**Application version:** `X.Y.Z`
+**Version impact:** `PATCH` / `MINOR` / `MAJOR` — reason
 
 ### Changes included
 - [List the main commits / features / fixes]

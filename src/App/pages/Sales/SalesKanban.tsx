@@ -25,8 +25,6 @@ import { formatCurrency } from '../../../utils/formatters'
 import { CommissionCalculator } from '../../../utils/commissionCalculator'
 import FormSectionCard from '../../components/forms/FormSectionCard'
 import dayjs, { type Dayjs } from 'dayjs'
-import ReportExportActions from '../../components/ReportExportActions/ReportExportActions'
-import { downloadSalesReport } from '../../../services/reportExportService'
 import 'dayjs/locale/pt-br'
 
 type SortOption = 'alphabeticalAsc' | 'alphabeticalDesc' | 'createdAsc' | 'createdDesc'
@@ -218,17 +216,6 @@ const SalesKanban: React.FC = () => {
     setStatusFilter(null)
     setEntryPeriod(undefined)
     void loadSales({})
-  }
-
-  const handleExport = async (format: 'xlsx' | 'pdf') => {
-    await downloadSalesReport(format, {
-      ...entryPeriod,
-      search: searchTerm,
-      customerName: customerFilter,
-      propertyName: propertyFilter,
-      brokerName: brokerFilter,
-      pipelineStageId: statusFilter,
-    })
   }
 
   const refreshSalesSilently = async () => {
@@ -709,10 +696,6 @@ const SalesKanban: React.FC = () => {
           actionLabel="Ações de vendas"
           actions={
             <>
-              <ReportExportActions
-                onExport={handleExport}
-                buttonStyle={isMobile ? { width: '100%', minHeight: '48px' } : undefined}
-              />
               {user?.profileType === ProfileType.ADMIN && (
                 <Dropdown
                   menu={{ items: stageActionsMenuItems, onClick: handleStageActionsMenuClick }}
