@@ -1,5 +1,5 @@
 import React from 'react'
-import { Button, Col, Row, Select, Tag, Typography, theme } from 'antd'
+import { Button, Col, Row, Tag, Typography, theme } from 'antd'
 import {
   ArrowRight,
   Briefcase,
@@ -27,14 +27,9 @@ import {
   getLeadSourceLabel,
   type Lead,
 } from '../../../types/lead'
-import type { LeadBusinessStatus } from '../../../types/leadBusinessStatus'
-
 interface LeadDetailsContentProps {
   lead: Lead
   resolveBrokerName?: (lead: Lead) => string | undefined
-  businessStatuses?: LeadBusinessStatus[]
-  onBusinessStatusChange?: (statusId: string) => void
-  businessStatusSaving?: boolean
 }
 
 const fieldLabelStyle: React.CSSProperties = { fontSize: '12px' }
@@ -53,7 +48,7 @@ const formatDateTime = (value?: string) => (value ? dayjs(value).format('DD/MM/Y
 
 // Shared read-only lead details body used by the Kanban and Management
 // detail modals. Keeps both surfaces visually identical and compact.
-const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBrokerName, businessStatuses = [], onBusinessStatusChange, businessStatusSaving = false }) => {
+const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBrokerName }) => {
   const navigate = useNavigate()
   const { token } = theme.useToken()
 
@@ -66,22 +61,8 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
   ) : (
     <Tag>Não enviado</Tag>
   )
-  const businessStatusOptions = businessStatuses.map((status) => ({
-    value: status.id,
-    label: `${status.order} - ${status.name}`,
-  }))
   const businessStatusNode = !lead.sentToAnalysisAt ? (
     <Tag>Não enviado para análise</Tag>
-  ) : onBusinessStatusChange && businessStatuses.length > 0 ? (
-    <Select
-      value={lead.businessStatus?.id}
-      options={businessStatusOptions}
-      onChange={onBusinessStatusChange}
-      loading={businessStatusSaving}
-      disabled={businessStatusSaving}
-      style={{ width: '100%' }}
-      aria-label={`Status de ${lead.name}`}
-    />
   ) : lead.businessStatus ? (
     <Tag color={token.colorPrimary}>{`${lead.businessStatus.order} - ${lead.businessStatus.name}`}</Tag>
   ) : (
@@ -259,7 +240,12 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
           <Col xs={24} md={6}>
             <Field label="Etapa">
               {lead.pipelineStageName ? (
-                <Tag color={LEAD_STATUS_COLORS[lead.status]}>{toTitleCase(lead.pipelineStageName)}</Tag>
+                <Tag
+                  color={LEAD_STATUS_COLORS[lead.status]}
+                  style={{ maxWidth: '100%', display: 'inline-block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'middle' }}
+                >
+                  {toTitleCase(lead.pipelineStageName)}
+                </Tag>
               ) : (
                 '-'
               )}
@@ -268,12 +254,6 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
           <Col xs={24} md={6}>
             <Field label="CCA">{getLabelFromValue(CCA_OPTIONS, lead.cca)}</Field>
           </Col>
-          <Col xs={24} md={6}>
-            <Field label="Corretor do Imóvel">{lead.brokerName || '-'}</Field>
-          </Col>
-        </Row>
-
-        <Row gutter={16} style={{ marginTop: '16px' }}>
           <Col xs={24} md={6}>
             <Field label="Situação do aceite">
               <Tag color={LEAD_STATUS_COLORS[lead.status]}>{LEAD_STATUS_LABELS[lead.status]}</Tag>

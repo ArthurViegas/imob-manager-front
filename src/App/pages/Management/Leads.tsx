@@ -2,15 +2,13 @@ import React, { useEffect, useState } from 'react'
 import { Button, Modal, Input, Tooltip, Space, Typography, Select, DatePicker, theme, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { EditOutlined, ReloadOutlined, SearchOutlined, EyeOutlined } from '@ant-design/icons'
-import { getLeads, setLeadTags, updateLeadBusinessStatus } from '../../../services/leadService'
+import { getLeads, setLeadTags } from '../../../services/leadService'
 import { getTags } from '../../../services/tagService'
 import type { Tag as TagModel } from '../../../types/tag'
 import { getBrokers } from '../../../services/userService'
 import type { User } from '../../../types/auth'
 import { getPipelineStagesByType } from '../../../services/pipelineStageService'
-import { getLeadBusinessStatuses } from '../../../services/leadBusinessStatusService'
 import type { PipelineStage } from '../../../types/pipelineStage'
-import type { LeadBusinessStatus } from '../../../types/leadBusinessStatus'
 import { PipelineType } from '../../../types/pipelineType'
 import {
   Lead,
@@ -66,8 +64,6 @@ const LeadsManagement: React.FC = () => {
   const [brokers, setBrokers] = useState<User[]>([])
   const [stages, setStages] = useState<PipelineStage[]>([])
   const [stagesLoading, setStagesLoading] = useState(false)
-  const [businessStatuses, setBusinessStatuses] = useState<LeadBusinessStatus[]>([])
-  const [savingBusinessStatus, setSavingBusinessStatus] = useState(false)
   const [pageSize, setPageSize] = useState(10)
   const dateFilters: LeadDateFilter = {
     ...entryPeriod,
@@ -121,34 +117,11 @@ const LeadsManagement: React.FC = () => {
     }
     fetchStages()
 
-    const fetchBusinessStatuses = async () => {
-      try {
-        setBusinessStatuses(await getLeadBusinessStatuses())
-      } catch {
-        ui.error('Erro ao carregar status dos leads')
-      }
-    }
-    fetchBusinessStatuses()
   }, [])
 
   const handleViewDetails = (lead: Lead) => {
     setSelectedLead(lead)
     setDetailsModalOpen(true)
-  }
-
-  const handleBusinessStatusChange = async (businessStatusId: string) => {
-    if (!selectedLead) return
-    setSavingBusinessStatus(true)
-    try {
-      const updated = await updateLeadBusinessStatus(selectedLead.id, businessStatusId)
-      setLeads((current) => current.map((lead) => lead.id === updated.id ? updated : lead))
-      setSelectedLead(updated)
-      ui.success('Status do lead atualizado com sucesso')
-    } catch {
-      ui.error('Erro ao atualizar status do lead')
-    } finally {
-      setSavingBusinessStatus(false)
-    }
   }
 
   const handleEdit = (lead: Lead) => {
@@ -648,9 +621,6 @@ const LeadsManagement: React.FC = () => {
         {selectedLead && (
           <LeadDetailsContent
             lead={selectedLead}
-            businessStatuses={businessStatuses}
-            onBusinessStatusChange={canViewLeadContact(selectedLead, user) ? handleBusinessStatusChange : undefined}
-            businessStatusSaving={savingBusinessStatus}
           />
         )}
       </Modal>

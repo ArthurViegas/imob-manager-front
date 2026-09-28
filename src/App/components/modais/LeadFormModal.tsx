@@ -68,7 +68,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
   // Sensitive contact/personal fields are disabled when the API masked them
   // (lead not accepted by the current broker). The API also rejects writes (403).
   const contactRestricted = !isAdmin && initialValues?.contactInfoRestricted === true
-  const originAnalysisColumnSpan = isCreate ? 12 : initialValues?.sentToAnalysisAt ? 6 : 8
+  const originAnalysisColumnSpan = isCreate ? 12 : 8
 
   const formInitialValues = useMemo(() => {
     if (!initialValues) return {}
@@ -526,6 +526,34 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
           </FormSectionCard>
         )}
 
+        {!isCreate && initialValues?.sentToAnalysisAt && (
+          <FormSectionCard
+            icon={<House size={16} />}
+            title="Informações Adicionais"
+            color="#1890FF"
+          >
+            <Row gutter={16}>
+              <Col xs={24} md={8}>
+                <Form.Item name="businessStatusId" label="Status" style={{ marginBottom: 0 }}>
+                  <Select
+                    placeholder="Selecione o status"
+                    loading={businessStatusLoading}
+                    disabled={contactRestricted || businessStatusLoading || businessStatuses.length === 0}
+                    showSearch
+                    optionFilterProp="label"
+                  >
+                    {businessStatuses.map((status) => (
+                      <Select.Option key={status.id} value={status.id} label={`${status.order} - ${status.name}`}>
+                        {status.order} - {status.name}
+                      </Select.Option>
+                    ))}
+                  </Select>
+                </Form.Item>
+              </Col>
+            </Row>
+          </FormSectionCard>
+        )}
+
         <FormSectionCard
           icon={<Briefcase size={16} />}
           title="Origem e Análise"
@@ -557,25 +585,6 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
                 </Select>
               </Form.Item>
             </Col>
-            {!isCreate && initialValues?.sentToAnalysisAt && (
-              <Col xs={24} md={originAnalysisColumnSpan}>
-                <Form.Item name="businessStatusId" label="Status" style={{ marginBottom: 0 }}>
-                  <Select
-                    placeholder="Selecione o status"
-                    loading={businessStatusLoading}
-                    disabled={contactRestricted || businessStatusLoading || businessStatuses.length === 0}
-                    showSearch
-                    optionFilterProp="label"
-                  >
-                    {businessStatuses.map((status) => (
-                      <Select.Option key={status.id} value={status.id} label={`${status.order} - ${status.name}`}>
-                        {status.order} - {status.name}
-                      </Select.Option>
-                    ))}
-                  </Select>
-                </Form.Item>
-              </Col>
-            )}
             <Col xs={24} md={originAnalysisColumnSpan}>
               <Form.Item name="analysisNotes" label="Observações da análise" style={{ marginBottom: 0 }}>
                 <Input.TextArea rows={2} placeholder="Observações sobre a análise" disabled={contactRestricted} />
