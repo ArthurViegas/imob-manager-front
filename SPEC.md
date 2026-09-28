@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-09-28T13:57:02Z
+**Last Updated**: 2026-09-28T16:40:00Z
 **Version**: 2.0.0
 **Status**: Active
-**Last Synced**: 2026-09-28T13:57:02Z
+**Last Synced**: 2026-09-28T16:40:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-09-28T13:57:02Z
+**Last Synced**: 2026-09-28T16:40:00Z
 
 ---
 
@@ -794,7 +794,7 @@ export const REQUIRED_STAGE_CODES = {
 - `Lead.Status` and `LeadAssignment.Status` remain unchanged and continue supporting acceptance/distribution.
 
 **Frontend**:
-- Lead PDV adds the ordered business status column, inline selector, and local status filter; its responsive table avoids horizontal scrolling and keeps secondary fields editable in an expanded row.
+- Lead PDV adds the ordered business status column, inline selector, sorting by catalog `Order` (0–14) in the Status column, and top multi-select filters for Status and Tags (matching any selected value); its responsive table avoids horizontal scrolling and keeps secondary fields editable in an expanded row.
 - Shared `LeadDetailsContent` displays and allows status updates in Lead Kanban and Management Leads detail modals.
 - `LeadFormModal` edit mode also exposes the business status for leads with `SentToAnalysisAt`; create mode does not offer a status.
 - The Kanban card remains organized by `PipelineStage`; no business-status Kanban columns/cards are introduced in V1.

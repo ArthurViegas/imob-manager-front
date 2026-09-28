@@ -57,7 +57,7 @@ const LeadPdv: React.FC = () => {
   const [properties, setProperties] = useState<Property[]>([])
   const [stages, setStages] = useState<PipelineStage[]>([])
   const [loading, setLoading] = useState(false)
-  const [filters, setFilters] = useState({ search: '', brokerId: '', tagId: '', stageId: '', businessStatusId: '' })
+  const [filters, setFilters] = useState({ search: '', brokerId: '', tagIds: [] as string[], stageId: '', businessStatusIds: [] as string[] })
   const [editingId, setEditingId] = useState<string | null>(null)
   const [expandedRowKeys, setExpandedRowKeys] = useState<React.Key[]>([])
   const [draft, setDraft] = useState<LeadPdvDraft | null>(null)
@@ -99,9 +99,9 @@ const LeadPdv: React.FC = () => {
     return leads.filter((lead) => {
       if (search && !lead.name.toLowerCase().includes(search)) return false
       if (filters.brokerId && lead.assignedBrokerId !== filters.brokerId) return false
-      if (filters.tagId && !lead.tags?.some((tag) => tag.id === filters.tagId)) return false
+      if (filters.tagIds.length && !filters.tagIds.some((tagId) => lead.tags?.some((tag) => tag.id === tagId))) return false
       if (filters.stageId && lead.pipelineStageId !== filters.stageId) return false
-      if (filters.businessStatusId && lead.businessStatus?.id !== filters.businessStatusId) return false
+      if (filters.businessStatusIds.length && !filters.businessStatusIds.includes(lead.businessStatus?.id ?? '')) return false
       return true
     })
   }, [filters, leads])
@@ -228,7 +228,7 @@ const LeadPdv: React.FC = () => {
     )
   }
 
-  const businessStatusOptions = businessStatuses.map((status) => ({
+  const businessStatusOptions = [...businessStatuses].sort((a, b) => a.order - b.order).map((status) => ({
     value: status.id,
     label: `${status.order} - ${status.name}`,
   }))
@@ -371,6 +371,10 @@ const LeadPdv: React.FC = () => {
       title: 'Status',
       key: 'businessStatus',
       width: isMobile ? 105 : 130,
+      sorter: (left, right) => (left.businessStatus?.order ?? Number.MAX_SAFE_INTEGER) - (right.businessStatus?.order ?? Number.MAX_SAFE_INTEGER),
+      sortDirections: ['ascend', 'descend'],
+      defaultSortOrder: 'ascend',
+      showSorterTooltip: false,
       render: (_value, lead) => renderBusinessStatus(lead),
     },
     { title: 'Tags', key: 'tags', width: 120, render: (_value, lead) => renderTags(lead) },
@@ -477,8 +481,8 @@ const LeadPdv: React.FC = () => {
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
         <Input placeholder="Buscar por nome" prefix={<SearchOutlined />} value={filters.search} onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))} allowClear style={{ width: 260 }} />
         {isAdmin && <Select placeholder="Corretor" allowClear value={filters.brokerId || undefined} onChange={(value) => setFilters((current) => ({ ...current, brokerId: value || '' }))} options={brokers.map((broker) => ({ value: broker.id, label: broker.name }))} showSearch optionFilterProp="label" popupMatchSelectWidth={false} style={{ width: 200 }} />}
-        <Select placeholder="Tags" allowClear value={filters.tagId || undefined} onChange={(value) => setFilters((current) => ({ ...current, tagId: value || '' }))} options={tags.map((tag) => ({ value: tag.id, label: tag.name }))} showSearch optionFilterProp="label" popupMatchSelectWidth={false} style={{ width: 180 }} />
-        <Select placeholder="Status" allowClear value={filters.businessStatusId || undefined} onChange={(value) => setFilters((current) => ({ ...current, businessStatusId: value || '' }))} options={businessStatusOptions} showSearch optionFilterProp="label" popupMatchSelectWidth={false} style={{ width: 220 }} />
+        <Select mode="multiple" placeholder="Tags" allowClear value={filters.tagIds} onChange={(value) => setFilters((current) => ({ ...current, tagIds: value }))} options={tags.map((tag) => ({ value: tag.id, label: tag.name }))} showSearch optionFilterProp="label" popupMatchSelectWidth={false} maxTagCount="responsive" style={{ width: 220 }} />
+        <Select mode="multiple" placeholder="Status" allowClear value={filters.businessStatusIds} onChange={(value) => setFilters((current) => ({ ...current, businessStatusIds: value }))} options={businessStatusOptions} showSearch optionFilterProp="label" popupMatchSelectWidth={false} maxTagCount="responsive" style={{ width: 220 }} />
         <Select placeholder="Etapa atual" allowClear value={filters.stageId || undefined} onChange={(value) => setFilters((current) => ({ ...current, stageId: value || '' }))} options={stages.map((stage) => ({ value: stage.id, label: stage.name }))} showSearch optionFilterProp="label" popupMatchSelectWidth={false} style={{ width: 180 }} />
         <Button icon={<ReloadOutlined />} onClick={loadData} loading={loading}>Atualizar</Button>
       </div>
