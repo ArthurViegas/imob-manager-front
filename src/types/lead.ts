@@ -77,6 +77,19 @@ export interface Lead {
   visitScheduled: boolean
   visitDate?: string
   visitDoneAt?: string
+  // Contact attempt outcome captured when entering the no-response stage
+  hasMadeFiveContactAttempts?: boolean | null
+  hasRespondedToMessage?: boolean | null
+
+  // Administrative discard workflow
+  discardReason?: string | null
+  discardStatus?: string | null
+  discardNotes?: string | null
+  discardedAt?: string | null
+  discardedById?: string | null
+  inactivatedAt?: string | null
+  inactivatedById?: string | null
+
   // Analysis Completion timestamp
   analysisCompletedAt?: string
   // Analysis markers: track when a lead enters/exits the analysis stage

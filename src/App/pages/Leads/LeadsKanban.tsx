@@ -6,7 +6,7 @@ import { MagnifyingGlass, Funnel, Plus, Tag as TagIcon, DotsThreeVertical } from
 import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_OPTIONS, canViewLeadContact } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
-import { getLeads, moveLeadToStage, generateSaleFromLead, updateLead, acceptLead, rejectLead, setLeadTags, type GenerateSaleDTO, type MoveLeadToStageVisitPayload } from '../../../services/leadService'
+import { getLeads, moveLeadToStage, generateSaleFromLead, updateLead, acceptLead, rejectLead, setLeadTags, type GenerateSaleDTO, type MoveLeadToStageNoResponsePayload, type MoveLeadToStageVisitPayload } from '../../../services/leadService'
 import type { RequiredStageType } from '../../../types/requiredStageType'
 import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
@@ -21,6 +21,7 @@ import KanbanColumn from '../../components/KanbanColumn/KanbanColumn'
 import LeadCard from '../../components/LeadCard/LeadCard'
 import LeadFormModal from '../../components/modais/LeadFormModal'
 import LeadVisitModal, { type LeadVisitModalMode } from '../../components/modais/LeadVisitModal'
+import LeadNoResponseModal from '../../components/modais/LeadNoResponseModal'
 import LeadConversionModal from '../../components/modais/LeadConversionModal'
 import PipelineStageFormModal from '../../components/modais/PipelineStageFormModal'
 import LeadTagsModal from '../../components/modais/LeadTagsModal'
@@ -81,6 +82,9 @@ const LeadsKanban: React.FC = () => {
   const [visitModalLead, setVisitModalLead] = useState<Lead | null>(null)
   const [visitModalRestorePayload, setVisitModalRestorePayload] = useState<MoveLeadToStageVisitPayload | null>(null)
   const [savingVisit, setSavingVisit] = useState(false)
+  const [noResponseModalOpen, setNoResponseModalOpen] = useState(false)
+  const [noResponseModalLead, setNoResponseModalLead] = useState<Lead | null>(null)
+  const [savingNoResponse, setSavingNoResponse] = useState(false)
   // Internal filter of the LEAD_VISIT column: all | scheduled (pending) | done
   const [visitFilter, setVisitFilter] = useState<'all' | 'scheduled' | 'done'>('all')
 
@@ -304,6 +308,10 @@ const LeadsKanban: React.FC = () => {
         source: sourceFilter,
         assignedBrokerIds: brokerFilter ? [brokerFilter] : undefined,
         pipelineStageId: stage.id,
+        visitFilter:
+          stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit && visitFilter !== 'all'
+            ? visitFilter
+            : undefined,
       })
     } catch {
       ui.error('Não foi possível exportar o relatório')
@@ -498,14 +506,24 @@ const LeadsKanban: React.FC = () => {
 
     // Analysis-stage gate: a lead cannot advance to a column positioned after
     // the LEAD_IN_ANALYSIS column without having entered it first
-    // (sentToAnalysisAt stamped). Applies to every profile, including ADMIN.
+    // (sentToAnalysisAt stamped). Administrative no-response is an early exit
+    // and does not require analysis first.
     const analysisStage = stages.find((s) => s.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadInAnalysis)
     if (
+      targetStage.requiredStageType?.code !== REQUIRED_STAGE_CODES.LeadNoResponse &&
       analysisStage &&
       targetStage.order > analysisStage.order &&
       !activeLead.sentToAnalysisAt
     ) {
       ui.error('Este lead precisa passar pela etapa de análise antes de ser movido para esta etapa')
+      return
+    }
+
+    // Entering LEAD_NO_RESPONSE requires recording the contact attempt first.
+    if (targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadNoResponse) {
+      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
+      setNoResponseModalLead(activeLead)
+      setNoResponseModalOpen(true)
       return
     }
 
@@ -632,6 +650,43 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
+  const handleNoResponseModalSubmit = async (payload: MoveLeadToStageNoResponsePayload) => {
+    if (!pendingStageChange) return
+
+    const previousLeads = [...leads]
+    const targetStage = stages.find((stage) => stage.id === pendingStageChange.targetStageId)
+    if (!targetStage) return
+
+    setSavingNoResponse(true)
+    setLeads((prev) =>
+      prev.map((lead) =>
+        lead.id === pendingStageChange.leadId
+          ? {
+              ...lead,
+              ...payload,
+              pipelineStageId: targetStage.id,
+              pipelineStage: targetStage,
+              stageEnteredAt: new Date().toISOString(),
+            }
+          : lead
+      )
+    )
+
+    try {
+      const updated = await moveLeadToStage(pendingStageChange.leadId, pendingStageChange.targetStageId, payload)
+      setLeads((prev) => prev.map((lead) => (lead.id === updated.id ? updated : lead)))
+      ui.success('Lead movido com sucesso')
+      setNoResponseModalOpen(false)
+      setNoResponseModalLead(null)
+      setPendingStageChange(null)
+    } catch {
+      setLeads(previousLeads)
+      ui.error('Erro ao registrar a tentativa de contato')
+    } finally {
+      setSavingNoResponse(false)
+    }
+  }
+
   const handleGenerateSale = (lead: Lead) => {
     saleModalLeadIdRef.current = lead.id
     setSelectedLead(lead)
@@ -661,10 +716,6 @@ const LeadsKanban: React.FC = () => {
   }
 
   const handleEdit = (lead: Lead) => {
-    if (!canViewLeadContact(lead, user)) {
-      ui.warning('Dados de contato restritos até o aceite do lead.')
-      return
-    }
     setEditingLead(lead)
     setEditModalOpen(true)
   }
@@ -1073,13 +1124,10 @@ const LeadsKanban: React.FC = () => {
         open={detailsModalOpen}
         onCancel={() => setDetailsModalOpen(false)}
         footer={[
-          <Button key="cancel" onClick={() => setDetailsModalOpen(false)}>
-            Fechar
-          </Button>,
           <Button key="tags" onClick={() => handleEditTags(selectedLead!)}>
             Editar Tags
           </Button>,
-          ...(selectedLead && canViewLeadContact(selectedLead, user)
+          ...(selectedLead && (canViewLeadContact(selectedLead, user) || selectedLead.assignedBrokerId === user?.id)
             ? [
                 <Button key="edit" type="primary" onClick={() => handleEdit(selectedLead!)}>
                   Editar
@@ -1116,6 +1164,9 @@ const LeadsKanban: React.FC = () => {
           setEditingLead(null)
         }}
         suppressSuccessMessage={Boolean(pendingStageChange)}
+        onDiscarded={() => {
+          void loadLeads()
+        }}
         onSaved={async (updatedLead) => {
           // Handle pending stage change to "Em Análise" without reloading the
           // whole pipeline. The stage endpoint returns the complete lead, so
@@ -1180,6 +1231,19 @@ const LeadsKanban: React.FC = () => {
           setPendingStageChange(null)
         }}
         onSubmit={handleVisitModalSubmit}
+      />
+
+      <LeadNoResponseModal
+        open={noResponseModalOpen}
+        lead={noResponseModalLead}
+        submitting={savingNoResponse}
+        onCancel={() => {
+          if (savingNoResponse) return
+          setNoResponseModalOpen(false)
+          setNoResponseModalLead(null)
+          setPendingStageChange(null)
+        }}
+        onSubmit={handleNoResponseModalSubmit}
       />
 
       <LeadConversionModal

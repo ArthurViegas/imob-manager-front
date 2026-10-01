@@ -103,6 +103,11 @@ export const updateLeadStatus = async (id: string, status: LeadStatus): Promise<
   return data
 }
 
+export interface MoveLeadToStageNoResponsePayload {
+  hasMadeFiveContactAttempts: boolean
+  hasRespondedToMessage: boolean
+}
+
 export interface MoveLeadToStageVisitPayload {
   // Scheduled appointment date/time when entering a LEAD_VISIT stage (Case 1)
   visitScheduledFor?: string
@@ -116,9 +121,9 @@ export interface MoveLeadToStageVisitPayload {
 export const moveLeadToStage = async (
   id: string,
   pipelineStageId: string,
-  visit?: MoveLeadToStageVisitPayload,
+  payload?: MoveLeadToStageVisitPayload | MoveLeadToStageNoResponsePayload,
 ): Promise<Lead> => {
-  const { data } = await api.patch<Lead>(`/leads/${id}/stage`, { pipelineStageId, ...visit })
+  const { data } = await api.patch<Lead>(`/leads/${id}/stage`, { pipelineStageId, ...payload })
   return data
 }
 
@@ -193,6 +198,38 @@ export const removeTagFromLead = async (leadId: string, tagId: string): Promise<
 
 export const setLeadTags = async (leadId: string, tagIds: string[]): Promise<Lead> => {
   const { data } = await api.put<Lead>(`/leads/${leadId}/tags`, { tagIds })
+  return data
+}
+
+export const getPendingDiscardedLeads = async (): Promise<Lead[]> => {
+  const { data } = await api.get<Lead[]>('/leads/discarded-pending')
+  return data
+}
+
+export type LeadDiscardReason = 'WRONG_NUMBER' | 'OUT_OF_REGION'
+
+export interface DiscardLeadPayload {
+  reason: LeadDiscardReason
+  notes: string
+}
+
+export interface ReactivateDiscardedLeadPayload {
+  pipelineStageId: string
+  assignedBrokerId: string
+}
+
+export const discardLead = async (id: string, payload: DiscardLeadPayload): Promise<Lead> => {
+  const { data } = await api.post<Lead>(`/leads/${id}/discard`, payload)
+  return data
+}
+
+export const reactivateDiscardedLead = async (id: string, payload: ReactivateDiscardedLeadPayload): Promise<Lead> => {
+  const { data } = await api.post<Lead>(`/leads/${id}/discarded/reactivate`, payload)
+  return data
+}
+
+export const inactivateDiscardedLead = async (id: string, notes?: string): Promise<Lead> => {
+  const { data } = await api.post<Lead>(`/leads/${id}/discarded/inactivate`, { notes })
   return data
 }
 
