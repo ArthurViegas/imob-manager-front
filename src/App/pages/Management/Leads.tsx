@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Button, Modal, Input, Tooltip, Space, Typography, Select, DatePicker, theme, Tag, Tabs } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { EditOutlined, ReloadOutlined, SearchOutlined, EyeOutlined } from '@ant-design/icons'
+import { Plus } from '@phosphor-icons/react'
 import { getLeads, setLeadTags, getPendingDiscardedLeads, reactivateDiscardedLead, inactivateDiscardedLead } from '../../../services/leadService'
 import { getTags } from '../../../services/tagService'
 import type { Tag as TagModel } from '../../../types/tag'
@@ -329,7 +330,14 @@ const LeadsManagement: React.FC = () => {
       title: 'Nome',
       dataIndex: 'name',
       key: 'name',
-      render: (name: string) => <Text strong>{name}</Text>,
+      render: (name: string) => (
+        <Space size="middle" align="center" style={{ cursor: 'pointer' }}>
+          <Avatar name={name} size={36} />
+          <div>
+            <div style={{ fontWeight: 500, fontSize: 14 }}>{name}</div>
+          </div>
+        </Space>
+      ),
     },
     {
       title: 'Motivo',
@@ -529,9 +537,14 @@ const LeadsManagement: React.FC = () => {
             style={{ marginBottom: 0 }}
           />
         ) : <div />}
-        <Button type="primary" onClick={() => setCreateModalOpen(true)}>
-          Novo Lead
-        </Button>
+        <Tooltip title="Novo Lead">
+          <Button
+            type="primary"
+            icon={<Plus size={16} weight="bold" />}
+            aria-label="Novo Lead"
+            onClick={() => setCreateModalOpen(true)}
+          />
+        </Tooltip>
       </div>
 
       {activeView === 'all' || !isAdmin ? (
