@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react'
-import { Button, Modal, Input, Tooltip, Space, Typography, Select, DatePicker, theme, Tag } from 'antd'
+import { Button, Modal, Input, Tooltip, Space, Typography, Select, DatePicker, theme, Tag, Tabs } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { EditOutlined, ReloadOutlined, SearchOutlined, EyeOutlined } from '@ant-design/icons'
-import { getLeads, setLeadTags } from '../../../services/leadService'
+import { getLeads, setLeadTags, getPendingDiscardedLeads, reactivateDiscardedLead, inactivateDiscardedLead } from '../../../services/leadService'
 import { getTags } from '../../../services/tagService'
 import type { Tag as TagModel } from '../../../types/tag'
 import { getBrokers } from '../../../services/userService'
@@ -20,12 +20,13 @@ import {
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
-import { PageHeader, DataTable, Avatar, EmptyState } from '../../components/management'
+import { DataTable, Avatar, EmptyState } from '../../components/management'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import LeadDetailsContent from '../../components/LeadDetailsContent'
 import LeadFormModal from '../../components/modais/LeadFormModal'
 import LeadTagsDisplay, { LeadTagsEmptyState } from '../../components/LeadTags/LeadTagsDisplay'
 import LeadTagsModal from '../../components/modais/LeadTagsModal'
+import LeadDiscardedTreatmentModal, { type DiscardedTreatmentAction } from '../../components/modais/LeadDiscardedTreatmentModal'
 import dayjs, { type Dayjs } from 'dayjs'
 import { toTitleCase } from '../../common/helpers'
 import type { LeadDateFilter } from '../../../types/dateFilter'
@@ -65,6 +66,11 @@ const LeadsManagement: React.FC = () => {
   const [stages, setStages] = useState<PipelineStage[]>([])
   const [stagesLoading, setStagesLoading] = useState(false)
   const [pageSize, setPageSize] = useState(10)
+  const [activeView, setActiveView] = useState<'all' | 'discarded'>('all')
+  const [discardedLeads, setDiscardedLeads] = useState<Lead[]>([])
+  const [discardedLoading, setDiscardedLoading] = useState(false)
+  const [discardedTreatmentLead, setDiscardedTreatmentLead] = useState<Lead | null>(null)
+  const [discardedTreatmentSubmitting, setDiscardedTreatmentSubmitting] = useState(false)
   const dateFilters: LeadDateFilter = {
     ...entryPeriod,
     ...analysisPeriod,
@@ -221,6 +227,60 @@ const LeadsManagement: React.FC = () => {
     void handleRefresh({ ...entryPeriod, ...nextAnalysisPeriod })
   }
 
+  const loadDiscardedLeads = async () => {
+    setDiscardedLoading(true)
+    try {
+      setDiscardedLeads(await getPendingDiscardedLeads())
+    } catch {
+      ui.error('Erro ao carregar leads descartados')
+    } finally {
+      setDiscardedLoading(false)
+    }
+  }
+
+  const handleDiscardedTreatment = async (action: DiscardedTreatmentAction) => {
+    if (!discardedTreatmentLead) return
+
+    if (action.type === 'inactivate') {
+      ui.confirm({
+        title: 'Inativar lead definitivamente?',
+        content: 'O lead será removido da fila e permanecerá apenas no histórico e nas métricas.',
+        okText: 'Inativar lead',
+        okType: 'danger',
+        cancelText: 'Cancelar',
+        onOk: async () => {
+          setDiscardedTreatmentSubmitting(true)
+          try {
+            await inactivateDiscardedLead(discardedTreatmentLead.id, action.notes)
+            ui.success('Lead inativado com sucesso')
+            setDiscardedTreatmentLead(null)
+            await loadDiscardedLeads()
+          } catch {
+            ui.error('Não foi possível inativar o lead')
+          } finally {
+            setDiscardedTreatmentSubmitting(false)
+          }
+        },
+      })
+      return
+    }
+
+    setDiscardedTreatmentSubmitting(true)
+    try {
+      await reactivateDiscardedLead(discardedTreatmentLead.id, {
+        pipelineStageId: action.pipelineStageId,
+        assignedBrokerId: action.assignedBrokerId,
+      })
+      ui.success('Lead reativado e redistribuído com sucesso')
+      setDiscardedTreatmentLead(null)
+      await loadDiscardedLeads()
+    } catch {
+      ui.error('Não foi possível reativar o lead')
+    } finally {
+      setDiscardedTreatmentSubmitting(false)
+    }
+  }
+
   const getFilteredLeads = () => {
     let filtered = [...leads]
 
@@ -263,6 +323,52 @@ const LeadsManagement: React.FC = () => {
   }
 
   const filteredLeads = getFilteredLeads()
+
+  const discardedColumns: ColumnsType<Lead> = [
+    {
+      title: 'Nome',
+      dataIndex: 'name',
+      key: 'name',
+      render: (name: string) => <Text strong>{name}</Text>,
+    },
+    {
+      title: 'Motivo',
+      dataIndex: 'discardReason',
+      key: 'discardReason',
+      render: (reason: string | null | undefined) => (
+        <Tag color={reason === 'WRONG_NUMBER' ? 'red' : 'orange'}>
+          {reason === 'WRONG_NUMBER' ? 'Número errado' : 'Fora da região'}
+        </Tag>
+      ),
+    },
+    {
+      title: 'Observação',
+      dataIndex: 'discardNotes',
+      key: 'discardNotes',
+      render: (notes: string | null | undefined) => <Text ellipsis={{ tooltip: notes }}>{notes || '-'}</Text>,
+    },
+    {
+      title: 'Corretor original',
+      dataIndex: 'assignedBrokerName',
+      key: 'assignedBrokerName',
+      render: (name: string | undefined) => <Text type="secondary">{name || '-'}</Text>,
+    },
+    {
+      title: 'Ações',
+      key: 'actions',
+      width: 120,
+      render: (_value: unknown, record: Lead) => (
+        <Space>
+          <Tooltip title="Tratar lead">
+            <Button type="text" icon={<EditOutlined />} onClick={() => setDiscardedTreatmentLead(record)} />
+          </Tooltip>
+          <Tooltip title="Visualizar detalhes">
+            <Button type="text" icon={<EyeOutlined />} onClick={() => handleViewDetails(record)} />
+          </Tooltip>
+        </Space>
+      ),
+    },
+  ]
 
   const baseColumns: ColumnsType<Lead> = [
     {
@@ -398,12 +504,39 @@ const LeadsManagement: React.FC = () => {
 
   return (
     <>
-      <PageHeader
-        actionLabel="Novo Lead"
-        onActionClick={() => setCreateModalOpen(true)}
-      />
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 16,
+          marginBottom: 16,
+          flexWrap: 'wrap',
+        }}
+      >
+        {isAdmin ? (
+          <Tabs
+            activeKey={activeView}
+            onChange={(key) => {
+              const nextView = key as typeof activeView
+              setActiveView(nextView)
+              if (nextView === 'discarded') void loadDiscardedLeads()
+            }}
+            items={[
+              { key: 'all', label: 'Todos os leads' },
+              { key: 'discarded', label: 'Leads descartados' },
+            ]}
+            style={{ marginBottom: 0 }}
+          />
+        ) : <div />}
+        <Button type="primary" onClick={() => setCreateModalOpen(true)}>
+          Novo Lead
+        </Button>
+      </div>
 
-      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '24px' }}>
+      {activeView === 'all' || !isAdmin ? (
+        <>
+          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '24px' }}>
         <Input
           placeholder="Buscar por nome, e-mail..."
           prefix={<SearchOutlined />}
@@ -576,6 +709,17 @@ const LeadsManagement: React.FC = () => {
           }}
         />
       )}
+        </>
+      ) : (
+        <DataTable<Lead>
+          rowKey="id"
+          columns={discardedColumns}
+          dataSource={discardedLeads}
+          loading={discardedLoading}
+          locale={{ emptyText: 'Nenhum lead descartado pendente' }}
+          pagination={{ pageSize: 10, showSizeChanger: true }}
+        />
+      )}
 
       {/* Modal de Detalhes */}
       <Modal
@@ -586,12 +730,6 @@ const LeadsManagement: React.FC = () => {
           setSelectedLead(null)
         }}
         footer={[
-          <Button key="close" onClick={() => {
-            setDetailsModalOpen(false)
-            setSelectedLead(null)
-          }}>
-            Fechar
-          </Button>,
           <Button key="tags" onClick={() => handleEditTags(selectedLead!)}>
             Editar Tags
           </Button>,
@@ -632,6 +770,12 @@ const LeadsManagement: React.FC = () => {
           setEditingLead(null)
         }}
         onSaved={handleLeadSaved}
+        onDiscarded={async () => {
+          setEditModalOpen(false)
+          setEditingLead(null)
+          await handleRefresh()
+          if (activeView === 'discarded') await loadDiscardedLeads()
+        }}
         initialValues={editingLead || undefined}
       />
 
@@ -645,6 +789,16 @@ const LeadsManagement: React.FC = () => {
           const data = await getLeads(dateFilters)
           setLeads(data)
         }}
+      />
+
+      <LeadDiscardedTreatmentModal
+        open={discardedTreatmentLead !== null}
+        lead={discardedTreatmentLead}
+        stages={stages}
+        brokers={brokers}
+        submitting={discardedTreatmentSubmitting}
+        onCancel={() => setDiscardedTreatmentLead(null)}
+        onSubmit={handleDiscardedTreatment}
       />
 
       <LeadTagsModal

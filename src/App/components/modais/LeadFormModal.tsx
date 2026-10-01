@@ -9,6 +9,8 @@ import {
   Checkbox,
   DatePicker,
   Button,
+  Radio,
+  Typography,
 } from 'antd'
 import { User as UserIcon, Briefcase, Building, House } from '@phosphor-icons/react'
 import dayjs from 'dayjs'
@@ -22,7 +24,7 @@ import {
   LEAD_ORIGIN_OPTIONS,
   CCA_OPTIONS,
 } from '../../../constants/leadConstants'
-import { updateLeadAnalysis, UpdateLeadAnalysisDTO, updateLead, updateLeadBusinessStatus, assignBroker, createLead } from '../../../services/leadService'
+import { updateLeadAnalysis, UpdateLeadAnalysisDTO, updateLead, updateLeadBusinessStatus, assignBroker, createLead, discardLead, type LeadDiscardReason } from '../../../services/leadService'
 import { getLeadBusinessStatuses } from '../../../services/leadBusinessStatusService'
 import { getCompanies, type Company } from '../../../services/companyService'
 import { getProperties, type Property } from '../../../services/propertyService'
@@ -41,13 +43,14 @@ interface Props {
   open: boolean
   onCancel: () => void
   onSaved?: (lead: Lead) => void
+  onDiscarded?: (lead: Lead) => void
   initialValues?: Lead
   suppressSuccessMessage?: boolean
   availableStages?: PipelineStage[]
   stagesLoading?: boolean
 }
 
-const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues, suppressSuccessMessage = false, availableStages = [], stagesLoading = false }) => {
+const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, initialValues, suppressSuccessMessage = false, availableStages = [], stagesLoading = false }) => {
   const ui = useUiFeedback()
   const { mode } = useThemeMode()
   const { user } = useAuth()
@@ -60,6 +63,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
   const [draftBrokerId, setDraftBrokerId] = useState<string | undefined>()
   const [businessStatuses, setBusinessStatuses] = useState<LeadBusinessStatus[]>([])
   const [businessStatusLoading, setBusinessStatusLoading] = useState(false)
+  const [discardReason, setDiscardReason] = useState<LeadDiscardReason | undefined>()
+  const [discardNotes, setDiscardNotes] = useState('')
+  const [discardSubmitting, setDiscardSubmitting] = useState(false)
 
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const isDark = mode === 'dark'
@@ -129,6 +135,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
       setDraftBrokerId(undefined)
       setSelectedCompanyId(null)
     }
+
+    setDiscardReason(undefined)
+    setDiscardNotes('')
   }, [open, initialValues, form])
 
   useEffect(() => {
@@ -193,7 +202,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
   const renderBrokerSelect = (label: string) => (
     <Form.Item label={label} style={{ marginBottom: 0 }}>
       <Select
-        placeholder={draftBrokerId ? undefined : 'Selecione um corretor'}
+        placeholder={draftBrokerId ? undefined : 'Selecione um responsável'}
         onChange={setDraftBrokerId}
         value={draftBrokerId}
         showSearch
@@ -204,10 +213,14 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
         }
       >
         {brokers
-          .filter((broker) => (broker.profileType === ProfileType.BROKER && broker.status) || (!isCreate && broker.id === draftBrokerId))
+          .filter((broker) => ((broker.profileType === ProfileType.BROKER || broker.profileType === ProfileType.ADMIN) && broker.status) || (!isCreate && broker.id === draftBrokerId))
           .map((broker) => (
-            <Select.Option key={broker.id} value={broker.id} label={broker.name}>
-              {broker.name}
+            <Select.Option
+              key={broker.id}
+              value={broker.id}
+              label={`${broker.name} · ${broker.profileType === ProfileType.ADMIN ? 'Administrador' : 'Corretor'}`}
+            >
+              {broker.name} · {broker.profileType === ProfileType.ADMIN ? 'Administrador' : 'Corretor'}
             </Select.Option>
           ))}
       </Select>
@@ -218,6 +231,39 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
     const company = companies.find(c => c.name === companyName)
     setSelectedCompanyId(company?.id || null)
     form.setFieldValue('projectName', undefined)
+  }
+
+  const handleDiscard = () => {
+    if (!initialValues?.id) return
+
+    if (!discardReason || !discardNotes.trim()) {
+      ui.warning('Selecione um motivo e informe uma observação para abandonar o lead.')
+      return
+    }
+
+    ui.confirm({
+      title: 'Confirmar abandono do lead?',
+      content: 'O lead ficará indisponível para o atendimento e será enviado para a fila administrativa.',
+      okText: 'Abandonar lead',
+      okType: 'danger',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        setDiscardSubmitting(true)
+        try {
+          const discardedLead = await discardLead(initialValues.id, {
+            reason: discardReason,
+            notes: discardNotes.trim(),
+          })
+          ui.success('Lead enviado para a fila administrativa')
+          onDiscarded?.(discardedLead)
+          onCancel()
+        } catch {
+          ui.error('Não foi possível abandonar o lead')
+        } finally {
+          setDiscardSubmitting(false)
+        }
+      },
+    })
   }
 
   const handleSave = async () => {
@@ -658,6 +704,55 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, initialValues
             </Col>
           </Row>
         </FormSectionCard>
+
+        {!isCreate && !initialValues?.saleId && (
+          <div
+            style={{
+              marginTop: 8,
+              padding: 16,
+              borderRadius: 14,
+              border: `1px solid ${isDark ? 'rgba(255, 77, 79, 0.55)' : 'rgba(207, 19, 34, 0.35)'}`,
+              background: isDark ? 'rgba(255, 77, 79, 0.08)' : 'rgba(255, 241, 240, 0.9)',
+            }}
+          >
+            <Typography.Text strong style={{ display: 'block', color: isDark ? '#ff7875' : '#cf1322', marginBottom: 6 }}>
+              Abandonar lead
+            </Typography.Text>
+            <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 14 }}>
+              Use esta ação somente quando o lead não puder continuar no atendimento.
+            </Typography.Text>
+
+            <Radio.Group
+              value={discardReason}
+              onChange={(event) => setDiscardReason(event.target.value as LeadDiscardReason)}
+              options={[
+                { value: 'WRONG_NUMBER', label: 'Número errado' },
+                { value: 'OUT_OF_REGION', label: 'Lead fora da região' },
+              ]}
+            />
+
+            <Input.TextArea
+              value={discardNotes}
+              onChange={(event) => setDiscardNotes(event.target.value)}
+              placeholder="Informe o motivo do abandono"
+              rows={3}
+              maxLength={1000}
+              showCount
+              style={{ marginTop: 14 }}
+            />
+
+            <Button
+              danger
+              type="primary"
+              loading={discardSubmitting}
+              disabled={!discardReason || !discardNotes.trim() || loading}
+              onClick={handleDiscard}
+              style={{ marginTop: 16 }}
+            >
+              Abandonar lead
+            </Button>
+          </div>
+        )}
       </Form>
     </Modal>
   )
