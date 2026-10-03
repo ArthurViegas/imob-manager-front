@@ -48,9 +48,10 @@ interface Props {
   suppressSuccessMessage?: boolean
   availableStages?: PipelineStage[]
   stagesLoading?: boolean
+  requireAnalysisEntry?: boolean
 }
 
-const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, initialValues, suppressSuccessMessage = false, availableStages = [], stagesLoading = false }) => {
+const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, initialValues, suppressSuccessMessage = false, availableStages = [], stagesLoading = false, requireAnalysisEntry = false }) => {
   const ui = useUiFeedback()
   const { mode } = useThemeMode()
   const { user } = useAuth()
@@ -75,6 +76,12 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
   // (lead not accepted by the current broker). The API also rejects writes (403).
   const contactRestricted = !isAdmin && initialValues?.contactInfoRestricted === true
   const originAnalysisColumnSpan = isCreate ? 12 : 8
+  const currentStageCode = initialValues?.pipelineStage?.requiredStageType?.code
+  const canDiscardLead =
+    !isCreate &&
+    !initialValues?.saleId &&
+    (currentStageCode === REQUIRED_STAGE_CODES.LeadAccepted || currentStageCode === REQUIRED_STAGE_CODES.LeadNoResponse)
+  const analysisRequiredRules = (message: string) => (requireAnalysisEntry ? [{ required: true, message }] : [])
 
   const formInitialValues = useMemo(() => {
     if (!initialValues) return {}
@@ -355,6 +362,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
       onSaved?.(updatedLead)
       onCancel()
     } catch (error) {
+      if ((error as { errorFields?: unknown[] })?.errorFields) {
+        return
+      }
       console.error('Error saving lead:', error)
       ui.error('Erro ao salvar lead')
     } finally {
@@ -479,7 +489,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
                 </Form.Item>
               </Col>
               <Col xs={24} md={12}>
-                <Form.Item name="phoneNumber" label="Telefone">
+                <Form.Item name="phoneNumber" label="Telefone" rules={requireAnalysisEntry ? [{ required: true, whitespace: true, message: 'Telefone é obrigatório' }] : []}>
                   <Input placeholder="(00) 00000-0000" disabled={contactRestricted} />
                 </Form.Item>
               </Col>
@@ -493,7 +503,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
-              <Form.Item name="gender" label="Gênero">
+              <Form.Item name="gender" label="Gênero" rules={analysisRequiredRules('Gênero é obrigatório')}>
                 <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
                   {GENDER_OPTIONS.map((option) => (
                     <Select.Option key={option.value} value={option.value}>
@@ -507,7 +517,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
 
           <Row gutter={16}>
             <Col xs={24} md={12}>
-              <Form.Item name="birthDate" label="Data de nascimento" style={{ marginBottom: 0 }}>
+              <Form.Item name="birthDate" label="Data de nascimento" style={{ marginBottom: 0 }} rules={analysisRequiredRules('Data de nascimento é obrigatória')}>
                 <DatePicker
                   format="DD/MM/YYYY"
                   placeholder="Selecione"
@@ -518,7 +528,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
-              <Form.Item name="city" label="Cidade">
+              <Form.Item name="city" label="Cidade" rules={analysisRequiredRules('Cidade é obrigatória')}>
                 <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
                   {CITY_OPTIONS.map((option) => (
                     <Select.Option key={option.value} value={option.value}>
@@ -532,12 +542,12 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
 
           <Row gutter={16}>
             <Col xs={24} md={12}>
-              <Form.Item name="monthlyIncome" label="Renda mensal">
+              <Form.Item name="monthlyIncome" label="Renda mensal" rules={analysisRequiredRules('Renda mensal é obrigatória')}>
                 <InputMoney disabled={contactRestricted} />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
-              <Form.Item name="employmentType" label="Tipo de Emprego">
+              <Form.Item name="employmentType" label="Tipo de Emprego" rules={analysisRequiredRules('Tipo de emprego é obrigatório')}>
                 <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
                   {EMPLOYMENT_TYPE_OPTIONS.map((option) => (
                     <Select.Option key={option.value} value={option.value}>
@@ -609,7 +619,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
           <Row gutter={16}>
             {!isCreate && (
               <Col xs={24} md={originAnalysisColumnSpan}>
-                <Form.Item name="leadOrigin" label="Origem do Lead" style={{ marginBottom: 0 }}>
+                <Form.Item name="leadOrigin" label="Origem do Lead" style={{ marginBottom: 0 }} rules={analysisRequiredRules('Origem do lead é obrigatória')}>
                   <Select placeholder="Selecione" allowClear>
                     {LEAD_ORIGIN_OPTIONS.map((option) => (
                       <Select.Option key={option.value} value={option.value} disabled={option.disabled}>
@@ -621,7 +631,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
               </Col>
             )}
             <Col xs={24} md={originAnalysisColumnSpan}>
-              <Form.Item name="cca" label="CCA" style={{ marginBottom: 0 }}>
+              <Form.Item name="cca" label="CCA" style={{ marginBottom: 0 }} rules={analysisRequiredRules('CCA é obrigatório')}>
                 <Select placeholder="Selecione" allowClear>
                   {CCA_OPTIONS.map((option) => (
                     <Select.Option key={option.value} value={option.value}>
@@ -646,7 +656,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
         >
           <Row gutter={16}>
             <Col xs={24} md={8}>
-              <Form.Item name="builderName" label="Construtora" style={{ marginBottom: 0 }}>
+              <Form.Item name="builderName" label="Construtora" style={{ marginBottom: 0 }} rules={analysisRequiredRules('Construtora é obrigatória')}>
                 <Select
                   placeholder="Selecione"
                   allowClear
@@ -662,7 +672,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
               </Form.Item>
             </Col>
             <Col xs={24} md={8}>
-              <Form.Item name="projectName" label="Empreendimento" style={{ marginBottom: 0 }}>
+              <Form.Item name="projectName" label="Empreendimento" style={{ marginBottom: 0 }} rules={analysisRequiredRules('Empreendimento é obrigatório')}>
                 <Select placeholder="Selecione" allowClear showSearch>
                   <Select.Option value="A definir">A definir</Select.Option>
                   {filteredProperties.map((property) => (
@@ -674,7 +684,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
               </Form.Item>
             </Col>
             <Col xs={24} md={8}>
-              <Form.Item name="vgv" label="VGV" style={{ marginBottom: 0 }}>
+              <Form.Item name="vgv" label="VGV" style={{ marginBottom: 0 }} rules={analysisRequiredRules('VGV é obrigatório')}>
                 <InputMoney />
               </Form.Item>
             </Col>
@@ -705,7 +715,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
           </Row>
         </FormSectionCard>
 
-        {!isCreate && !initialValues?.saleId && (
+        {canDiscardLead && (
           <div
             style={{
               marginTop: 8,
