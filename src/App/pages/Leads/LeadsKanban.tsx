@@ -1164,6 +1164,10 @@ const LeadsKanban: React.FC = () => {
           setEditingLead(null)
         }}
         suppressSuccessMessage={Boolean(pendingStageChange)}
+        requireAnalysisEntry={
+          stages.find((s) => s.id === pendingStageChange?.targetStageId)?.requiredStageType?.code ===
+          REQUIRED_STAGE_CODES.LeadInAnalysis
+        }
         onDiscarded={() => {
           void loadLeads()
         }}
