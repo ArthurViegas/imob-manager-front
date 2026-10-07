@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Card, Input, Select, Tag, Tooltip, Typography, theme } from 'antd'
+import { Button, Card, DatePicker, Input, Select, Spin, Tag, Typography, theme } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons'
-import dayjs from 'dayjs'
+import dayjs, { type Dayjs } from 'dayjs'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType, type User } from '../../../types/auth'
 import type { LeadPdvItem } from '../../../types/leadPdv'
 import type { LeadBusinessStatus } from '../../../types/leadBusinessStatus'
+import type { LeadDateFilter } from '../../../types/dateFilter'
 import type { Tag as TagModel } from '../../../types/tag'
 import { getAnalysisLeads, updateLeadPdv } from '../../../services/leadService'
 import { getLeadBusinessStatuses } from '../../../services/leadBusinessStatusService'
@@ -20,7 +21,6 @@ import LeadTagsDisplay from '../../components/LeadTags/LeadTagsDisplay'
 
 const { Text } = Typography
 
-type LeadPdvSortOption = 'nameAsc' | 'nameDesc' | 'recent'
 type EditableField = 'tags' | 'status' | 'notes'
 type EditableCell = { leadId: string; field: EditableField } | null
 
@@ -46,18 +46,19 @@ const LeadPdv: React.FC = () => {
   const [tags, setTags] = useState<TagModel[]>([])
   const [loading, setLoading] = useState(false)
   const [filters, setFilters] = useState({ search: '', brokerId: '', tagIds: [] as string[], businessStatusIds: [] as string[] })
-  const [sortOption, setSortOption] = useState<LeadPdvSortOption>('recent')
+  const [analysisPeriod, setAnalysisPeriod] = useState<LeadDateFilter | undefined>()
   const [editingCell, setEditingCell] = useState<EditableCell>(null)
   const [noteDraft, setNoteDraft] = useState('')
   const [savingKey, setSavingKey] = useState<string | null>(null)
   const [tagDraft, setTagDraft] = useState<string[]>([])
+  const [pendingTagIds, setPendingTagIds] = useState<{ leadId: string; tagIds: string[] } | null>(null)
   const tagDraftRef = useRef<string[]>([])
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (period?: LeadDateFilter) => {
     setLoading(true)
     try {
       const [leadData, brokerData, tagData, businessStatusData] = await Promise.all([
-        getAnalysisLeads(),
+        getAnalysisLeads(undefined, period),
         getBrokers(),
         getTags(),
         getLeadBusinessStatuses(),
@@ -76,6 +77,18 @@ const LeadPdv: React.FC = () => {
   useEffect(() => {
     void loadData()
   }, [loadData])
+
+  const handleAnalysisPeriodChange = (dates: [Dayjs | null, Dayjs | null] | null) => {
+    const nextPeriod = dates?.[0] && dates[1]
+      ? {
+          analysisStartDate: dates[0].startOf('day').toISOString(),
+          analysisEndDate: dates[1].endOf('day').toISOString(),
+        }
+      : undefined
+
+    setAnalysisPeriod(nextPeriod)
+    void loadData(nextPeriod)
+  }
 
   const businessStatusOptions = useMemo(() => [...businessStatuses]
     .sort((left, right) => left.order - right.order)
@@ -105,15 +118,8 @@ const LeadPdv: React.FC = () => {
       return true
     })
 
-    return [...result].sort((left, right) => {
-      if (sortOption === 'nameAsc' || sortOption === 'nameDesc') {
-        const comparison = left.name.localeCompare(right.name, 'pt-BR', { sensitivity: 'base' })
-        return sortOption === 'nameAsc' ? comparison : -comparison
-      }
-
-      return new Date(right.sentToAnalysisAt ?? 0).getTime() - new Date(left.sentToAnalysisAt ?? 0).getTime()
-    })
-  }, [filters, leads, sortOption])
+    return result
+  }, [filters, leads])
 
   const fieldKey = (leadId: string, field: EditableField) => `${leadId}:${field}`
 
@@ -138,10 +144,16 @@ const LeadPdv: React.FC = () => {
         ? (lead.tags?.map((tag) => tag.id) ?? []).join(',')
         : lead.analysisNotes ?? ''
 
-    setEditingCell(null)
-    if (currentValue === previousValue) return
+    if (currentValue === previousValue) {
+      setEditingCell(null)
+      return
+    }
 
+    if (field === 'tags') {
+      setPendingTagIds({ leadId: lead.id, tagIds: payload.tagIds })
+    }
     setSavingKey(key)
+    setEditingCell(null)
     try {
       const updated = await updateLeadPdv(lead.id, payload)
       setLeads((current) => current.map((item) => item.id === lead.id ? updated : item))
@@ -150,6 +162,7 @@ const LeadPdv: React.FC = () => {
       ui.error('Erro ao salvar a alteração do lead')
     } finally {
       setSavingKey(null)
+      if (field === 'tags') setPendingTagIds(null)
     }
   }
 
@@ -193,19 +206,17 @@ const LeadPdv: React.FC = () => {
     }
 
     return (
-      <Tooltip title="Clique para editar o status">
-        <Tag
-          color={token.colorPrimary}
-          tabIndex={0}
-          onClick={() => setEditingCell({ leadId: lead.id, field: 'status' })}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') setEditingCell({ leadId: lead.id, field: 'status' })
-          }}
-          style={{ maxWidth: '100%', margin: 0, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-        >
-          {lead.businessStatus ? `${lead.businessStatus.order} - ${lead.businessStatus.name}` : 'Sem status'}
-        </Tag>
-      </Tooltip>
+      <Tag
+        color={token.colorPrimary}
+        tabIndex={0}
+        onClick={() => setEditingCell({ leadId: lead.id, field: 'status' })}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') setEditingCell({ leadId: lead.id, field: 'status' })
+        }}
+        style={{ maxWidth: '100%', margin: 0, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+      >
+        {lead.businessStatus ? `${lead.businessStatus.order} - ${lead.businessStatus.name}` : '-'}
+      </Tag>
     )
   }
 
@@ -241,20 +252,28 @@ const LeadPdv: React.FC = () => {
       )
     }
 
-    return (
-      <Tooltip title="Clique para editar as tags">
-        <div
-          tabIndex={0}
-          onClick={() => startTagEditing(lead)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') startTagEditing(lead)
-          }}
-          style={{ minWidth: 0, cursor: 'pointer' }}
-          aria-label={`Editar tags de ${lead.name}`}
-        >
-          {lead.tags?.length ? <LeadTagsDisplay tags={lead.tags} maxVisible={2} /> : <Text type="secondary">Sem tags</Text>}
+    if (isSaving && pendingTagIds?.leadId === lead.id) {
+      const pendingTags = tags.filter((tag) => pendingTagIds.tagIds.includes(tag.id))
+      return (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }} aria-label={`Salvando tags de ${lead.name}`}>
+          {pendingTags.length ? <LeadTagsDisplay tags={pendingTags} maxVisible={2} showTooltips={false} /> : <Text type="secondary">-</Text>}
+          <Spin size="small" />
         </div>
-      </Tooltip>
+      )
+    }
+
+    return (
+      <div
+        tabIndex={0}
+        onClick={() => startTagEditing(lead)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') startTagEditing(lead)
+        }}
+        style={{ minWidth: 0, cursor: 'pointer' }}
+        aria-label={`Editar tags de ${lead.name}`}
+      >
+        {lead.tags?.length ? <LeadTagsDisplay tags={lead.tags} maxVisible={2} showTooltips={false} /> : <Text type="secondary">-</Text>}
+      </div>
     )
   }
 
@@ -267,6 +286,7 @@ const LeadPdv: React.FC = () => {
         <Input.TextArea
           autoFocus
           value={noteDraft}
+          placeholder="Sem observação"
           rows={1}
           autoSize={{ minRows: 1, maxRows: 3 }}
           disabled={isSaving}
@@ -284,19 +304,16 @@ const LeadPdv: React.FC = () => {
     }
 
     return (
-      <Tooltip title="Clique para editar a observação">
-        <Text
-          tabIndex={0}
-          ellipsis={{ tooltip: lead.analysisNotes || undefined }}
-          onClick={() => startNoteEditing(lead)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') startNoteEditing(lead)
-          }}
-          style={{ display: 'block', cursor: 'pointer', minWidth: 0 }}
-        >
-          {lead.analysisNotes || 'Sem observação'}
-        </Text>
-      </Tooltip>
+      <Text
+        tabIndex={0}
+        onClick={() => startNoteEditing(lead)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') startNoteEditing(lead)
+        }}
+        style={{ display: 'block', cursor: 'pointer', minWidth: 0, minHeight: 22 }}
+      >
+        {lead.analysisNotes || '-'}
+      </Text>
     )
   }
 
@@ -306,7 +323,10 @@ const LeadPdv: React.FC = () => {
       key: 'broker',
       width: '9%',
       minWidth: brokerMinWidth,
-      render: (_value, lead) => <Text ellipsis={{ tooltip: lead.assignedBrokerName || undefined }}>{lead.assignedBrokerName || '-'}</Text>,
+      sorter: (left, right) => (left.assignedBrokerName || '').localeCompare(right.assignedBrokerName || '', 'pt-BR', { sensitivity: 'base' }),
+      sortDirections: ['ascend', 'descend'],
+      showSorterTooltip: false,
+      render: (_value, lead) => <Text ellipsis>{lead.assignedBrokerName || '-'}</Text>,
     },
     {
       title: 'Data de envio',
@@ -314,16 +334,20 @@ const LeadPdv: React.FC = () => {
       key: 'sentToAnalysisAt',
       width: '14%',
       minWidth: 112,
+      sorter: (left, right) => new Date(left.sentToAnalysisAt ?? 0).getTime() - new Date(right.sentToAnalysisAt ?? 0).getTime(),
+      defaultSortOrder: 'descend',
+      sortDirections: ['descend', 'ascend'],
+      showSorterTooltip: false,
       render: (value: string | undefined) => <Text type="secondary">{formatDate(value)}</Text>,
     },
     {
-      title: 'Nome do cliente',
+      title: 'Cliente',
       dataIndex: 'name',
       key: 'name',
       width: '15%',
       minWidth: 150,
       sorter: (left, right) => left.name.localeCompare(right.name, 'pt-BR', { sensitivity: 'base' }),
-      render: (value: string) => <Text ellipsis={{ tooltip: value }}>{value}</Text>,
+      render: (value: string) => <Text ellipsis>{value}</Text>,
     },
     {
       title: 'Tag',
@@ -358,15 +382,15 @@ const LeadPdv: React.FC = () => {
     >
       <div>
         <Text type="secondary" style={{ display: 'block', fontSize: 12 }}>Corretor</Text>
-        <Text ellipsis={{ tooltip: lead.assignedBrokerName || undefined }}>{lead.assignedBrokerName || '-'}</Text>
+        <Text ellipsis>{lead.assignedBrokerName || '-'}</Text>
       </div>
       <div>
         <Text type="secondary" style={{ display: 'block', fontSize: 12 }}>Data de envio</Text>
         <Text>{formatDate(lead.sentToAnalysisAt)}</Text>
       </div>
       <div>
-        <Text type="secondary" style={{ display: 'block', fontSize: 12 }}>Nome do cliente</Text>
-        <Text ellipsis={{ tooltip: lead.name }}>{lead.name}</Text>
+        <Text type="secondary" style={{ display: 'block', fontSize: 12 }}>Cliente</Text>
+        <Text ellipsis>{lead.name}</Text>
       </div>
       <div>
         <Text type="secondary" style={{ display: 'block', fontSize: 12 }}>Tag</Text>
@@ -385,10 +409,10 @@ const LeadPdv: React.FC = () => {
 
   return (
     <div
-      aria-busy={loading}
+      aria-busy={loading || Boolean(savingKey)}
       style={{
         padding: isMobile ? '16px 12px' : 24,
-        cursor: loading ? 'wait' : 'default',
+        cursor: loading || savingKey ? 'wait' : 'default',
       }}
     >
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
@@ -439,18 +463,14 @@ const LeadPdv: React.FC = () => {
           maxTagCount="responsive"
           style={{ width: isMobile ? '100%' : 220 }}
         />
-        <Select<LeadPdvSortOption>
-          value={sortOption}
-          onChange={setSortOption}
-          options={[
-            { value: 'nameAsc', label: 'Nome (A-Z)' },
-            { value: 'nameDesc', label: 'Nome (Z-A)' },
-            { value: 'recent', label: 'Mais recentes' },
-          ]}
-          aria-label="Ordenar leads"
-          style={{ width: isMobile ? '100%' : 160 }}
+        <DatePicker.RangePicker
+          value={analysisPeriod ? [dayjs(analysisPeriod.analysisStartDate), dayjs(analysisPeriod.analysisEndDate)] : null}
+          onChange={handleAnalysisPeriodChange}
+          format="DD/MM/YYYY"
+          placeholder={['Análise inicial', 'Análise final']}
+          style={{ width: isMobile ? '100%' : 250 }}
         />
-        <Button icon={<ReloadOutlined />} onClick={() => void loadData()} loading={loading}>Atualizar</Button>
+        <Button icon={<ReloadOutlined />} onClick={() => void loadData(analysisPeriod)} loading={loading}>Atualizar</Button>
       </div>
       <div style={{ marginBottom: 16, color: token.colorTextSecondary, fontSize: 12 }}>
         {filteredLeads.length} lead(s) em análise

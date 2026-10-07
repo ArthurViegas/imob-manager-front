@@ -11,9 +11,13 @@ export const getLeads = async (period?: LeadDateFilter): Promise<Lead[]> => {
   return data
 }
 
-export const getAnalysisLeads = async (assignedBrokerId?: string): Promise<LeadPdvItem[]> => {
+export const getAnalysisLeads = async (assignedBrokerId?: string, period?: LeadDateFilter): Promise<LeadPdvItem[]> => {
+  const params = {
+    ...(assignedBrokerId ? { assignedBrokerId } : {}),
+    ...(period || {}),
+  }
   const { data } = await api.get<LeadPdvItem[]>('/leads/analysis', {
-    params: assignedBrokerId ? { assignedBrokerId } : undefined,
+    params: Object.keys(params).length > 0 ? params : undefined,
   })
   return data
 }
