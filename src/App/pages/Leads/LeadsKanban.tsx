@@ -6,7 +6,7 @@ import { MagnifyingGlass, Funnel, Plus, Tag as TagIcon, DotsThreeVertical } from
 import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_OPTIONS, canViewLeadContact } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
-import { getLeads, moveLeadToStage, generateSaleFromLead, updateLead, acceptLead, rejectLead, setLeadTags, type GenerateSaleDTO, type MoveLeadToStageNoResponsePayload, type MoveLeadToStageVisitPayload } from '../../../services/leadService'
+import { getLeads, moveLeadToStage, generateSaleFromLead, updateLead, acceptLead, rejectLead, setLeadTags, type GenerateSaleDTO, type MoveLeadToStageNoResponsePayload, type MoveLeadToStageVisitPayload, type MoveLeadToStageClosingPayload, type MoveLeadToStageQualificationPayload } from '../../../services/leadService'
 import type { RequiredStageType } from '../../../types/requiredStageType'
 import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
@@ -21,6 +21,7 @@ import KanbanColumn from '../../components/KanbanColumn/KanbanColumn'
 import LeadCard from '../../components/LeadCard/LeadCard'
 import LeadFormModal from '../../components/modais/LeadFormModal'
 import LeadVisitModal, { type LeadVisitModalMode } from '../../components/modais/LeadVisitModal'
+import LeadQualificationModal from '../../components/modais/LeadQualificationModal'
 import LeadNoResponseModal from '../../components/modais/LeadNoResponseModal'
 import LeadConversionModal from '../../components/modais/LeadConversionModal'
 import PipelineStageFormModal from '../../components/modais/PipelineStageFormModal'
@@ -82,11 +83,21 @@ const LeadsKanban: React.FC = () => {
   const [visitModalLead, setVisitModalLead] = useState<Lead | null>(null)
   const [visitModalRestorePayload, setVisitModalRestorePayload] = useState<MoveLeadToStageVisitPayload | null>(null)
   const [savingVisit, setSavingVisit] = useState(false)
+  const [closingModalOpen, setClosingModalOpen] = useState(false)
+  const [closingModalMode, setClosingModalMode] = useState<LeadVisitModalMode>('entry')
+  const [closingModalLead, setClosingModalLead] = useState<Lead | null>(null)
+  const [closingModalRestorePayload, setClosingModalRestorePayload] = useState<MoveLeadToStageClosingPayload | null>(null)
+  const [savingClosing, setSavingClosing] = useState(false)
+  const [qualificationModalOpen, setQualificationModalOpen] = useState(false)
+  const [qualificationModalLead, setQualificationModalLead] = useState<Lead | null>(null)
+  const [savingQualification, setSavingQualification] = useState(false)
   const [noResponseModalOpen, setNoResponseModalOpen] = useState(false)
   const [noResponseModalLead, setNoResponseModalLead] = useState<Lead | null>(null)
   const [savingNoResponse, setSavingNoResponse] = useState(false)
-  // Internal filter of the LEAD_VISIT column: all | scheduled (pending) | done
+  // Internal filters of activity columns: all | scheduled (pending) | done
   const [visitFilter, setVisitFilter] = useState<'all' | 'scheduled' | 'done'>('all')
+  const [closingFilter, setClosingFilter] = useState<'all' | 'scheduled' | 'done'>('all')
+  const [qualificationFilter, setQualificationFilter] = useState<'all' | 'qualified' | 'notQualified'>('all')
 
   const hasActiveFilters =
     searchTerm.length > 0 || sourceFilter !== null || brokerFilter !== null || entryPeriod !== undefined
@@ -247,23 +258,35 @@ const LeadsKanban: React.FC = () => {
       grouped[stageId].sort(byStageEntryDesc)
     })
 
-    // Internal filter of the LEAD_VISIT column:
-    // - 'scheduled': visitScheduled set and visitDoneAt empty (awaiting the visit)
-    // - 'done': visitDoneAt set (visit confirmed/performed)
-    if (visitFilter !== 'all') {
+    if (visitFilter !== 'all' || closingFilter !== 'all' || qualificationFilter !== 'all') {
       stages.forEach((stage) => {
-        if (stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit) {
+        const code = stage.requiredStageType?.code
+        if (code === REQUIRED_STAGE_CODES.LeadVisit && visitFilter !== 'all') {
           grouped[stage.id] = (grouped[stage.id] ?? []).filter((lead) =>
             visitFilter === 'done'
               ? Boolean(lead.visitDoneAt)
               : Boolean(lead.visitScheduled) && !lead.visitDoneAt,
           )
         }
+        if (code === REQUIRED_STAGE_CODES.LeadClosing && closingFilter !== 'all') {
+          grouped[stage.id] = (grouped[stage.id] ?? []).filter((lead) =>
+            closingFilter === 'done'
+              ? Boolean(lead.closingDoneAt)
+              : Boolean(lead.closingScheduled) && !lead.closingDoneAt,
+          )
+        }
+        if (code === REQUIRED_STAGE_CODES.Qualification && qualificationFilter !== 'all') {
+          grouped[stage.id] = (grouped[stage.id] ?? []).filter((lead) =>
+            qualificationFilter === 'qualified'
+              ? lead.isQualified === true
+              : lead.isQualified === false,
+          )
+        }
       })
     }
 
     return grouped
-  }, [filteredLeads, stages, orphanStage, visitFilter])
+  }, [filteredLeads, stages, orphanStage, visitFilter, closingFilter, qualificationFilter])
 
   const loadLeads = async (period: EntryPeriodFilter | undefined = entryPeriod) => {
     setLoading(true)
@@ -311,6 +334,14 @@ const LeadsKanban: React.FC = () => {
         visitFilter:
           stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit && visitFilter !== 'all'
             ? visitFilter
+            : undefined,
+        closingFilter:
+          stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadClosing && closingFilter !== 'all'
+            ? closingFilter
+            : undefined,
+        qualificationFilter:
+          stage.requiredStageType?.code === REQUIRED_STAGE_CODES.Qualification && qualificationFilter !== 'all'
+            ? qualificationFilter
             : undefined,
       })
     } catch {
@@ -567,6 +598,37 @@ const LeadsKanban: React.FC = () => {
       return
     }
 
+    if (targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.Qualification) {
+      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
+      setQualificationModalLead(activeLead)
+      setQualificationModalOpen(true)
+      return
+    }
+
+    if (
+      targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadClosing &&
+      !activeLead.closingDoneAt
+    ) {
+      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
+      setClosingModalLead(activeLead)
+      setClosingModalMode('entry')
+      setClosingModalOpen(true)
+      return
+    }
+
+    if (
+      currentStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadClosing &&
+      targetStage.requiredStageType?.code !== REQUIRED_STAGE_CODES.LeadLost &&
+      activeLead.closingScheduled &&
+      !activeLead.closingDoneAt
+    ) {
+      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
+      setClosingModalLead(activeLead)
+      setClosingModalMode('exit')
+      setClosingModalOpen(true)
+      return
+    }
+
     const previousLeads = [...leads]
 
     setLeads((prev) =>
@@ -647,6 +709,78 @@ const LeadsKanban: React.FC = () => {
       ui.error('Erro ao mover o lead')
     } finally {
       setSavingVisit(false)
+    }
+  }
+
+  const handleClosingModalSubmit = async (payload: MoveLeadToStageClosingPayload) => {
+    if (!pendingStageChange) return
+    const previousLeads = [...leads]
+    const targetStage = stages.find((stage) => stage.id === pendingStageChange.targetStageId)
+    if (!targetStage) return
+
+    setSavingClosing(true)
+    try {
+      setLeads((prev) => prev.map((lead) =>
+        lead.id === pendingStageChange.leadId
+          ? {
+              ...lead,
+              pipelineStageId: pendingStageChange.targetStageId,
+              pipelineStage: targetStage,
+              stageEnteredAt: new Date().toISOString(),
+              closingScheduled: closingModalMode === 'entry' ? Boolean(payload.closingScheduledFor) : lead.closingScheduled,
+              closingDate: payload.closingScheduledFor ?? (closingModalMode === 'entry' ? undefined : lead.closingDate),
+              closingDoneAt: payload.closingDoneAt ?? (closingModalMode === 'entry' ? undefined : lead.closingDoneAt),
+            }
+          : lead,
+      ))
+
+      const updated = await moveLeadToStage(pendingStageChange.leadId, pendingStageChange.targetStageId, payload)
+      setLeads((prev) => prev.map((lead) => (lead.id === updated.id ? updated : lead)))
+      ui.success('Lead movido com sucesso')
+      setClosingModalOpen(false)
+      setClosingModalLead(null)
+      setClosingModalRestorePayload(null)
+      setPendingStageChange(null)
+    } catch {
+      setLeads(previousLeads)
+      ui.error('Erro ao registrar o fechamento')
+    } finally {
+      setSavingClosing(false)
+    }
+  }
+
+  const handleQualificationModalSubmit = async (payload: MoveLeadToStageQualificationPayload) => {
+    if (!pendingStageChange) return
+    const previousLeads = [...leads]
+    const targetStage = stages.find((stage) => stage.id === pendingStageChange.targetStageId)
+    if (!targetStage) return
+
+    setSavingQualification(true)
+    try {
+      setLeads((prev) => prev.map((lead) =>
+        lead.id === pendingStageChange.leadId
+          ? {
+              ...lead,
+              pipelineStageId: targetStage.id,
+              pipelineStage: targetStage,
+              stageEnteredAt: new Date().toISOString(),
+              isQualified: payload.isQualified,
+              qualificationReason: payload.qualificationReason ?? null,
+            }
+          : lead,
+      ))
+
+      const updated = await moveLeadToStage(pendingStageChange.leadId, targetStage.id, payload)
+      setLeads((prev) => prev.map((lead) => (lead.id === updated.id ? updated : lead)))
+      ui.success('Qualificação registrada com sucesso')
+      setQualificationModalOpen(false)
+      setQualificationModalLead(null)
+      setPendingStageChange(null)
+    } catch {
+      setLeads(previousLeads)
+      ui.error('Erro ao registrar a qualificação')
+    } finally {
+      setSavingQualification(false)
     }
   }
 
@@ -1085,6 +1219,30 @@ const LeadsKanban: React.FC = () => {
                       { value: 'done', label: 'Realizadas' },
                     ]}
                   />
+                ) : stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadClosing ? (
+                  <Segmented
+                    size="small"
+                    block
+                    value={closingFilter}
+                    onChange={(value) => setClosingFilter(value as typeof closingFilter)}
+                    options={[
+                      { value: 'all', label: 'Todas' },
+                      { value: 'scheduled', label: 'Agendados' },
+                      { value: 'done', label: 'Realizados' },
+                    ]}
+                  />
+                ) : stage.requiredStageType?.code === REQUIRED_STAGE_CODES.Qualification ? (
+                  <Segmented
+                    size="small"
+                    block
+                    value={qualificationFilter}
+                    onChange={(value) => setQualificationFilter(value as typeof qualificationFilter)}
+                    options={[
+                      { value: 'all', label: 'Todas' },
+                      { value: 'qualified', label: 'Aptos' },
+                      { value: 'notQualified', label: 'Não aptos' },
+                    ]}
+                  />
                 ) : undefined
               }
             />
@@ -1234,7 +1392,40 @@ const LeadsKanban: React.FC = () => {
           setVisitModalRestorePayload(null)
           setPendingStageChange(null)
         }}
-        onSubmit={handleVisitModalSubmit}
+        onSubmit={(payload) => {
+          if ('closingScheduledFor' in payload || 'closingNotPerformed' in payload) return
+          void handleVisitModalSubmit(payload as MoveLeadToStageVisitPayload)
+        }}
+      />
+
+      <LeadVisitModal
+        open={closingModalOpen}
+        mode={closingModalMode}
+        activity="closing"
+        lead={closingModalLead}
+        initialPayload={closingModalRestorePayload}
+        submitting={savingClosing}
+        onCancel={() => {
+          if (savingClosing) return
+          setClosingModalOpen(false)
+          setClosingModalLead(null)
+          setClosingModalRestorePayload(null)
+          setPendingStageChange(null)
+        }}
+        onSubmit={(payload) => handleClosingModalSubmit(payload as MoveLeadToStageClosingPayload)}
+      />
+
+      <LeadQualificationModal
+        open={qualificationModalOpen}
+        lead={qualificationModalLead}
+        submitting={savingQualification}
+        onCancel={() => {
+          if (savingQualification) return
+          setQualificationModalOpen(false)
+          setQualificationModalLead(null)
+          setPendingStageChange(null)
+        }}
+        onSubmit={handleQualificationModalSubmit}
       />
 
       <LeadNoResponseModal

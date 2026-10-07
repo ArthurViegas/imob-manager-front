@@ -5,20 +5,23 @@ import dayjs, { Dayjs } from 'dayjs'
 import 'dayjs/locale/pt-br'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import type { Lead } from '../../../types/lead'
-import type { MoveLeadToStageVisitPayload } from '../../../services/leadService'
+import type { MoveLeadToStageClosingPayload, MoveLeadToStageVisitPayload } from '../../../services/leadService'
 
 dayjs.locale('pt-br')
 
 export type LeadVisitModalMode = 'entry' | 'exit'
+export type LeadActivity = 'visit' | 'closing'
+export type LeadActivityPayload = MoveLeadToStageVisitPayload | MoveLeadToStageClosingPayload
 
 interface LeadVisitModalProps {
   open: boolean
   mode: LeadVisitModalMode
   lead: Lead | null
-  initialPayload?: MoveLeadToStageVisitPayload | null
+  activity?: LeadActivity
+  initialPayload?: LeadActivityPayload | null
   submitting?: boolean
   onCancel: () => void
-  onSubmit: (payload: MoveLeadToStageVisitPayload) => void
+  onSubmit: (payload: LeadActivityPayload) => void
 }
 
 type EntryKind = 'schedule' | 'done'
@@ -27,6 +30,7 @@ const LeadVisitModal: React.FC<LeadVisitModalProps> = ({
   open,
   mode,
   lead,
+  activity = 'visit',
   initialPayload,
   submitting,
   onCancel,
@@ -35,30 +39,42 @@ const LeadVisitModal: React.FC<LeadVisitModalProps> = ({
   const { mode: themeMode } = useThemeMode()
   const isDark = themeMode === 'dark'
   const [entryKind, setEntryKind] = useState<EntryKind>('schedule')
-  const [visitAt, setVisitAt] = useState<Dayjs | null>(null)
+  const [activityAt, setActivityAt] = useState<Dayjs | null>(null)
+  const label = activity === 'closing' ? 'fechamento' : 'visita'
+  const titleLabel = activity === 'closing' ? 'Fechamento' : 'Visita'
 
   useEffect(() => {
     if (open) {
-      const restoredVisitAt = initialPayload?.visitScheduledFor ?? initialPayload?.visitDoneAt
-      setEntryKind(mode === 'entry' && initialPayload?.visitDoneAt ? 'done' : 'schedule')
-      setVisitAt(restoredVisitAt ? dayjs(restoredVisitAt) : mode === 'exit' && lead?.visitDate ? dayjs(lead.visitDate) : null)
+      const closingPayload = activity === 'closing' ? initialPayload as MoveLeadToStageClosingPayload | null | undefined : null
+      const visitPayload = activity === 'visit' ? initialPayload as MoveLeadToStageVisitPayload | null | undefined : null
+      const restoredAt = activity === 'closing'
+        ? closingPayload?.closingScheduledFor ?? closingPayload?.closingDoneAt
+        : visitPayload?.visitScheduledFor ?? visitPayload?.visitDoneAt
+      const existingDate = activity === 'closing' ? lead?.closingDate : lead?.visitDate
+      setEntryKind(mode === 'entry' && Boolean(activity === 'closing' ? closingPayload?.closingDoneAt : visitPayload?.visitDoneAt) ? 'done' : 'schedule')
+      setActivityAt(restoredAt ? dayjs(restoredAt) : mode === 'exit' && existingDate ? dayjs(existingDate) : null)
     }
-  }, [open, mode, lead, initialPayload])
+  }, [open, mode, lead, initialPayload, activity])
 
   const handleConfirm = () => {
-    if (!visitAt) return
-    if (mode === 'entry') {
-      onSubmit(
-        entryKind === 'schedule'
-          ? { visitScheduledFor: visitAt.toISOString() }
-          : { visitDoneAt: visitAt.toISOString() },
-      )
-    } else {
-      onSubmit({ visitDoneAt: visitAt.toISOString() })
+    if (!activityAt) return
+    if (activity === 'closing') {
+      onSubmit(mode === 'entry'
+        ? entryKind === 'schedule'
+          ? { closingScheduledFor: activityAt.toISOString() }
+          : { closingDoneAt: activityAt.toISOString() }
+        : { closingDoneAt: activityAt.toISOString() })
+      return
     }
+
+    onSubmit(mode === 'entry'
+      ? entryKind === 'schedule'
+        ? { visitScheduledFor: activityAt.toISOString() }
+        : { visitDoneAt: activityAt.toISOString() }
+      : { visitDoneAt: activityAt.toISOString() })
   }
 
-  const title = mode === 'entry' ? 'Registrar Visita' : 'Confirmar Visita'
+  const title = mode === 'entry' ? `Registrar ${titleLabel}` : `Confirmar ${titleLabel}`
 
   return (
     <Modal
@@ -85,7 +101,7 @@ const LeadVisitModal: React.FC<LeadVisitModalProps> = ({
       {mode === 'entry' ? (
         <>
           <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-            Informe se a visita de <strong>{lead?.name}</strong> foi agendada ou já realizada.
+            Informe se o {label} de <strong>{lead?.name}</strong> foi agendado ou já realizado.
           </Typography.Text>
 
           <Segmented
@@ -94,28 +110,28 @@ const LeadVisitModal: React.FC<LeadVisitModalProps> = ({
             value={entryKind}
             onChange={(value) => setEntryKind(value as EntryKind)}
             options={[
-              { value: 'schedule', label: 'Agendar visita' },
-              { value: 'done', label: 'Visita já realizada' },
+              { value: 'schedule', label: `Agendar ${label}` },
+              { value: 'done', label: `${titleLabel} já realizado` },
             ]}
           />
 
           <div style={{ marginTop: 16 }}>
             <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 6 }}>
-              {entryKind === 'schedule' ? 'Dia e horário da visita' : 'Dia e horário em que a visita foi realizada'}
+              {entryKind === 'schedule' ? `Dia e horário do ${label}` : `Dia e horário em que o ${label} foi realizado`}
             </Typography.Text>
             <DatePicker
               showTime={{ format: 'HH:mm' }}
               format="DD/MM/YYYY HH:mm"
               placeholder="Selecione dia e horário"
               style={{ width: '100%' }}
-              value={visitAt}
-              onChange={(value) => setVisitAt(value)}
+              value={activityAt}
+              onChange={(value) => setActivityAt(value)}
             />
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 24 }}>
             <Button onClick={onCancel}>Cancelar</Button>
-            <Button type="primary" loading={submitting} disabled={!visitAt} onClick={handleConfirm}>
+            <Button type="primary" loading={submitting} disabled={!activityAt} onClick={handleConfirm}>
               Confirmar
             </Button>
           </div>
@@ -123,24 +139,24 @@ const LeadVisitModal: React.FC<LeadVisitModalProps> = ({
       ) : (
         <>
           <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-            A visita de <strong>{lead?.name}</strong>
-            {lead?.visitDate ? (
-              <> agendada para <strong>{dayjs(lead.visitDate).format('DD/MM/YYYY HH:mm')}</strong></>
+            O {label} de <strong>{lead?.name}</strong>
+            {(activity === 'closing' ? lead?.closingDate : lead?.visitDate) ? (
+              <> agendado para <strong>{dayjs(activity === 'closing' ? lead?.closingDate : lead?.visitDate).format('DD/MM/YYYY HH:mm')}</strong></>
             ) : null}{' '}
-            foi realizada?
+            foi realizado?
           </Typography.Text>
 
           <div style={{ marginTop: 16 }}>
             <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 6 }}>
-              Dia e horário em que a visita foi realizada
+              Dia e horário em que o {label} foi realizado
             </Typography.Text>
             <DatePicker
               showTime={{ format: 'HH:mm' }}
               format="DD/MM/YYYY HH:mm"
               placeholder="Selecione dia e horário"
               style={{ width: '100%' }}
-              value={visitAt}
-              onChange={(value) => setVisitAt(value)}
+              value={activityAt}
+              onChange={(value) => setActivityAt(value)}
             />
           </div>
 
@@ -150,12 +166,12 @@ const LeadVisitModal: React.FC<LeadVisitModalProps> = ({
               <Button
                 danger
                 loading={submitting}
-                onClick={() => onSubmit({ visitNotPerformed: true })}
+                onClick={() => onSubmit(activity === 'closing' ? { closingNotPerformed: true } : { visitNotPerformed: true })}
               >
-                Não realizada
+                Não realizado
               </Button>
-              <Button type="primary" loading={submitting} disabled={!visitAt} onClick={handleConfirm}>
-                Visita realizada
+              <Button type="primary" loading={submitting} disabled={!activityAt} onClick={handleConfirm}>
+                {titleLabel} realizado
               </Button>
             </div>
           </div>

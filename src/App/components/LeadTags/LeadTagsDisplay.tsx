@@ -4,7 +4,7 @@ import { Tag as TagIcon } from '@phosphor-icons/react'
 import type { Tag } from '../../../types/tag'
 
 interface LeadTagsDisplayProps {
-  tags: Tag[]
+  tags: Array<Pick<Tag, 'id' | 'name' | 'color' | 'description'>>
   maxVisible?: number
   size?: 'small' | 'default'
   onClick?: (e: React.MouseEvent) => void

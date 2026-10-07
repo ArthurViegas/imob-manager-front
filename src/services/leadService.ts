@@ -1,5 +1,6 @@
 import api from './api'
 import { Lead, LeadSource, LeadStatus } from '../types/lead'
+import type { LeadPdvItem } from '../types/leadPdv'
 import type { LeadDateFilter } from '../types/dateFilter'
 
 export const getLeads = async (period?: LeadDateFilter): Promise<Lead[]> => {
@@ -10,37 +11,21 @@ export const getLeads = async (period?: LeadDateFilter): Promise<Lead[]> => {
   return data
 }
 
-export const getAnalysisLeads = async (assignedBrokerId?: string): Promise<Lead[]> => {
-  const { data } = await api.get<Lead[]>('/leads/analysis', {
+export const getAnalysisLeads = async (assignedBrokerId?: string): Promise<LeadPdvItem[]> => {
+  const { data } = await api.get<LeadPdvItem[]>('/leads/analysis', {
     params: assignedBrokerId ? { assignedBrokerId } : undefined,
   })
   return data
 }
 
 export interface UpdateLeadPdvPayload {
-  name: string
-  notes?: string
-  assignedBrokerId?: string | null
   businessStatusId?: string | null
   tagIds: string[]
-  gender?: string
-  birthDate?: string | null
-  city?: string
-  monthlyIncome?: number | null
-  employmentType?: string
-  leadOrigin?: string
-  vgv?: string
   analysisNotes?: string
-  analysisReferenceDate?: string | null
-  builderName?: string
-  projectName?: string
-  cca?: string
-  visitScheduled: boolean
-  visitDate?: string
 }
 
-export const updateLeadPdv = async (id: string, body: UpdateLeadPdvPayload): Promise<Lead> => {
-  const { data } = await api.put<Lead>(`/leads/${id}/analysis-workspace`, body)
+export const updateLeadPdv = async (id: string, body: UpdateLeadPdvPayload): Promise<LeadPdvItem> => {
+  const { data } = await api.put<LeadPdvItem>(`/leads/${id}/analysis-workspace`, body)
   return data
 }
 
@@ -82,6 +67,9 @@ export interface CreateLeadPayload {
   visitScheduled?: boolean
   visitDate?: string
   visitDoneAt?: string
+  closingScheduled?: boolean
+  closingDate?: string
+  closingDoneAt?: string
 }
 
 export const createLead = async (lead: CreateLeadPayload): Promise<Lead> => {
@@ -118,10 +106,27 @@ export interface MoveLeadToStageVisitPayload {
   visitNotPerformed?: boolean
 }
 
+export interface MoveLeadToStageClosingPayload {
+  closingScheduledFor?: string
+  closingDoneAt?: string
+  closingNotPerformed?: boolean
+}
+
+export interface MoveLeadToStageQualificationPayload {
+  isQualified: boolean
+  qualificationReason?: string
+}
+
+type MoveLeadToStagePayload =
+  | MoveLeadToStageVisitPayload
+  | MoveLeadToStageClosingPayload
+  | MoveLeadToStageQualificationPayload
+  | MoveLeadToStageNoResponsePayload
+
 export const moveLeadToStage = async (
   id: string,
   pipelineStageId: string,
-  payload?: MoveLeadToStageVisitPayload | MoveLeadToStageNoResponsePayload,
+  payload?: MoveLeadToStagePayload,
 ): Promise<Lead> => {
   const { data } = await api.patch<Lead>(`/leads/${id}/stage`, { pipelineStageId, ...payload })
   return data
@@ -179,6 +184,9 @@ export interface UpdateLeadAnalysisDTO {
   visitScheduled: boolean
   visitDate?: string
   visitDoneAt?: string
+  closingScheduled: boolean
+  closingDate?: string
+  closingDoneAt?: string
 }
 
 export const updateLeadAnalysis = async (id: string, body: UpdateLeadAnalysisDTO): Promise<Lead> => {
