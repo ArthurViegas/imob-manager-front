@@ -470,7 +470,12 @@ const LeadPdv: React.FC = () => {
           placeholder={['Análise inicial', 'Análise final']}
           style={{ width: isMobile ? '100%' : 250 }}
         />
-        <Button icon={<ReloadOutlined />} onClick={() => void loadData(analysisPeriod)} loading={loading}>Atualizar</Button>
+        <Button
+          aria-label="Atualizar"
+          icon={<ReloadOutlined />}
+          onClick={() => void loadData(analysisPeriod)}
+          loading={loading}
+        />
       </div>
       <div style={{ marginBottom: 16, color: token.colorTextSecondary, fontSize: 12 }}>
         {filteredLeads.length} lead(s) em análise
