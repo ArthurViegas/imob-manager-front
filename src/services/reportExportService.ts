@@ -11,6 +11,8 @@ export interface LeadReportExportFilters extends LeadDateFilter {
   assignedBrokerIds?: string[]
   pipelineStageId?: string | null
   visitFilter?: 'scheduled' | 'done'
+  closingFilter?: 'scheduled' | 'done'
+  qualificationFilter?: 'qualified' | 'notQualified'
   tagIds?: string[]
 }
 

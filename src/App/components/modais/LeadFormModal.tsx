@@ -71,6 +71,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const isDark = mode === 'dark'
   const isCreate = !initialValues?.id
+  const isBrokerOwned = initialValues?.ownershipType === 'Broker' || initialValues?.ownershipType === 2
+  const canAssignBroker = isAdmin && (isCreate || !isBrokerOwned)
   const entryStageId = availableStages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id
   // Sensitive contact/personal fields are disabled when the API masked them
   // (lead not accepted by the current broker). The API also rejects writes (403).
@@ -104,6 +106,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
       visitScheduled: initialValues.visitScheduled || false,
       visitDate: initialValues.visitDate ? dayjs(initialValues.visitDate) : undefined,
       visitDoneAt: initialValues.visitDoneAt ? dayjs(initialValues.visitDoneAt) : undefined,
+      closingScheduled: initialValues.closingScheduled || false,
+      closingDate: initialValues.closingDate ? dayjs(initialValues.closingDate) : undefined,
+      closingDoneAt: initialValues.closingDoneAt ? dayjs(initialValues.closingDoneAt) : undefined,
     }
   }, [initialValues])
 
@@ -135,6 +140,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
         visitScheduled: initialValues.visitScheduled || false,
         visitDate: initialValues.visitDate ? dayjs(initialValues.visitDate) : undefined,
         visitDoneAt: initialValues.visitDoneAt ? dayjs(initialValues.visitDoneAt) : undefined,
+        closingScheduled: initialValues.closingScheduled || false,
+        closingDate: initialValues.closingDate ? dayjs(initialValues.closingDate) : undefined,
+        closingDoneAt: initialValues.closingDoneAt ? dayjs(initialValues.closingDoneAt) : undefined,
       })
       setDraftBrokerId(initialValues.assignedBrokerId)
     } else if (open) {
@@ -300,6 +308,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
           visitScheduled: values.visitScheduled || false,
           visitDate: values.visitDate ? values.visitDate.toISOString() : undefined,
           visitDoneAt: values.visitDoneAt ? values.visitDoneAt.toISOString() : undefined,
+          closingScheduled: values.closingScheduled || false,
+          closingDate: values.closingDate ? values.closingDate.toISOString() : undefined,
+          closingDoneAt: values.closingDoneAt ? values.closingDoneAt.toISOString() : undefined,
         })
 
         ui.success('Lead criado com sucesso')
@@ -334,6 +345,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
         visitScheduled: values.visitScheduled || false,
         visitDate: values.visitDate ? values.visitDate.toISOString() : undefined,
         visitDoneAt: values.visitDoneAt ? values.visitDoneAt.toISOString() : undefined,
+        closingScheduled: values.closingScheduled || false,
+        closingDate: values.closingDate ? values.closingDate.toISOString() : undefined,
+        closingDoneAt: values.closingDoneAt ? values.closingDoneAt.toISOString() : undefined,
       }
 
       let updatedLead = await updateLeadAnalysis(initialValues.id, analysisPayload)
@@ -427,7 +441,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
                   <Input placeholder="(00) 00000-0000" />
                 </Form.Item>
               </Col>
-              {isAdmin && (
+              {canAssignBroker && (
                 <Col xs={24} md={8}>
                   {renderBrokerSelect('Corretor Responsável')}
                 </Col>
@@ -568,7 +582,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
           </Row>
         </FormSectionCard>
 
-        {isAdmin && !isCreate && (
+        {canAssignBroker && !isCreate && (
           <FormSectionCard
             icon={<UserIcon size={16} />}
             title="Corretor Responsável"
@@ -709,6 +723,30 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
             </Col>
             <Col xs={24} md={8}>
               <Form.Item name="visitDoneAt" label="Visita realizada em" style={{ marginBottom: 0 }}>
+                <DatePicker showTime={{ format: 'HH:mm' }} format="DD/MM/YYYY HH:mm" placeholder="Selecione" style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          </Row>
+        </FormSectionCard>
+
+        <FormSectionCard
+          icon={<House size={16} />}
+          title="Fechamento"
+          color="#52C41A"
+        >
+          <Row gutter={16}>
+            <Col xs={24} md={8}>
+              <Form.Item name="closingScheduled" valuePropName="checked" label=" " colon={false} style={{ marginBottom: 0 }}>
+                <Checkbox>Fechamento Agendado</Checkbox>
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item name="closingDate" label="Fechamento agendado para" style={{ marginBottom: 0 }}>
+                <DatePicker showTime={{ format: 'HH:mm' }} format="DD/MM/YYYY HH:mm" placeholder="Selecione" style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item name="closingDoneAt" label="Fechamento realizado em" style={{ marginBottom: 0 }}>
                 <DatePicker showTime={{ format: 'HH:mm' }} format="DD/MM/YYYY HH:mm" placeholder="Selecione" style={{ width: '100%' }} />
               </Form.Item>
             </Col>

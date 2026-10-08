@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-09-28T18:47:15Z
+**Last Updated**: 2026-10-07T15:00:00Z
 **Version**: 2.0.0
 **Status**: Active
-**Last Synced**: 2026-09-28T18:47:15Z
+**Last Synced**: 2026-10-07T15:00:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -490,7 +490,7 @@ This section contains comprehensive documentation of all implemented features.
 - Stage names must be unique per organization
 - **Kanban column ordering**: every column is ordered by `Lead.StageEnteredAt` descending — the last lead to enter a stage always appears on top. In the stage with `LEAD_ACCEPTED` function this equals the acceptance order (`StageEnteredAt` is stamped together with `AcceptedAt`)
 - `StageEnteredAt` is server-managed: stamped on every `PipelineStageId` transition (creation, acceptance, stage move, sale generation, distribution/expiration resets). Editing a lead does not change its position in the column
-- **Entry period filters**: Lead Kanban, Management Leads, and Sales Kanban expose an inclusive date-range filter based on record `CreatedAt`. The filter is sent to the backend (`startDate`/`endDate`) and combines with the existing role, organization, search, broker, source, tag, customer, property, and stage filters. It is not a filter by current-stage entry; `StageEnteredAt` remains an ordering field. Management Leads additionally supports an independent inclusive `SentToAnalysisAt` period filter.
+- **Entry period filters**: Lead Kanban, Management Leads, and Sales Kanban expose an inclusive date-range filter based on record `CreatedAt`. The filter is sent to the backend (`startDate`/`endDate`) and combines with the existing role, organization, search, broker, source, tag, customer, property, and stage filters. It is not a filter by current-stage entry; `StageEnteredAt` remains an ordering field. The Lead PDV additionally supports an independent inclusive `SentToAnalysisAt` period filter; Management Leads does not show this filter.
 - **Stage names and order are presentation data**: business logic must use `RequiredStageType.Code`
 - A required stage type can only be assigned to **one** stage per (Organization, PipelineType)
 
@@ -509,6 +509,8 @@ This section contains comprehensive documentation of all implemented features.
 | `LEAD_REQUIRES_UPDATE` | Necessita Atualizar o Lead | Lead (0) | Dragging a lead here opens the lead edit modal; the lead only moves after a successful save |
 | `LEAD_IN_ANALYSIS` | Em Análise | Lead (0) | Dragging a lead here opens the lead edit modal and stamps `SentToAnalysisAt`; exiting to a later stage stamps `AnalysisDoneAt`; a lead cannot move to any stage positioned after this column without `SentToAnalysisAt` |
 | `LEAD_VISIT` | Visita | Lead (0) | Dragging a lead here opens a modal requiring the visit to be scheduled (date+time → `VisitScheduled`/`VisitDate`) or registered as already performed (`VisitDoneAt`). Exiting with a scheduled, unconfirmed visit opens a confirmation modal ("Visita realizada" stamps `VisitDoneAt`; "Não realizada" preserves the schedule data). Moving to `LEAD_LOST` skips the modal. The column shows an internal filter (Todas / Agendadas / Realizadas) |
+| `LEAD_CLOSING` | Fechamento | Lead (0) | Dragging a lead here opens a modal requiring a closing to be scheduled (date+time → `ClosingScheduled`/`ClosingDate`) or registered as already performed (`ClosingDoneAt`). Exiting with a scheduled, unconfirmed closing opens a confirmation modal; moving to `LEAD_LOST` skips it. The column shows an internal filter (Todas / Agendados / Realizados). This marker does not generate a sale automatically |
+| `QUALIFICATION` | Qualificação | Lead (0) | Dragging a lead here opens a modal requiring the broker to mark the lead as Apto or Não apto. Não apto requires `QualificationReason`. The column shows an internal filter (Todas / Aptos / Não aptos), also applied to lead exports |
 | `COMPANY_SIGNED` | Assinado Construtora | any (null) | The sale modal opens immediately when a move to this stage begins, before the stage API response; submit stays disabled until the move succeeds and failure rolls the stage back/closes the modal. Direct creation here opens the modal after creation succeeds. "GERAR VENDA" remains a manual fallback; a sold lead remains here and becomes immovable |
 | `LEAD_LOST` | Lead Perdido | Lead (0) | Lead is considered lost when moved to a stage with this function; sets `Lead.IsLost` and `Lead.LostAt` |
 | `EM_PROCESSO` | Em Processo | Sale (1) | Newly generated sales land here in the Sale pipeline |
@@ -555,7 +557,7 @@ This section contains comprehensive documentation of all implemented features.
 
 - Admin creation remains available through `POST /api/pipeline-stages/required-types`; the backend endpoint and service are unchanged by the Kanban toolbar redesign.
 - `Code` is normalized server-side to `UPPER_SNAKE_CASE` regardless of input and must be unique (case-insensitive); duplicates return a controlled `BusinessException`.
-- Only the 8 system-recognized codes (`LEAD_ENTRY`, `LEAD_ACCEPTED`, `LEAD_REQUIRES_UPDATE`, `LEAD_IN_ANALYSIS`, `LEAD_VISIT`, `COMPANY_SIGNED`, `LEAD_LOST`, `EM_PROCESSO`) trigger actual backend behavior. Other catalog entries can be assigned to a stage but have no automatic business behavior until logic is explicitly wired to their codes.
+- Only the 10 system-recognized codes (`LEAD_ENTRY`, `LEAD_ACCEPTED`, `LEAD_REQUIRES_UPDATE`, `LEAD_IN_ANALYSIS`, `LEAD_VISIT`, `LEAD_CLOSING`, `QUALIFICATION`, `COMPANY_SIGNED`, `LEAD_LOST`, `EM_PROCESSO`) trigger actual backend behavior. Other catalog entries can be assigned to a stage but have no automatic business behavior until logic is explicitly wired to their codes.
 - There is no edit/delete UI for `RequiredStageType` entries; the API catalog remains outside the Kanban header workflow.
 
 **Lead Movement Rules** (all rules use `RequiredStageType.Code`):
@@ -570,6 +572,8 @@ This section contains comprehensive documentation of all implemented features.
 - **Post-Generation**: After a sale is generated, the lead **remains in the `COMPANY_SIGNED` stage** and can no longer be moved (the `saleId` check blocks all manual movement); the new `Sale` is placed on the sale pipeline stage with `EM_PROCESSO`, the "GERAR VENDA" button disappears, and the card shows a "Venda Gerada" link to the sales pipeline
 |- **Lost Tracking**: When a lead is dragged to the stage with `LEAD_LOST`, `Lead.IsLost` is set to `true` and `Lead.LostAt` is set to the current UTC timestamp. Moving the lead to any other stage clears both fields
 - **Visit Tracking**: When a lead is dragged to a stage with `LEAD_VISIT`, a modal requires the broker to schedule the visit (date+time → `Lead.VisitScheduled`/`Lead.VisitDate`) or register an already-performed visit (`Lead.VisitDoneAt`) — the backend rejects the move without visit data. When a lead with a scheduled, unconfirmed visit leaves the stage, a confirmation modal asks whether the visit was performed: "Visita realizada" stamps `Lead.VisitDoneAt`, "Não realizada" moves the lead preserving the schedule data. Moving to `LEAD_LOST` skips this confirmation. The visit column has an internal filter (Todas / Agendadas / Realizadas) and visit datetimes are shown in the lead details modal
+- **Closing Tracking**: When a lead is dragged to a stage with `LEAD_CLOSING`, a modal requires scheduling the closing (`Lead.ClosingScheduled`/`Lead.ClosingDate`) or registering an already-performed closing (`Lead.ClosingDoneAt`). Exiting with a scheduled, unconfirmed closing asks whether it was performed; the negative option preserves the appointment data. Moving to `LEAD_LOST` skips this confirmation. The closing column and lead export support Todas/Agendados/Realizados. Closing tracking is independent from and does not automatically generate a Sale.
+- **Qualification Tracking**: When a lead is dragged to a stage with `QUALIFICATION`, a modal requires marking it Apto or Não apto. Não apto requires and persists `Lead.QualificationReason`; every new entry reopens the evaluation and replaces the prior response. The column and lead export support Todas/Aptos/Não aptos, with local Kanban filtering.
 - **Analysis Gate**: A lead cannot be moved to any stage with `Order` greater than the organization's `LEAD_IN_ANALYSIS` stage unless `Lead.SentToAnalysisAt` is set (i.e., the lead has entered analysis at least once — the marker is never cleared). Enforced by `ValidateAnalysisGateAsync` in both `MoveToStageAsync` and `Update` (closing the PUT `pipelineStageId` bypass), applies to every profile including ADMIN, with no `LEAD_LOST` exemption (the "Perdido" column is being discontinued). Backward moves and moves into the analysis stage itself are unaffected; orgs without a `LEAD_IN_ANALYSIS` stage are not gated. Leads already positioned past analysis were backfilled via `SQL/20260917_BackfillSentToAnalysisAtPostAnalysis.sql`
 
 **Implementation Rules**:
@@ -677,6 +681,8 @@ export const REQUIRED_STAGE_CODES = {
   LeadRequiresUpdate: 'LEAD_REQUIRES_UPDATE',
   LeadInAnalysis: 'LEAD_IN_ANALYSIS',
   LeadVisit: 'LEAD_VISIT',
+  LeadClosing: 'LEAD_CLOSING',
+  Qualification: 'QUALIFICATION',
   CompanySigned: 'COMPANY_SIGNED',
   LeadLost: 'LEAD_LOST',
 } as const
@@ -725,12 +731,14 @@ export const REQUIRED_STAGE_CODES = {
 - **2026-09-14**: SALE_IN_PROGRESS Removal & Lead Pipeline Consolidation - Removed the "Em Processo de Venda" stage/function entirely. `GenerateSaleFromLeadAsync` keeps the lead in `COMPANY_SIGNED` after creating the sale, while the related Sale enters the sales pipeline at `EM_PROCESSO`. Existing production data was migrated with `20260914_MoveLeadsFromSaleInProgressToSaleAllowed.sql` and `20260914_RemoveSaleInProgressStage.sql`. The application no longer references the removed stage/function; `LeadCard` shows a "Venda Gerada" link when `saleId` is set and cannot be dragged. Customer conversion is performed automatically by `GenerateSaleFromLeadAsync`; the legacy `/convert` endpoint remains only as a compatibility `400` response. (Spec: `2026-09-14-sale-in-progress-lock`)
 - **2026-09-17**: Lead PDV - Added the ADMIN/BROKER `/leads/pdv` operational table for all leads with `SentToAnalysisAt`; added editable `AnalysisReferenceDate`, filtered `GET /api/leads/analysis`, transactional `PUT /api/leads/{id}/analysis-workspace`, inline row editing, tag/broker/company/property selectors and theme-aware row state colors. Fixed broker reassignment state loss in `LeadsService.Update` and removed the obsolete internal manual customer-conversion flow. (Spec: `2026-09-17-lead-pdv`)
 - **2026-09-17**: Lead Visit Function - Added the `LEAD_VISIT` stage function and `Lead.VisitDoneAt` (SQL script `SQL/20260917_AddLeadVisitFunction.sql`, idempotent, no automatic binding of existing "Visita" columns). `MoveLeadToStageDTO` accepts `visitScheduledFor`/`visitDoneAt`/`visitNotPerformed`; `MoveToStageAsync` enforces visit data when entering a `LEAD_VISIT` stage and stamps `VisitDoneAt` on confirmed exits (skips confirmation for `LEAD_LOST`). New `LeadVisitModal` (entry/exit modes with date+time picker), `KanbanColumn.headerExtra` slot hosting the per-column filter (Todas / Agendadas / Realizadas), visit datetime rows in the lead details modal, and `visitDoneAt` + time-enabled `visitDate` in `LeadFormModal`. (Spec: `2026-09-17-lead-visit-function`)
+- **2026-10-07**: Lead Closing Function - Added independent `LEAD_CLOSING` markers (`ClosingScheduled`, `ClosingDate`, `ClosingDoneAt`) and idempotent SQL catalog/schema script `SQL/20261007_AddLeadClosingFunction.sql`. Closing entry/exit uses the shared activity modal and dedicated PATCH payload fields; Kanban and XLSX/PDF exports support Todas/Agendados/Realizados, and LeadFormModal/LeadPdv/details expose the closing fields. Recording a closing remains separate from sale generation. (Spec: `2026-10-07-lead-closing-function`)
+- **2026-10-07**: Lead Qualification Function - Added `QUALIFICATION` stage behavior with nullable `Lead.IsQualified` and `Lead.QualificationReason`, mandatory Apto/Não apto entry modal, required free-text reason for Não apto, local Kanban filter and XLSX/PDF `qualificationFilter`. Migration: `SQL/20261007_AddLeadQualificationFields.sql`. (Spec: `2026-10-07-lead-qualification-function`)
 - **2026-09-17**: Lead Card Expired State - Added `src/utils/leadTime.ts` (`formatTimeAmountShort`/`formatTimeAmountLong`) converting the acceptance countdown to hours/days units. `LeadAcceptanceCountdown` no longer renders negative time — expired leads show an "Expirado" pill with a hover tooltip for elapsed time and report the flip via `onExpiredChange`, letting `LeadCard` paint a red border. (Spec: `2026-09-17-lead-card-expired-state`)
 - **2026-09-17**: Lead Details Redesign & Shared `LeadDetailsContent` - Extracted the lead details body into `src/App/components/LeadDetailsContent`, shared by the Kanban and Management detail modals (which previously used the removed `LeadDetailsGrid`). Compact layout: tags as a single-line collapsing row at the top of `LeadCard` (the redundant info button was removed — card click opens details), `formatPhoneNumber` reused in detail views, analysis status tag derived from `sentToAnalysisAt`/`analysisDoneAt`, and `LeadFormModal` restyled to match (theme-aware modal shell, same section grid). `FormSectionCard` gained an optional `style` prop and collapses its header margin when empty.
 - **2026-09-17**: Analysis Stage Gate - Leads can no longer skip the `LEAD_IN_ANALYSIS` column: moving to any stage ordered after it requires `SentToAnalysisAt`. Enforced by `ValidateAnalysisGateAsync` in `MoveToStageAsync` and `Update` (closing the PUT `pipelineStageId` bypass), for all profiles including ADMIN with no `LEAD_LOST` exemption; legacy post-analysis leads backfilled via `SQL/20260917_BackfillSentToAnalysisAtPostAnalysis.sql`; `LeadsKanban.handleDragEnd` pre-checks the rule and shows an error toast. (Spec: `2026-09-17-analysis-stage-gate`)
 - **2026-09-17**: Manual Lead Creation - Restored manual lead creation (removed in `0cc48cb`) with the complete `LeadFormModal` in create mode, available to ADMIN and BROKER on `/leads/kanban` (header "Novo Lead" button) and `/administracao/leads` (`PageHeader` action + `EmptyState` action). New `LeadsService.CreateManualAsync` persists the lead, its `LeadAssignment`, and stage resolution in a single transaction outside the roulette: brokers always self-assign and land `Accepted` on `LEAD_ACCEPTED`; admin-assigned leads become `AwaitingAcceptance` on `LEAD_ENTRY` with a `Pending` assignment (no `ExpiresAt`) and a queued notification; admin may also create unassigned. `POST /api/leads` now sanitizes server-managed fields (`organizationId` from token, `pipelineStageId`, `saleId`, `customerId`, `isLost`, `acceptedAt`, external/campaign fields) and `PrivateLeadDTO.DTOToModel` maps `AnalysisReferenceDate`. Frontend gained an explicit `CreateLeadPayload` interface, a create-mode `source` select, and a `notes` field (also editable on update). (Spec: `2026-09-17-manual-lead-creation`)
 - **2026-09-18**: Lead Birth Date and Exact Monthly Income - Replaced `AgeRange`/`IncomeRange` with nullable `BirthDate` and `MonthlyIncome` (`numeric(18,2)`) via `SQL/20260918_ReplaceLeadAgeIncomeFields.sql`; legacy values are intentionally discarded. Updated manual creation, LeadFormModal edit, LeadPdv inline editing, shared Kanban/Management details, DTOs, and API payloads; removed legacy range contracts/options from frontend source. Reviewed the full Sales Dashboard path and changed demographic aggregation to derive age/income buckets from precise values. (Spec: `2026-09-18-lead-birthdate-monthly-income`)
-- **2026-09-21**: Pipeline Entry Period Filter - Added inclusive `CreatedAt` period filtering to `GET /api/leads` and `GET /api/Sales`, with backend query filtering and `DatePicker.RangePicker` controls in the Lead Kanban, Management Leads, and Sales Kanban. Existing filters, polling, role scoping, and clear-filter behavior remain supported. Management Leads also supports an independent inclusive `SentToAnalysisAt` period filter, and shows Observation plus analysis-entry date columns instead of the email column. (Spec: `2026-09-21-pipeline-entry-period-filter`)
+- **2026-09-21**: Pipeline Entry Period Filter - Added inclusive `CreatedAt` period filtering to `GET /api/leads` and `GET /api/Sales`, with backend query filtering and `DatePicker.RangePicker` controls in the Lead Kanban, Management Leads, and Sales Kanban. Existing filters, polling, role scoping, and clear-filter behavior remain supported. The Lead PDV supports an independent inclusive `SentToAnalysisAt` period filter, and Management Leads shows Observation plus analysis-entry date columns instead of the email column. (Spec: `2026-09-21-pipeline-entry-period-filter`)
 - **2026-09-21**: Manual Lead Source - Added `LeadSource.Manual = 8` and `LeadOrigin = "MANUAL"` enforcement for manual creation, added Manual to the Lead Kanban and Management Leads source filters, and updated the create form defaults. External integration source mapping remains unchanged. (Spec: `2026-09-21-manual-lead-source-filter`)
 - **2026-09-25**: Manual Lead Source, Assignment & Initial Stage Correction - Removed Manual from new acquisition-source choices and stopped stamping `LeadOrigin = MANUAL`; legacy source value 8 is retained in storage but normalized to Unknown in API/export/dashboard. Admin manual creation without a broker always starts New at `LEAD_ENTRY`; assigning an active same-organization BROKER creates the lead as Accepted with accepted assignment history at the selected stage. Broker self-creation is also Accepted at the selected stage. In the create modal, Admin's responsible Broker selector is in the first row beside Name and Phone; Broker users are auto-assigned. Assigned stages at/after analysis receive `SentToAnalysisAt`; acceptance-request WhatsApp notifications are not sent for already accepted assignments. (Spec: `2026-09-25-manual-lead-initial-stage`)
 - **2026-09-21**: Pipeline Function Description Info - Added a theme-aware `Info` icon with tooltip to Lead and Sales Kanban column headers when the stage's `RequiredStageType.description` is available, reusing the existing dashboard tooltip pattern and accessible labels.
@@ -793,7 +801,7 @@ export const REQUIRED_STAGE_CODES = {
 - `Lead.Status` and `LeadAssignment.Status` remain unchanged and continue supporting acceptance/distribution.
 
 **Frontend**:
-- Lead PDV starts with the columns Corretor, Data de envio para análise, Nome do cliente, Tags, Status and Observação (from `AnalysisNotes`); it adds the ordered business status column, inline selector, sorting by catalog `Order` (0–14) in Status, Name asc/desc sorting, and a top selector for Nome (A-Z), Nome (Z-A) and Mais recentes by `createdAt`; top multi-select filters for Status and Tags match any selected value, and the responsive table avoids horizontal scrolling while keeping secondary fields editable in an expanded row.
+- Lead PDV displays only Corretor, Data de envio para análise, Cliente, Tags, Status and Observação (from `AnalysisNotes`); Corretor has ascending/descending ordering and Data de envio has newest/oldest ordering directly in the column headers. It also supports an inclusive `SentToAnalysisAt` period filter and multi-select filters for Status and Tags. Status, tags and observation are edited directly in cells with automatic save on exit; desktop has no horizontal scroll and mobile uses stacked cards.
 - Shared `LeadDetailsContent` displays the business status as a read-only value in Lead Kanban and Management Leads detail modals; changing it is done through the standard Edit action and `LeadFormModal`.
 - `LeadFormModal` edit mode exposes the business status for leads with `SentToAnalysisAt` in Informações Adicionais; create mode does not offer a status.
 - The Kanban card remains organized by `PipelineStage`; no business-status Kanban columns/cards are introduced in V1.
@@ -808,8 +816,8 @@ export const REQUIRED_STAGE_CODES = {
 - Server-side tenant and ownership checks are mandatory; frontend filters are not security boundaries.
 
 **API Endpoints**:
-- `GET /api/leads/analysis` - Returns leads with `SentToAnalysisAt IS NOT NULL`, optionally filtered by `assignedBrokerId` for ADMIN.
-- `PUT /api/leads/{id}/analysis-workspace` - Transactional row update for PDV fields, business status, tags and ADMIN broker reassignment.
+- `GET /api/leads/analysis` - Returns the slim PDV projection for leads with `SentToAnalysisAt IS NOT NULL`, optionally filtered by `assignedBrokerId` for ADMIN.
+- `PUT /api/leads/{id}/analysis-workspace` - Transactionally updates only `AnalysisNotes`, `BusinessStatusId` and `TagIds`, enforcing tenant and ownership rules.
 
 **AnalysisReferenceDate**:
 - Nullable `Lead.AnalysisReferenceDate`, initialized from `SentToAnalysisAt` when first entering analysis.
@@ -818,14 +826,14 @@ export const REQUIRED_STAGE_CODES = {
 - SQL migration: `SQL/20260917_AddLeadPdvReferenceDate.sql`.
 
 **PDV Columns**:
-- Created date, analysis entry date, editable reference date, Tags, business Status, name, CCA, project, builder, broker, current stage, analysis notes, VGV, origin, age range, gender, income, employment, city, visit status/date and analysis completion date.
+- Corretor, analysis entry date, lead name, Tags, business Status and analysis notes. The PDV intentionally excludes the full lead profile, pipeline stage, contact data, property data, visit data and audit fields from its read contract.
 - Potencial, temperature, discount, mesa and lead-received-date fields are intentionally excluded.
 
 **Frontend**:
 - Route: `/leads/pdv`.
 - Menu label: `PDV de Leads`.
-- Uses a responsive Ant Design `DataTable` without horizontal scrolling: the final, untitled action column combines expand/edit icons with a minimal gap; Name is non-fixed, about 25% narrower and ellipsized; Data reference and secondary fields stay editable in an expandable row with Save/Cancel. Responsive breakpoints collapse secondary columns on compact screens, while compact Select controls open full-label options.
-- Multiple cells are edited locally and persisted once through the transactional endpoint.
+- Uses a responsive Ant Design `DataTable` without horizontal scrolling on desktop and stacked cards on mobile. The six display fields are Corretor, Data de envio para análise, Nome do cliente, Tag, Status and Observação; no details or row-edit action buttons are rendered.
+- Status, multiple Tags and `AnalysisNotes` are edited directly in their cells and saved automatically when the control/cell is exited; unchanged values do not trigger requests and failed saves restore the persisted value.
 
 **Related Fixes**:
 - `HandleBrokerReassignmentAsync` now operates on the already prepared Lead entity, preventing same-request edits and analysis markers from being discarded when the broker changes.
@@ -1501,6 +1509,28 @@ public enum ProfileType
 - Comprehensive token validation with debug logging
 - Security information logged for audit trail
 
+### Shared Organization Registration Links
+
+**Overview**: ADMIN and BROKER users can generate temporary, reusable registration links scoped to their organization. Each link expires one hour after its own generation, is stored as a SHA-512 hash, and remains independent from links generated later.
+
+**API Endpoints**:
+- `POST /api/organization-registration-links` - Generate or replace the caller's link (ADMIN/BROKER)
+- `GET /api/organization-registration-links/current` - Read current link metadata (ADMIN/BROKER)
+- `DELETE /api/organization-registration-links/current` - Revoke the caller's current link (ADMIN/BROKER)
+- `GET /api/auth/organization-registration-link/{token}` - Validate a public registration link
+- `POST /api/auth/register-with-organization-link` - Create and authenticate an active BROKER in the link organization
+
+**Business Rules**:
+- Organization and profile are derived server-side from the persisted link; anonymous requests cannot override them.
+- Registered users are active `BROKER` accounts and the link generator is not stored as a sponsor relationship.
+- The existing e-mail first-access invitation flow remains separate and unchanged.
+- ADMIN generates the shared link from the existing add-user modal, next to the invitation action.
+
+**Security**:
+- Plaintext tokens are returned only on generation and are never persisted or logged.
+- Link validation checks revocation, one-hour expiration, and organization status.
+- E-mail uniqueness and password hashing reuse the existing authentication rules.
+
 ### WhatsApp Instance Management & Notifications
 
 **Overview**: Organization-scoped WhatsApp instances managed through Uazapi, used to send broker notifications when leads are assigned or created.
@@ -2065,6 +2095,30 @@ CREATE TABLE "IntegrationTokenMetadata" (
 - `src/types/integration.ts` (new)
 - `src/App/pages/Management/Integration.tsx` (new)
 - `src/Routes/AppRoutes.tsx` (added `/administracao/integracao` route)
+
+---
+
+## User-owned Integration Tokens and Lead Ownership (v2 - 2026-10-08)
+
+**Overview**: Integration tokens are now independent records owned by an ADMIN or BROKER. Tokens are encrypted at rest, can be copied/revealed by their owner, and can be revoked individually without invalidating other tokens. The legacy organization token remains compatible through `IntegrationTokenMetadata` during migration.
+
+**Token behavior**:
+- ADMIN tokens represent the organization and use normal lead distribution.
+- BROKER tokens assign leads directly to the token owner and create an accepted assignment.
+- Each token carries an individual identifier and is validated against `IntegrationTokens`.
+- `IntegrationTokens:EncryptionKey` is required in the environment/user secrets for encrypting persisted token values.
+
+**Lead ownership**:
+- `OwnershipType = 1` (`ORGANIZATION`) for manual and ADMIN-token leads.
+- `OwnershipType = 2` (`BROKER`) for BROKER-token leads, with immutable `OwnerBrokerId`.
+- ADMIN users can view broker-owned leads but cannot reassign or export them.
+- The owner broker can export broker-owned leads; other brokers cannot.
+
+**Manual SQL**:
+- `SQL/20261007_AddUserIntegrationTokens.sql`
+- `SQL/20261008_AddLeadOwnership.sql`
+
+**Frontend**: `/administracao/integracao` is available to ADMIN and BROKER users and supports multiple named tokens with copy/revoke actions.
 
 ---
 

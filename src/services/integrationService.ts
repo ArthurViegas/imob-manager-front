@@ -1,36 +1,30 @@
 import api from './api'
-import { IntegrationTokenGenerateResponse, IntegrationTokenInfo } from '../types/integration'
-
-/**
- * Integration service for managing integration tokens
- */
+import {
+  CreateIntegrationTokenPayload,
+  IntegrationTokenCreateResponse,
+  IntegrationTokenListItem,
+  IntegrationTokenRevealResponse,
+} from '../types/integration'
 
 export const integrationService = {
-  /**
-   * Generate a new integration token
-   * Invalidates the previous token
-   */
-  async generateToken(): Promise<IntegrationTokenGenerateResponse> {
-    const response = await api.post<IntegrationTokenGenerateResponse>(
-      '/auth/integration-token/generate'
+  async listTokens(): Promise<IntegrationTokenListItem[]> {
+    const response = await api.get<IntegrationTokenListItem[]>('/auth/integration-tokens')
+    return response.data
+  },
+
+  async createToken(data: CreateIntegrationTokenPayload): Promise<IntegrationTokenCreateResponse> {
+    const response = await api.post<IntegrationTokenCreateResponse>('/auth/integration-tokens', data)
+    return response.data
+  },
+
+  async revealToken(id: string): Promise<IntegrationTokenRevealResponse> {
+    const response = await api.get<IntegrationTokenRevealResponse>(
+      `/auth/integration-tokens/${id}/reveal`,
     )
     return response.data
   },
 
-  /**
-   * Get integration token metadata/info
-   * Does not return the plaintext token
-   */
-  async getTokenInfo(): Promise<IntegrationTokenInfo | null> {
-    try {
-      const response = await api.get<IntegrationTokenInfo>('/auth/integration-token')
-      return response.data
-    } catch (error) {
-      // 404 means no token configured yet
-      if ((error as any)?.response?.status === 404) {
-        return null
-      }
-      throw error
-    }
+  async revokeToken(id: string): Promise<void> {
+    await api.post(`/auth/integration-tokens/${id}/revoke`)
   },
 }

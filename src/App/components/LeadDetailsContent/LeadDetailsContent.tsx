@@ -263,6 +263,25 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
 
         <Row gutter={16} style={{ marginTop: '16px' }}>
           <Col xs={24} md={6}>
+            <Field label="Qualificação">
+              {lead.isQualified === true ? (
+                <Tag color="green">Apto</Tag>
+              ) : lead.isQualified === false ? (
+                <Tag color="red">Não apto</Tag>
+              ) : (
+                '-'
+              )}
+            </Field>
+          </Col>
+          {lead.isQualified === false && (
+            <Col xs={24} md={18}>
+              <Field label="Motivo da não aptidão">{lead.qualificationReason || '-'}</Field>
+            </Col>
+          )}
+        </Row>
+
+        <Row gutter={16} style={{ marginTop: '16px' }}>
+          <Col xs={24} md={6}>
             <Field label="Criado em">{formatDateTime(lead.createdAt)}</Field>
           </Col>
           <Col xs={24} md={6}>
@@ -275,6 +294,17 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
           </Col>
           <Col xs={24} md={6}>
             <Field label="Visita realizada em">{formatDateTime(lead.visitDoneAt)}</Field>
+          </Col>
+        </Row>
+
+        <Row gutter={16} style={{ marginTop: '16px' }}>
+          <Col xs={24} md={6}>
+            <Field label="Fechamento agendado">
+              {lead.closingScheduled && lead.closingDate ? formatDateTime(lead.closingDate) : '-'}
+            </Field>
+          </Col>
+          <Col xs={24} md={6}>
+            <Field label="Fechamento realizado em">{formatDateTime(lead.closingDoneAt)}</Field>
           </Col>
         </Row>
       </FormSectionCard>

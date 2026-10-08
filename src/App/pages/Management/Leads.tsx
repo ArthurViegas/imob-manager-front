@@ -62,7 +62,6 @@ const LeadsManagement: React.FC = () => {
   const [savingLeadTags, setSavingLeadTags] = useState(false)
   const [brokerFilter, setBrokerFilter] = useState<string[]>([])
   const [entryPeriod, setEntryPeriod] = useState<LeadDateFilter | undefined>()
-  const [analysisPeriod, setAnalysisPeriod] = useState<LeadDateFilter | undefined>()
   const [brokers, setBrokers] = useState<User[]>([])
   const [stages, setStages] = useState<PipelineStage[]>([])
   const [stagesLoading, setStagesLoading] = useState(false)
@@ -74,7 +73,6 @@ const LeadsManagement: React.FC = () => {
   const [discardedTreatmentSubmitting, setDiscardedTreatmentSubmitting] = useState(false)
   const dateFilters: LeadDateFilter = {
     ...entryPeriod,
-    ...analysisPeriod,
   }
 
   useEffect(() => {
@@ -200,7 +198,6 @@ const LeadsManagement: React.FC = () => {
     setTagFilter([])
     setBrokerFilter([])
     setEntryPeriod(undefined)
-    setAnalysisPeriod(undefined)
     void handleRefresh({})
   }
 
@@ -213,19 +210,7 @@ const LeadsManagement: React.FC = () => {
       : undefined
 
     setEntryPeriod(nextEntryPeriod)
-    void handleRefresh({ ...analysisPeriod, ...nextEntryPeriod })
-  }
-
-  const handleAnalysisPeriodChange = (dates: [Dayjs | null, Dayjs | null] | null) => {
-    const nextAnalysisPeriod = dates?.[0] && dates[1]
-      ? {
-          analysisStartDate: dates[0].startOf('day').toISOString(),
-          analysisEndDate: dates[1].endOf('day').toISOString(),
-        }
-      : undefined
-
-    setAnalysisPeriod(nextAnalysisPeriod)
-    void handleRefresh({ ...entryPeriod, ...nextAnalysisPeriod })
+    void handleRefresh(nextEntryPeriod)
   }
 
   const loadDiscardedLeads = async () => {
@@ -568,14 +553,6 @@ const LeadsManagement: React.FC = () => {
           onChange={handleEntryPeriodChange}
           format="DD/MM/YYYY"
           placeholder={['Criação inicial', 'Criação final']}
-          style={{ width: 250 }}
-        />
-
-        <DatePicker.RangePicker
-          value={analysisPeriod ? [dayjs(analysisPeriod.analysisStartDate), dayjs(analysisPeriod.analysisEndDate)] : null}
-          onChange={handleAnalysisPeriodChange}
-          format="DD/MM/YYYY"
-          placeholder={['Análise inicial', 'Análise final']}
           style={{ width: 250 }}
         />
 

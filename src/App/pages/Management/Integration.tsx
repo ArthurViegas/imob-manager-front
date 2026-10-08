@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import { Button, Card, Spin, Space, Divider, Empty, Table, Tag, Alert, Modal } from 'antd'
-import { Copy, Warning } from '@phosphor-icons/react'
+import { Button, Card, Spin, Space, Divider, Empty, Table, Tag, Alert, Modal, Form, Input, Tooltip } from 'antd'
+import { Copy, Warning, Trash, Plus } from '@phosphor-icons/react'
 import { useAuth } from '../../../contexts/AuthContext'
 import { integrationService } from '../../../services/integrationService'
-import { IntegrationTokenInfo } from '../../../types/integration'
+import { IntegrationTokenListItem } from '../../../types/integration'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import { getWebhookUrl } from '../../../config/apiConfig'
@@ -13,72 +13,39 @@ const Integration: React.FC = () => {
   const { token } = useAuth()
   const { mode } = useThemeMode()
   const isDark = mode === 'dark'
+  const [form] = Form.useForm<{ name: string }>()
 
-  const [tokenInfo, setTokenInfo] = useState<IntegrationTokenInfo | null>(null)
+  const [tokens, setTokens] = useState<IntegrationTokenListItem[]>([])
   const [loading, setLoading] = useState(false)
-  const [generatingToken, setGeneratingToken] = useState(false)
+  const [savingToken, setSavingToken] = useState(false)
   const [displayedToken, setDisplayedToken] = useState<string | null>(null)
+  const [displayedTokenName, setDisplayedTokenName] = useState('')
   const [tokenModalOpen, setTokenModalOpen] = useState(false)
+  const [createModalOpen, setCreateModalOpen] = useState(false)
   const [copiedToken, setCopiedToken] = useState(false)
 
   const webhookUrl = getWebhookUrl()
 
-  const fetchTokenInfo = async () => {
+  const fetchTokens = async () => {
     setLoading(true)
     try {
-      const info = await integrationService.getTokenInfo()
-      setTokenInfo(info)
+      setTokens(await integrationService.listTokens())
     } catch (_e) {
-      ui.error('Erro ao carregar informações do token')
+      ui.error('Erro ao carregar tokens de integração')
     } finally {
       setLoading(false)
     }
   }
 
   useEffect(() => {
-    fetchTokenInfo()
+    fetchTokens()
   }, [token])
-
-  const handleGenerateToken = async () => {
-    ui.confirm({
-      title: 'Gerar novo token de integração?',
-      content: (
-        <div>
-          <Alert
-            message="Aviso importante"
-            description="Gerar um novo token invalidará o token anterior. Qualquer integração usando o token antigo deixará de funcionar."
-            type="warning"
-            style={{ marginBottom: 16 }}
-          />
-          <p>Tem certeza que deseja continuar?</p>
-        </div>
-      ),
-      okText: 'Gerar novo token',
-      cancelText: 'Cancelar',
-      onOk: async () => {
-        setGeneratingToken(true)
-        try {
-          const response = await integrationService.generateToken()
-          setDisplayedToken(response.token)
-          setTokenModalOpen(true)
-          // Reload info from backend to get correct admin name/email
-          await fetchTokenInfo()
-          ui.success('Token gerado com sucesso! Copie-o na modal.')
-        } catch (_e) {
-          ui.error('Erro ao gerar token')
-        } finally {
-          setGeneratingToken(false)
-        }
-      },
-    })
-  }
 
   const copyToClipboard = async (text: string) => {
     try {
       if (navigator.clipboard) {
         await navigator.clipboard.writeText(text)
       } else {
-        // Fallback para navegadores antigos
         const textarea = document.createElement('textarea')
         textarea.value = text
         document.body.appendChild(textarea)
@@ -94,10 +61,139 @@ const Integration: React.FC = () => {
     }
   }
 
+  const handleCreateToken = async (values: { name: string }) => {
+    setSavingToken(true)
+    try {
+      const response = await integrationService.createToken(values)
+      setTokens((current) => [
+        {
+          id: response.id,
+          name: response.name,
+          tokenIdentifier: response.tokenIdentifier,
+          ownerProfileType: response.ownerProfileType,
+          createdAt: response.createdAt,
+          lastUsedAt: null,
+          revokedAt: null,
+          isActive: true,
+        },
+        ...current,
+      ])
+      setDisplayedToken(response.token)
+      setDisplayedTokenName(response.name)
+      setCreateModalOpen(false)
+      form.resetFields()
+      setTokenModalOpen(true)
+      ui.success('Token criado com sucesso')
+    } catch (_e) {
+      ui.error('Erro ao criar token')
+    } finally {
+      setSavingToken(false)
+    }
+  }
+
+  const handleCopyToken = async (item: IntegrationTokenListItem) => {
+    try {
+      const response = await integrationService.revealToken(item.id)
+      await copyToClipboard(response.token)
+    } catch (_e) {
+      ui.error('Erro ao copiar token')
+    }
+  }
+
+  const handleRevokeToken = (item: IntegrationTokenListItem) => {
+    ui.confirm({
+      title: 'Revogar token de integração?',
+      content: `A integração “${item.name}” deixará de funcionar imediatamente.`,
+      okText: 'Revogar token',
+      okType: 'danger',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        try {
+          await integrationService.revokeToken(item.id)
+          setTokens((current) => current.map((tokenItem) =>
+            tokenItem.id === item.id
+              ? { ...tokenItem, isActive: false, revokedAt: new Date().toISOString() }
+              : tokenItem,
+          ))
+          ui.success('Token revogado')
+        } catch (_e) {
+          ui.error('Erro ao revogar token')
+        }
+      },
+    })
+  }
+
   const handleCloseTokenModal = () => {
     setTokenModalOpen(false)
     setDisplayedToken(null)
+    setDisplayedTokenName('')
   }
+
+  const tokenColumns = [
+    {
+      title: 'Nome',
+      dataIndex: 'name',
+      key: 'name',
+      width: '32%',
+    },
+    {
+      title: 'Tipo',
+      dataIndex: 'ownerProfileType',
+      key: 'ownerProfileType',
+      width: '18%',
+      render: (value: string) => <Tag color={value === 'BROKER' ? 'blue' : 'orange'}>{value === 'BROKER' ? 'Corretor' : 'Organização'}</Tag>,
+    },
+    {
+      title: 'Status',
+      dataIndex: 'isActive',
+      key: 'isActive',
+      width: '16%',
+      render: (active: boolean) => <Tag color={active ? 'green' : 'red'}>{active ? 'Ativo' : 'Revogado'}</Tag>,
+    },
+    {
+      title: 'Criado em',
+      dataIndex: 'createdAt',
+      key: 'createdAt',
+      width: '20%',
+      render: (value: string) => new Date(value).toLocaleDateString('pt-BR'),
+    },
+    {
+      title: 'Último uso',
+      dataIndex: 'lastUsedAt',
+      key: 'lastUsedAt',
+      width: '20%',
+      render: (value: string | null) => value ? new Date(value).toLocaleDateString('pt-BR') : 'Nunca usado',
+    },
+    {
+      title: 'Ações',
+      key: 'actions',
+      width: '8%',
+      align: 'center' as const,
+      render: (_: unknown, item: IntegrationTokenListItem) => (
+        <Space size={4}>
+          <Tooltip title="Copiar token">
+            <Button
+              type="text"
+              icon={<Copy size={19} />}
+              aria-label={`Copiar token ${item.name}`}
+              onClick={() => void handleCopyToken(item)}
+              disabled={!item.isActive}
+            />
+          </Tooltip>
+          <Tooltip title="Revogar token">
+            <Button
+              danger
+              type="text"
+              icon={<Trash size={19} />}
+              aria-label={`Revogar token ${item.name}`}
+              onClick={() => handleRevokeToken(item)}
+              disabled={!item.isActive}
+            />
+          </Tooltip>
+        </Space>
+      ),
+    },
+  ]
 
   const webhookFields = [
     {
@@ -237,43 +333,32 @@ const Integration: React.FC = () => {
   return (
     <div style={{ padding: '24px' }}>
       <Spin spinning={loading}>
-        {/* Token Generation Section */}
         <Card
-          title="Token de Integração"
+          title="Tokens de Integração"
           style={{ marginBottom: '24px' }}
           extra={
-            <Button
-              type="primary"
-              onClick={handleGenerateToken}
-              loading={generatingToken}
-              disabled={generatingToken}
-            >
-              Gerar novo token
+            <Button type="primary" icon={<Plus size={17} />} onClick={() => setCreateModalOpen(true)}>
+              Novo token
             </Button>
           }
         >
-          {tokenInfo ? (
-            <div>
-              <Divider />
-              <Space direction="vertical" style={{ width: '100%' }}>
-                <div>
-                  <strong>Versão atual:</strong> {tokenInfo.version}
-                </div>
-                <div>
-                  <strong>Gerado em:</strong>{' '}
-                  {new Date(tokenInfo.generatedAt).toLocaleString('pt-BR')}
-                </div>
-                <div>
-                  <strong>Gerado por:</strong> {tokenInfo.generatedByUserName} (
-                  {tokenInfo.generatedByUserEmail})
-                </div>
-              </Space>
-            </div>
-          ) : (
-            <Empty
-              description="Nenhum token configurado"
-              style={{ marginTop: '24px' }}
+          <Alert
+            type="info"
+            showIcon
+            message="Cada token é independente e pode ser revogado individualmente."
+            style={{ marginBottom: 16 }}
+          />
+          {tokens.length > 0 ? (
+            <Table
+              rowKey="id"
+              columns={tokenColumns}
+              dataSource={tokens}
+              pagination={false}
+              scroll={{ x: 760 }}
+              size="small"
             />
+          ) : (
+            <Empty description="Nenhum token criado" />
           )}
         </Card>
 
@@ -376,7 +461,7 @@ const Integration: React.FC = () => {
                 <strong>Erro (401):</strong> Token inválido ou expirado
               </p>
               <p>
-                <strong>Erro (403):</strong> Token revogado (versão desatualizada)
+                <strong>Erro (403):</strong> Token revogado ou sem autorização
               </p>
             </div>
 
@@ -385,13 +470,11 @@ const Integration: React.FC = () => {
               message="Informações importantes"
               description={
                 <ul style={{ margin: '8px 0', paddingLeft: '20px' }}>
-                  <li>O token não expira</li>
+                  <li>Os tokens não expiram automaticamente</li>
+                  <li>Gerar um novo token não invalida os tokens existentes</li>
+                  <li>Revogar um token invalida somente aquela integração</li>
                   <li>
-                    Gerar um novo token invalida imediatamente o token anterior
-                  </li>
-                  <li>
-                    Se receber um erro 403, gere um novo token e atualize sua
-                    integração
+                    Se receber um erro 401 ou 403, verifique o token e seu status. Se ele foi revogado, crie um novo e atualize a integração
                   </li>
                   <li>Todos os campos opcionais podem ser omitidos</li>
                 </ul>
@@ -446,19 +529,38 @@ const Integration: React.FC = () => {
       </Spin>
 
       <Modal
+        open={createModalOpen}
+        onCancel={() => { setCreateModalOpen(false); form.resetFields() }}
+        title="Novo token de integração"
+        okText="Criar token"
+        cancelText="Cancelar"
+        confirmLoading={savingToken}
+        onOk={() => form.submit()}
+      >
+        <Form form={form} layout="vertical" onFinish={handleCreateToken}>
+          <Form.Item
+            name="name"
+            label="Nome da integração"
+            rules={[{ required: true, message: 'Informe um nome para o token.' }, { max: 120, message: 'Use no máximo 120 caracteres.' }]}
+          >
+            <Input placeholder="Ex.: Leads do Facebook" maxLength={120} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
         open={tokenModalOpen}
         onCancel={handleCloseTokenModal}
         onOk={handleCloseTokenModal}
-        title="Token de integração gerado"
+        title={`Token: ${displayedTokenName}`}
         cancelButtonProps={{ style: { display: 'none' } }}
         okText="Fechar"
         closable
         maskClosable={false}
-        afterClose={() => setDisplayedToken(null)}
       >
         <Alert
-          message="Copie o token agora"
-          description="Este é o único momento em que o token é exibido. Após fechar esta janela, não será possível visualizá-lo novamente."
+          message="Mantenha este token protegido"
+          description="Não compartilhe este valor publicamente."
           type="warning"
           style={{ marginBottom: 16 }}
         />

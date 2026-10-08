@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes, Navigate, useLocation } from "react-route
 import LoginPage from "../App/pages/Login/Login";
 import LeadAcceptancePage from "../App/pages/LeadAcceptance/LeadAcceptance";
 import PrimeiroAcesso from "../App/pages/PrimeiroAcesso/PrimeiroAcesso";
+import CadastroCompartilhado from "../App/pages/CadastroCompartilhado/CadastroCompartilhado";
 import { routes } from ".";
 import MainLayout from "../App/layout/MainLayout";
 import { ToastContainer } from "react-toastify";
@@ -95,6 +96,7 @@ function Router() {
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/primeiro-acesso" element={<PrimeiroAcesso />} />
+              <Route path="/cadastro-compartilhado" element={<CadastroCompartilhado />} />
               <Route path="/leads/aceite/:id" element={
                 <Private>
                   <LeadAcceptancePage />

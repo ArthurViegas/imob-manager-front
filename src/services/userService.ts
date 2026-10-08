@@ -34,6 +34,26 @@ export const changePassword = async (currentPassword: string, newPassword: strin
   return data
 }
 
+export interface OrganizationRegistrationLink {
+  url: string
+  expiresAt: string
+  organizationName: string
+}
+
+export const generateOrganizationRegistrationLink = async (): Promise<OrganizationRegistrationLink> => {
+  const { data } = await api.post<OrganizationRegistrationLink>('/organization-registration-links')
+  return data
+}
+
+export const getCurrentOrganizationRegistrationLink = async (): Promise<OrganizationRegistrationLink | null> => {
+  const response = await api.get<OrganizationRegistrationLink | null>('/organization-registration-links/current')
+  return response.status === 204 || !response.data?.url ? null : response.data
+}
+
+export const revokeOrganizationRegistrationLink = async (): Promise<void> => {
+  await api.delete('/organization-registration-links/current')
+}
+
 export const resendInvite = async (userId: string | number): Promise<{ message: string }> => {
   const { data } = await api.post<{ message: string }>(`/user/${userId}/resend-invite`, {})
   return data

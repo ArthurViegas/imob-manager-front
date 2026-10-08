@@ -4,15 +4,16 @@ import { Tag as TagIcon } from '@phosphor-icons/react'
 import type { Tag } from '../../../types/tag'
 
 interface LeadTagsDisplayProps {
-  tags: Tag[]
+  tags: Array<Pick<Tag, 'id' | 'name' | 'color' | 'description'>>
   maxVisible?: number
   size?: 'small' | 'default'
+  showTooltips?: boolean
   onClick?: (e: React.MouseEvent) => void
 }
 
 // Renders a compact, color-coded list of tags/flags assigned to a lead.
 // Shows up to `maxVisible` tags inline and groups the rest into a "+N" chip with a tooltip.
-const LeadTagsDisplay: React.FC<LeadTagsDisplayProps> = ({ tags, maxVisible = 3, size = 'small', onClick }) => {
+const LeadTagsDisplay: React.FC<LeadTagsDisplayProps> = ({ tags, maxVisible = 3, size = 'small', showTooltips = true, onClick }) => {
   if (!tags || tags.length === 0) {
     return null
   }
@@ -22,6 +23,21 @@ const LeadTagsDisplay: React.FC<LeadTagsDisplayProps> = ({ tags, maxVisible = 3,
 
   const fontSize = size === 'small' ? '11px' : '12px'
   const padding = size === 'small' ? '0 6px' : '1px 8px'
+  const hiddenTagsChip = (
+    <AntTag
+      style={{
+        margin: 0,
+        fontSize,
+        padding,
+        lineHeight: size === 'small' ? '18px' : '20px',
+        borderRadius: '4px',
+        fontWeight: 500,
+        flexShrink: 0,
+      }}
+    >
+      +{hiddenTags.length}
+    </AntTag>
+  )
 
   return (
     <div
@@ -45,28 +61,14 @@ const LeadTagsDisplay: React.FC<LeadTagsDisplayProps> = ({ tags, maxVisible = 3,
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
           }}
-          title={tag.description}
+          title={showTooltips ? tag.description : undefined}
         >
           {tag.name}
         </AntTag>
       ))}
-      {hiddenTags.length > 0 && (
-        <Tooltip title={hiddenTags.map((t) => t.name).join(', ')}>
-          <AntTag
-            style={{
-              margin: 0,
-              fontSize,
-              padding,
-              lineHeight: size === 'small' ? '18px' : '20px',
-              borderRadius: '4px',
-              fontWeight: 500,
-              flexShrink: 0,
-            }}
-          >
-            +{hiddenTags.length}
-          </AntTag>
-        </Tooltip>
-      )}
+      {hiddenTags.length > 0 && (showTooltips
+        ? <Tooltip title={hiddenTags.map((t) => t.name).join(', ')}>{hiddenTagsChip}</Tooltip>
+        : hiddenTagsChip)}
     </div>
   )
 }

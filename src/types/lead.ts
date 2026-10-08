@@ -43,6 +43,9 @@ export interface Lead {
   pipelineStageName?: string
   assignedBrokerId?: string
   assignedBrokerName?: string
+  ownershipType?: 'Organization' | 'Broker' | number
+  ownerBrokerId?: string
+  ownerBrokerName?: string
   notes?: string
   active: boolean
   customerId?: string
@@ -77,6 +80,13 @@ export interface Lead {
   visitScheduled: boolean
   visitDate?: string
   visitDoneAt?: string
+  // Closing Information
+  closingScheduled: boolean
+  closingDate?: string
+  closingDoneAt?: string
+  // Qualification Information
+  isQualified?: boolean | null
+  qualificationReason?: string | null
   // Contact attempt outcome captured when entering the no-response stage
   hasMadeFiveContactAttempts?: boolean | null
   hasRespondedToMessage?: boolean | null
