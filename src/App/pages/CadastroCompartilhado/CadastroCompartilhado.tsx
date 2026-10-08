@@ -11,7 +11,7 @@ interface RegistrationValues {
   name: string
   email: string
   phoneNumber: string
-  creci: string
+  creci?: string
   password: string
   confirmPassword: string
 }
@@ -85,7 +85,7 @@ const CadastroCompartilhado = () => {
               <Form.Item label="Nome completo *" name="name" rules={[{ required: true, message: 'Digite seu nome.' }]}><Input size="large" prefix={<User size={18} />} autoComplete="name" /></Form.Item>
               <Form.Item label="E-mail *" name="email" rules={[{ required: true, message: 'Digite seu e-mail.' }, { type: 'email', message: 'Digite um e-mail válido.' }]}><Input size="large" prefix={<EnvelopeSimple size={18} />} autoComplete="email" /></Form.Item>
               <Form.Item label="Telefone *" name="phoneNumber" rules={[{ required: true, message: 'Digite seu telefone.' }]}><Input size="large" prefix={<Phone size={18} />} autoComplete="tel" /></Form.Item>
-              <Form.Item label="CRECI *" name="creci" rules={[{ required: true, message: 'Digite seu CRECI.' }]}><Input size="large" prefix={<IdentificationCard size={18} />} /></Form.Item>
+              <Form.Item label="CRECI" name="creci"><Input size="large" prefix={<IdentificationCard size={18} />} /></Form.Item>
               <Form.Item label="Senha *" name="password" rules={[{ required: true, message: 'Digite uma senha.' }, { min: 8, message: 'A senha deve ter no mínimo 8 caracteres.' }]}><Input.Password size="large" prefix={<Lock size={18} />} autoComplete="new-password" /></Form.Item>
               <Form.Item label="Confirmar senha *" name="confirmPassword" dependencies={['password']} rules={[{ required: true, message: 'Confirme sua senha.' }, ({ getFieldValue }) => ({ validator(_, value) { return !value || getFieldValue('password') === value ? Promise.resolve() : Promise.reject(new Error('As senhas não correspondem.')) } })]}><Input.Password size="large" prefix={<Lock size={18} />} autoComplete="new-password" /></Form.Item>
               <AntButton type="primary" htmlType="submit" block size="large" loading={loadingRegistration}>Criar acesso</AntButton>

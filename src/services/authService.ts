@@ -42,7 +42,7 @@ export interface RegisterWithOrganizationLinkPayload {
   name: string
   email: string
   phoneNumber: string
-  creci: string
+  creci?: string
   password: string
   confirmPassword: string
 }
