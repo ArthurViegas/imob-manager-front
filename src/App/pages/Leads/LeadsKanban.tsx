@@ -537,11 +537,12 @@ const LeadsKanban: React.FC = () => {
 
     // Analysis-stage gate: a lead cannot advance to a column positioned after
     // the LEAD_IN_ANALYSIS column without having entered it first
-    // (sentToAnalysisAt stamped). Administrative no-response is an early exit
-    // and does not require analysis first.
+    // (sentToAnalysisAt stamped). No-response and stopped-responding are
+    // early exits and do not require analysis first.
     const analysisStage = stages.find((s) => s.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadInAnalysis)
     if (
       targetStage.requiredStageType?.code !== REQUIRED_STAGE_CODES.LeadNoResponse &&
+      targetStage.requiredStageType?.code !== REQUIRED_STAGE_CODES.LeadStoppedResponding &&
       analysisStage &&
       targetStage.order > analysisStage.order &&
       !activeLead.sentToAnalysisAt

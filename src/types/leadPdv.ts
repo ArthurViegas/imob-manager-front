@@ -10,6 +10,8 @@ export interface LeadPdvItem {
   id: string
   assignedBrokerId?: string
   assignedBrokerName?: string
+  ownershipType?: 'Organization' | 'Broker' | number
+  ownerBrokerId?: string
   sentToAnalysisAt?: string
   name: string
   tags?: LeadPdvTag[]

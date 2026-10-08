@@ -43,6 +43,9 @@ export interface Lead {
   pipelineStageName?: string
   assignedBrokerId?: string
   assignedBrokerName?: string
+  ownershipType?: 'Organization' | 'Broker' | number
+  ownerBrokerId?: string
+  ownerBrokerName?: string
   notes?: string
   active: boolean
   customerId?: string

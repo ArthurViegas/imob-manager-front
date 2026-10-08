@@ -31,6 +31,22 @@ export interface AcceptInvitePayload {
   confirmPassword: string
 }
 
+export interface OrganizationRegistrationLinkPreview {
+  valid: boolean
+  organizationName?: string
+  expiresAt?: string
+}
+
+export interface RegisterWithOrganizationLinkPayload {
+  token: string
+  name: string
+  email: string
+  phoneNumber: string
+  creci: string
+  password: string
+  confirmPassword: string
+}
+
 export interface AuthHealthResponse {
   status: string
   environment: string
@@ -78,6 +94,24 @@ export const resetPassword = async (payload: ResetPasswordPayload): Promise<Auth
       const friendlyMessage = apiMessage ?? 'Não foi possível redefinir a senha. Verifique o código e tente novamente.'
       console.error('Erro ao redefinir senha:', error.response?.data ?? error.message)
       throw new Error(friendlyMessage)
+    }
+    throw error
+  }
+}
+
+export const validateOrganizationRegistrationLink = async (token: string): Promise<OrganizationRegistrationLinkPreview> => {
+  const { data } = await api.get<OrganizationRegistrationLinkPreview>(`/auth/organization-registration-link/${encodeURIComponent(token)}`)
+  return data
+}
+
+export const registerWithOrganizationLink = async (payload: RegisterWithOrganizationLinkPayload): Promise<AuthResponse> => {
+  try {
+    const { data } = await api.post<AuthResponse>('/auth/register-with-organization-link', payload)
+    return data
+  } catch (error) {
+    if (axios.isAxiosError(error)) {
+      const apiMessage = (error.response?.data as { message?: string })?.message
+      throw new Error(apiMessage ?? 'Não foi possível concluir o cadastro. Verifique os dados e o link.')
     }
     throw error
   }

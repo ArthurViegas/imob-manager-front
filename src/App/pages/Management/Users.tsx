@@ -9,6 +9,7 @@ import FloatingActionButton from '../../components/FloatingActionButton/Floating
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { PageHeader, DataTable, StatusBadge, RoleBadge, Avatar, EmptyState } from '../../components/management'
 import { useThemeMode } from '../../../contexts/ThemeContext'
+import OrganizationRegistrationLinkCard from '../../components/OrganizationRegistrationLinkCard/OrganizationRegistrationLinkCard'
 
 const { Text } = Typography
 const { Option } = Select
@@ -409,6 +410,7 @@ const UsersManagement: React.FC = () => {
             </Select>
           </Form.Item>
         </Form>
+        {!editingUser && <OrganizationRegistrationLinkCard />}
       </Modal>
 
       {authUser?.profileType === ProfileType.ADMIN && (

@@ -71,6 +71,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const isDark = mode === 'dark'
   const isCreate = !initialValues?.id
+  const isBrokerOwned = initialValues?.ownershipType === 'Broker' || initialValues?.ownershipType === 2
+  const canAssignBroker = isAdmin && (isCreate || !isBrokerOwned)
   const entryStageId = availableStages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id
   // Sensitive contact/personal fields are disabled when the API masked them
   // (lead not accepted by the current broker). The API also rejects writes (403).
@@ -439,7 +441,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
                   <Input placeholder="(00) 00000-0000" />
                 </Form.Item>
               </Col>
-              {isAdmin && (
+              {canAssignBroker && (
                 <Col xs={24} md={8}>
                   {renderBrokerSelect('Corretor Responsável')}
                 </Col>
@@ -580,7 +582,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
           </Row>
         </FormSectionCard>
 
-        {isAdmin && !isCreate && (
+        {canAssignBroker && !isCreate && (
           <FormSectionCard
             icon={<UserIcon size={16} />}
             title="Corretor Responsável"

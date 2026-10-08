@@ -1509,6 +1509,28 @@ public enum ProfileType
 - Comprehensive token validation with debug logging
 - Security information logged for audit trail
 
+### Shared Organization Registration Links
+
+**Overview**: ADMIN and BROKER users can generate temporary, reusable registration links scoped to their organization. Each link expires one hour after its own generation, is stored as a SHA-512 hash, and remains independent from links generated later.
+
+**API Endpoints**:
+- `POST /api/organization-registration-links` - Generate or replace the caller's link (ADMIN/BROKER)
+- `GET /api/organization-registration-links/current` - Read current link metadata (ADMIN/BROKER)
+- `DELETE /api/organization-registration-links/current` - Revoke the caller's current link (ADMIN/BROKER)
+- `GET /api/auth/organization-registration-link/{token}` - Validate a public registration link
+- `POST /api/auth/register-with-organization-link` - Create and authenticate an active BROKER in the link organization
+
+**Business Rules**:
+- Organization and profile are derived server-side from the persisted link; anonymous requests cannot override them.
+- Registered users are active `BROKER` accounts and the link generator is not stored as a sponsor relationship.
+- The existing e-mail first-access invitation flow remains separate and unchanged.
+- ADMIN generates the shared link from the existing add-user modal, next to the invitation action.
+
+**Security**:
+- Plaintext tokens are returned only on generation and are never persisted or logged.
+- Link validation checks revocation, one-hour expiration, and organization status.
+- E-mail uniqueness and password hashing reuse the existing authentication rules.
+
 ### WhatsApp Instance Management & Notifications
 
 **Overview**: Organization-scoped WhatsApp instances managed through Uazapi, used to send broker notifications when leads are assigned or created.
@@ -2073,6 +2095,30 @@ CREATE TABLE "IntegrationTokenMetadata" (
 - `src/types/integration.ts` (new)
 - `src/App/pages/Management/Integration.tsx` (new)
 - `src/Routes/AppRoutes.tsx` (added `/administracao/integracao` route)
+
+---
+
+## User-owned Integration Tokens and Lead Ownership (v2 - 2026-10-08)
+
+**Overview**: Integration tokens are now independent records owned by an ADMIN or BROKER. Tokens are encrypted at rest, can be copied/revealed by their owner, and can be revoked individually without invalidating other tokens. The legacy organization token remains compatible through `IntegrationTokenMetadata` during migration.
+
+**Token behavior**:
+- ADMIN tokens represent the organization and use normal lead distribution.
+- BROKER tokens assign leads directly to the token owner and create an accepted assignment.
+- Each token carries an individual identifier and is validated against `IntegrationTokens`.
+- `IntegrationTokens:EncryptionKey` is required in the environment/user secrets for encrypting persisted token values.
+
+**Lead ownership**:
+- `OwnershipType = 1` (`ORGANIZATION`) for manual and ADMIN-token leads.
+- `OwnershipType = 2` (`BROKER`) for BROKER-token leads, with immutable `OwnerBrokerId`.
+- ADMIN users can view broker-owned leads but cannot reassign or export them.
+- The owner broker can export broker-owned leads; other brokers cannot.
+
+**Manual SQL**:
+- `SQL/20261007_AddUserIntegrationTokens.sql`
+- `SQL/20261008_AddLeadOwnership.sql`
+
+**Frontend**: `/administracao/integracao` is available to ADMIN and BROKER users and supports multiple named tokens with copy/revoke actions.
 
 ---
 

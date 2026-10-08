@@ -204,7 +204,6 @@ const AppRoutes: RouteType[] = [
                 state: "administracao.integracao",
                 element: <Integration />,
                 group: "INTEGRAÇÕES",
-                adminOnly: true,
                 sidebarProps: {
                     displayText: "Integração Leads",
                     icon: <Plug size={20} weight="regular" />,
