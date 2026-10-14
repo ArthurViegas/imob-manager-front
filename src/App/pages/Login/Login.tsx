@@ -3,15 +3,15 @@ import { Form, Input, Button as AntButton, Modal, theme } from 'antd'
 import { Box, Paper, Typography, Stack, useTheme } from '@mui/material'
 import { EnvelopeSimple, Lock } from '@phosphor-icons/react'
 import logo from '../../../assets/logo.jpg'
+import loginCover from '../../../assets/login-cover.png'
 import { useAuth } from '../../../contexts/AuthContext'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { getSafeRedirect } from '../../../utils/redirect'
 import { Toaster, toast } from 'react-hot-toast'
-import { useThemeMode } from '../../../contexts/ThemeContext'
 import { useBreakpoint } from '../../../hooks/useBreakpoint'
 import * as authService from '../../../services/authService'
 
-const backgroundImage = 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80'
+const backgroundImage = loginCover
 
 const Login: React.FC = () => {
   const { token } = theme.useToken()
@@ -23,16 +23,12 @@ const Login: React.FC = () => {
   const [recoverLoading, setRecoverLoading] = useState(false)
   const [recoverStep, setRecoverStep] = useState<'email' | 'reset'>('email')
   const [recoverEmail, setRecoverEmail] = useState('')
-  const { mode } = useThemeMode()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const cardRadius = muiTheme.spacing(muiTheme.shape.borderRadius as number * 3)
   const sectionSpacing = muiTheme.spacing(3)
   const logoSize = muiTheme.spacing(9)
   const panelPadding = { xs: muiTheme.spacing(4), sm: muiTheme.spacing(5) }
-  const overlayGradient = mode === 'dark'
-    ? 'linear-gradient(135deg, rgba(8,12,26,0.82) 0%, rgba(8,12,26,0.6) 65%)'
-    : 'linear-gradient(135deg, rgba(12,18,38,0.55) 0%, rgba(12,18,38,0.38) 65%)'
 
   const handleFinish = async (values: { email: string; password: string }) => {
     try {
@@ -140,18 +136,12 @@ const Login: React.FC = () => {
               position: 'relative',
               minHeight: '100vh',
               backgroundImage: `url(${backgroundImage})`,
-              backgroundSize: 'cover',
+              backgroundSize: 'contain',
               backgroundPosition: 'center',
+              backgroundRepeat: 'no-repeat',
+              backgroundColor: '#ffffff',
             }}
-          >
-            <Box
-              sx={{
-                position: 'absolute',
-                inset: 0,
-                background: overlayGradient,
-              }}
-            />
-          </Box>
+          />
         )}
         <Box
           sx={{
