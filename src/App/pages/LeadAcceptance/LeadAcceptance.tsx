@@ -19,7 +19,7 @@ import { getLeadSourceLabel, LeadStatus, type Lead } from '../../../types/lead'
 import { digitsOnly, formatPhoneNumber } from '../../common/helpers'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import LeadAcceptanceCountdown from '../../components/LeadCountdown/LeadAcceptanceCountdown'
-import logo from '../../../assets/logo.jpg'
+import logo from '../../../assets/logo.png'
 import axios from 'axios'
 
 type ScreenState =
@@ -325,7 +325,7 @@ const LeadAcceptancePage: React.FC = () => {
             <img
               src={logo}
               alt="Logo"
-              style={{ width: 64, height: 64, borderRadius: 16, boxShadow: token.boxShadowTertiary }}
+              style={{ width: 64, height: 64, objectFit: 'contain' }}
             />
             <h1 style={titleStyle}>Você recebeu um novo lead</h1>
             <p style={bodyTextStyle}>

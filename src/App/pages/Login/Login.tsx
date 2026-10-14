@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { Form, Input, Button as AntButton, Modal, theme } from 'antd'
 import { Box, Paper, Typography, Stack, useTheme } from '@mui/material'
 import { EnvelopeSimple, Lock } from '@phosphor-icons/react'
-import logo from '../../../assets/logo.jpg'
+import logo from '../../../assets/logo.png'
 import loginCover from '../../../assets/login-cover.png'
 import { useAuth } from '../../../contexts/AuthContext'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -175,8 +175,8 @@ const Login: React.FC = () => {
                   sx={{
                     width: logoSize,
                     height: logoSize,
-                    borderRadius: muiTheme.spacing(2),
-                    boxShadow: token.boxShadowTertiary,
+                    objectFit: 'contain',
+                    alignSelf: 'center',
                   }}
                 />
                 <Stack spacing={0.75}>

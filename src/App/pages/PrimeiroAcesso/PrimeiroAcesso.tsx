@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { Form, Input, Button as AntButton, theme, Spin } from 'antd'
 import { Box, Paper, Typography, Stack, useTheme } from '@mui/material'
 import { EnvelopeSimple, Lock } from '@phosphor-icons/react'
-import logo from '../../../assets/logo.jpg'
+import logo from '../../../assets/logo.png'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Toaster, toast } from 'react-hot-toast'
 import { useThemeMode } from '../../../contexts/ThemeContext'
@@ -164,8 +164,8 @@ const PrimeiroAcesso: React.FC = () => {
                   sx={{
                     width: logoSize,
                     height: logoSize,
-                    borderRadius: muiTheme.spacing(2),
-                    boxShadow: token.boxShadowTertiary,
+                    objectFit: 'contain',
+                    alignSelf: 'center',
                   }}
                 />
                 <Stack spacing={0.75}>
