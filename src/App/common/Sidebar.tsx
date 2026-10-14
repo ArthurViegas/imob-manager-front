@@ -9,7 +9,7 @@ import SidebarItem from "./SidebarItem.tsx";
 import SidebarItemMb from "./SidebarItemMb.tsx";
 import type { RouteType } from "../../Routes/config.ts";
 import { Link as RouterLink } from 'react-router-dom';
-import logo from '../../assets/logo.jpg';
+import logo from '../../assets/logo.png';
 import { createContext, useEffect, useState } from "react";
 import { useThemeMode } from "../../contexts/ThemeContext.tsx";
 import { useAuth } from "../../contexts/AuthContext.tsx";
@@ -114,7 +114,8 @@ const Sidebar: React.FC<SidebarProps> = ({ open, toggleDrawer, isMobile = false 
           sx={{
             display: "flex",
             alignItems: "center",
-            justifyContent: open ? "space-between" : "center",
+            justifyContent: "center",
+            position: "relative",
             px: open ? "20px" : "0px",
             py: open ? "20px" : "14px",
             textDecoration: "none",
@@ -136,7 +137,7 @@ const Sidebar: React.FC<SidebarProps> = ({ open, toggleDrawer, isMobile = false 
             <IconButton
               onClick={toggleDrawer}
               size="small"
-              sx={{ color: colors.sidebar.color }}
+              sx={{ color: colors.sidebar.color, position: "absolute", right: 8 }}
             >
               <X size={20} />
             </IconButton>

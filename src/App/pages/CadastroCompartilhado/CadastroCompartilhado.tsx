@@ -5,7 +5,7 @@ import { EnvelopeSimple, IdentificationCard, Lock, Phone, User } from '@phosphor
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import * as authService from '../../../services/authService'
 import type { AuthResponse } from '../../../types/auth'
-import logo from '../../../assets/logo.jpg'
+import logo from '../../../assets/logo.png'
 
 interface RegistrationValues {
   name: string
@@ -73,7 +73,7 @@ const CadastroCompartilhado = () => {
     <Box sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: token.colorBgBase, px: 2, py: 4 }}>
       <Paper elevation={0} sx={{ width: '100%', maxWidth: 520, p: { xs: 3, sm: 5 }, borderRadius: 3, backgroundColor: token.colorBgContainer, border: `1px solid ${token.colorBorderSecondary}`, boxShadow: token.boxShadowSecondary }}>
         <Stack spacing={3}>
-          <Box component="img" src={logo} alt="Portal do Primeiro Imóvel" sx={{ width: 72, height: 72, borderRadius: 2 }} />
+          <Box component="img" src={logo} alt="Portal do Primeiro Imóvel" sx={{ width: 72, height: 72, objectFit: 'contain', alignSelf: 'center', borderRadius: 2 }} />
           <Stack spacing={0.75}>
             <Typography variant="h5" fontWeight={600} sx={{ color: token.colorText }}>Criar acesso</Typography>
             <Typography variant="body2" sx={{ color: token.colorTextSecondary }}>
