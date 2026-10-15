@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-10-07T15:00:00Z
+**Last Updated**: 2026-10-14T00:00:00Z
 **Version**: 2.0.0
 **Status**: Active
-**Last Synced**: 2026-10-07T15:00:00Z
+**Last Synced**: 2026-10-14T00:00:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-09-28T18:47:15Z
+**Last Synced**: 2026-10-14T00:00:00Z
 
 ---
 
@@ -333,10 +333,43 @@ public class BaseEntity
 ### Sidebar and Navigation
 
 - The left sidebar (`Sidebar.tsx`) contains the application logo and collapsible navigation menu; its footer shows the version from `GET /api/auth/health` (compactly when collapsed) and a loading/unavailable label rather than disappearing when the request is pending or fails. User information and the icon-only theme toggle are exposed only in the TopBar, between organization identity and the user menu.
+- The brand logo is theme-aware everywhere it appears (sidebar and auth screens): `assets/logo.png` in light mode and `assets/logo-white.png` in dark mode via `useThemeMode`.
 - Expanded desktop sidebar width is `240px`, the narrowest width that fits all current menu labels; the collapsed rail remains `80px`. Keep the width centralized in `src/configs/sizeConfigs.ts` and increase it if a future route label does not fit. The mobile temporary Drawer retains `min(300px, 85vw)`.
 - The sidebar only exposes navigation links.
 - **Logout is intentionally not available in the sidebar.** The logout action is exposed exclusively through the topbar user menu (`TopBar.tsx`) to keep navigation focused and prevent accidental sign-out.
 - On mobile, the sidebar uses MUI's temporary `Drawer`. The Drawer provides its own backdrop and `onClose` handler; no custom overlay is used. Custom overlays must not be layered on top of the Drawer, as they block menu clicks and create duplicate dimming.
+
+### Authentication Screens (AuthPageShell)
+
+`AuthPageShell` (`src/App/components/AuthPageShell/AuthPageShell.tsx`) is the **single shared layout** for every standalone auth screen: Login (`/login`), first-access invite acceptance (`/primeiro-acesso`), and shared organization registration (`/cadastro-compartilhado?token=`). Never build a per-page auth layout — extend the shell's props (`heading`, `description`, `maxWidth`, `footer`, `align`) instead.
+
+**Split layout (desktop)**:
+- Left ~2/3: visual panel rendering `login-cover.png` centered with `backgroundSize: contain` over a white surface.
+- Right ~1/3: form panel (`flex: 0 0 33.3333%`) using `colorBgContainer` — the bluish/gray surface, never `colorBgBase`.
+- Mobile/tablet: the image panel is hidden and the form panel takes full width with `100dvh` (see Mobile UI Standards — never `100vh` alone).
+
+**Panel structure** (flex column):
+- Content area (`flex: 1`) holding logo + heading + form, followed by a footer pinned to the bottom of the panel (copyright caption). The footer is never part of the vertically positioned content block.
+- **No nested card**: logo, heading, and form sit directly on the panel surface — do not wrap them in an inner `Paper`/`Card` (no "block inside a block").
+
+**Vertical alignment** (`align` prop):
+- Default `align="center"`: content is centered within the area above the footer (used by registration/invite forms, which are tall).
+- `align="flex-start"` (used by Login, whose content is short): anchors the block near the top with proportional `vh` padding (`~14vh` desktop / `~6vh` mobile) instead of letting it float mid-panel.
+
+**Logo**:
+- Theme-aware: `logo.png` in light mode, `logo-white.png` in dark mode via `useThemeMode`.
+- Horizontally centered, ~108px, followed by the left-aligned `heading`/`description`.
+
+**Auth form conventions**:
+- Single column, `layout="vertical"`, width filling the panel's content area (the shell controls `maxWidth`; forms must not apply their own `maxWidth`/`paddingInline` — nested width caps squeeze the fields).
+- Required fields use Ant Design `requiredMark`; never hardcode `*` in label text.
+- Registration and first-access forms use internal placeholders instead of visible labels (Login keeps labels).
+- Inputs are `size="large"` with prefix icons; the primary submit button is `block` + `size="large"`.
+- Optional profile photo: `UserPhotoUpload` renders compactly and centered at the top of registration forms — never mid-form, never as an inline dropzone row (the select/drag area only appears inside the modal opened from the avatar popover).
+
+**Multipart forms**:
+- Endpoints that accept the optional `photo` file (`POST /api/auth/accept-invite`, `POST /api/auth/register-with-organization-link`, `POST /api/user`, `PUT /api/user/{id}`) consume `multipart/form-data`.
+- The shared Axios clients must **not** set a global `Content-Type: application/json`, and callers must **not** set `multipart/form-data` manually — the browser must generate the `boundary`. Setting a fixed JSON header serializes `FormData` files as empty objects and the API returns `415 Unsupported Media Type`.
 
 ### Mobile UI Standards & Guidelines
 
@@ -745,6 +778,8 @@ export const REQUIRED_STAGE_CODES = {
 - **2026-09-23**: Lead and Sale Report Export - Added authenticated server-side `GET /api/leads/export` and `GET /api/sales/export` endpoints for filtered `.xlsx` and tabular `.pdf` reports. A shared report table definition guarantees Excel/PDF column parity; export controls were added to the Lead Kanban, Management Leads, and Sales Kanban, preserving organization and profile access rules. (Spec: `2026-09-22-lead-sale-report-export`)
 
 - **2026-09-26**: Lead Card Contact Indicators - Phone and email icons remain visible on every Lead card even when the corresponding value is absent; the value area stays blank, while restricted contact data remains hidden until acceptance.
+- **2026-09-28**: Application Release Versioning - Established `v1.1.0` as the first explicit production release version. The backend project now defines SemVer metadata and `GET /api/auth/health` returns the normalized informational version consumed by the frontend Sidebar.
+- **2026-10-01**: Lead No-Response Stage & Disposition Workflow (`v1.2.0`) - Added the `LEAD_NO_RESPONSE` stage function: moving a lead to "Não respondeu" opens `LeadNoResponseModal` with the persistence message and requires the "at least 5 contact attempts" confirmation (`HasMadeFiveContactAttempts`), optionally recording `HasRespondedToMessage`; the transition persists atomically. Added lead disposition: brokers can abandon a lead from `LeadFormModal` for `WRONG_NUMBER` or `OUT_OF_REGION` with mandatory notes and a confirmation step, setting `Active = false` and `DiscardStatus = PENDING_ADMIN`. Added the ADMIN-only `GET /api/leads/discarded-pending` queue ("Leads descartados" tab in Management Leads) with `LeadDiscardedTreatmentModal` supporting reactivate+redistribute (stage + broker) and permanent inactivation; discarded/inactivated leads stay in the database for historical metrics. (Migration: `SQL/20261001_AddLeadDispositionWorkflow.sql`; Spec: `2026-09-29-lead-no-response-whatsapp-validation`)
 
 *Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
 
@@ -1421,6 +1456,7 @@ ouletteIdentifier is a valid GUID, search by LeadRouletteId
 - `Password`: SHA512 hashed password
 - `ProfileType`: ADMIN (1) or BROKER (2)
 - `Status`: Active/Inactive (controls login access)
+- `PhotoUrl`: Optional public R2 URL of the user's profile photo (nullable text column; see SQL `20261014_AddPhotoUrlToUser.sql`)
 - `CreatedAt`, `UpdatedAt`: Audit timestamps
 
 **Profile Types**:
@@ -1448,13 +1484,15 @@ public enum ProfileType
 - `POST /api/auth` - Authenticate user and receive JWT token (Anonymous, Email + Password only)
 - `POST /api/auth/forgot-password` - Request password reset code (Anonymous, Email only)
 - `POST /api/auth/reset-password` - Reset password with code (Anonymous, Email + Code + NewPassword)
-- `POST /api/auth/accept-invite` - Accept first-access invite (Anonymous, Token + Email + Password)
+- `POST /api/auth/accept-invite` - Accept first-access invite (Anonymous, `multipart/form-data`: Token + Email + Password + optional `photo` file)
 - `GET /api/auth/health` - Service health check (Anonymous; returns status, environment, server date/time, and API assembly version)
 - `GET /api/user` - List users (ADMIN only, currently commented out)
 - `GET /api/user/{id}` - Get user by ID (ADMIN only, currently commented out)
-- `POST /api/user` - Create user (ADMIN only, currently commented out)
-- `PUT /api/user/{id}` - Update user (ADMIN only, currently commented out)
+- `POST /api/user` - Create user (ADMIN only, `multipart/form-data` with optional `photo` file, currently commented out)
+- `PUT /api/user/{id}` - Update user (ADMIN only, `multipart/form-data` with optional `photo` file, currently commented out)
 - `DELETE /api/user/{id}` - Delete user (ADMIN only, currently commented out)
+- `POST /api/user/profile/photo` - Upload/replace the authenticated user's own profile photo (`multipart/form-data`, `photo` file field, ADMIN/BROKER)
+- `DELETE /api/user/profile/photo` - Remove the authenticated user's own profile photo (ADMIN/BROKER; idempotent)
 
 **Access Control**:
 - **Authentication**: POST /api/auth (anonymous access, tenant resolved from user record)
@@ -1480,8 +1518,12 @@ public enum ProfileType
 - Application-level validation in UserService prevents duplicate emails during create/update operations
 
 **Frontend Components**:
+- `AuthPageShell` shared auth layout for Login, first-access invite, and shared registration screens (see Section 8 - Authentication Screens)
 - Login form with email/password (no tenant field required)
 - Password recovery flow (email-only, no tenant field required)
+- `UserPhotoUpload` reusable avatar component: click the avatar to open an anchored popover (Visualizar foto / Adicionar foto / Remover foto); selecting a file opens a square-crop modal (`react-easy-crop`, `aspect={1}`, canvas → JPEG `File`); JPEG/PNG/WebP up to 10MB; object URLs are revoked on cleanup/replacement
+- Photo persistence: profile page replaces/removes the photo immediately via `/api/user/profile/photo` and updates `AuthContext` + localStorage; registration flows stage the cropped `File` locally and send it inside the registration `FormData`
+- TopBar and profile display the photo with initials fallback when absent or on image load error
 - JWT token storage and management
 - Token refresh handling
 - User management interface (admin, currently disabled)
@@ -1524,12 +1566,16 @@ public enum ProfileType
 - Organization and profile are derived server-side from the persisted link; anonymous requests cannot override them.
 - Registered users are active `BROKER` accounts and the link generator is not stored as a sponsor relationship.
 - The existing e-mail first-access invitation flow remains separate and unchanged.
-- ADMIN generates the shared link from the existing add-user modal, next to the invitation action.
 
 **Security**:
 - Plaintext tokens are returned only on generation and are never persisted or logged.
 - Link validation checks revocation, one-hour expiration, and organization status.
 - E-mail uniqueness and password hashing reuse the existing authentication rules.
+
+**Frontend**:
+- ADMIN users generate the link from the existing add-user modal, alongside the invitation action.
+- Public registrations use `/cadastro-compartilhado?token={token}` and authenticate immediately after successful registration.
+- The registration screen uses the shared `AuthPageShell` (same layout as Login), a single-column placeholder form, and an optional profile photo via `UserPhotoUpload`; `POST /api/auth/register-with-organization-link` consumes `multipart/form-data` with an optional `photo` file field.
 
 ### WhatsApp Instance Management & Notifications
 
@@ -2095,30 +2141,6 @@ CREATE TABLE "IntegrationTokenMetadata" (
 - `src/types/integration.ts` (new)
 - `src/App/pages/Management/Integration.tsx` (new)
 - `src/Routes/AppRoutes.tsx` (added `/administracao/integracao` route)
-
----
-
-## User-owned Integration Tokens and Lead Ownership (v2 - 2026-10-08)
-
-**Overview**: Integration tokens are now independent records owned by an ADMIN or BROKER. Tokens are encrypted at rest, can be copied/revealed by their owner, and can be revoked individually without invalidating other tokens. The legacy organization token remains compatible through `IntegrationTokenMetadata` during migration.
-
-**Token behavior**:
-- ADMIN tokens represent the organization and use normal lead distribution.
-- BROKER tokens assign leads directly to the token owner and create an accepted assignment.
-- Each token carries an individual identifier and is validated against `IntegrationTokens`.
-- `IntegrationTokens:EncryptionKey` is required in the environment/user secrets for encrypting persisted token values.
-
-**Lead ownership**:
-- `OwnershipType = 1` (`ORGANIZATION`) for manual and ADMIN-token leads.
-- `OwnershipType = 2` (`BROKER`) for BROKER-token leads, with immutable `OwnerBrokerId`.
-- ADMIN users can view broker-owned leads but cannot reassign or export them.
-- The owner broker can export broker-owned leads; other brokers cannot.
-
-**Manual SQL**:
-- `SQL/20261007_AddUserIntegrationTokens.sql`
-- `SQL/20261008_AddLeadOwnership.sql`
-
-**Frontend**: `/administracao/integracao` is available to ADMIN and BROKER users and supports multiple named tokens with copy/revoke actions.
 
 ---
 
