@@ -107,7 +107,17 @@ const DashboardBrokerPodium: React.FC<DashboardBrokerPodiumProps> = ({ brokers, 
   const podiumIcons = [<Crown size={24} weight="fill" />, <Medal size={24} weight="fill" />, <Medal size={24} weight="fill" />]
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+        maxHeight: brokers.length > 4 ? 300 : undefined,
+        overflowY: brokers.length > 4 ? 'auto' : 'visible',
+        overflowX: 'hidden',
+        paddingRight: brokers.length > 4 ? 4 : 0,
+      }}
+    >
       {/* Podium - Top 3 */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {top3.map((broker, index) => {
