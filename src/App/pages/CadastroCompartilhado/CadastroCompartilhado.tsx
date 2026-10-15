@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Alert, Form, Input, Button as AntButton, Spin, theme } from 'antd'
-import { Box, Paper, Stack, Typography } from '@mui/material'
+import { Alert, Form, Input, Button as AntButton, Spin } from 'antd'
 import { EnvelopeSimple, IdentificationCard, Lock, Phone, User } from '@phosphor-icons/react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import * as authService from '../../../services/authService'
 import type { AuthResponse } from '../../../types/auth'
-import logo from '../../../assets/logo.png'
+import UserPhotoUpload from '../../components/UserPhotoUpload/UserPhotoUpload'
+import AuthPageShell from '../../components/AuthPageShell/AuthPageShell'
 
 interface RegistrationValues {
   name: string
@@ -17,13 +17,13 @@ interface RegistrationValues {
 }
 
 const CadastroCompartilhado = () => {
-  const { token } = theme.useToken()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [linkToken, setLinkToken] = useState('')
   const [organizationName, setOrganizationName] = useState('')
   const [loadingValidation, setLoadingValidation] = useState(true)
   const [loadingRegistration, setLoadingRegistration] = useState(false)
+  const [photo, setPhoto] = useState<File | null>(null)
   const [validationError, setValidationError] = useState('')
 
   useEffect(() => {
@@ -53,6 +53,7 @@ const CadastroCompartilhado = () => {
       const response: AuthResponse = await authService.registerWithOrganizationLink({
         token: linkToken,
         ...values,
+        photo,
       })
       localStorage.setItem('user', JSON.stringify(response.user))
       localStorage.setItem('token', response.token)
@@ -66,34 +67,70 @@ const CadastroCompartilhado = () => {
   }
 
   if (loadingValidation) {
-    return <Box sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: token.colorBgBase }}><Spin size="large" /></Box>
+    return (
+      <AuthPageShell
+        heading="Criar acesso"
+        description="Validando seu convite..."
+      >
+        <div style={{ display: 'flex', justifyContent: 'center' }}><Spin /></div>
+      </AuthPageShell>
+    )
   }
 
   return (
-    <Box sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: token.colorBgBase, px: 2, py: 4 }}>
-      <Paper elevation={0} sx={{ width: '100%', maxWidth: 520, p: { xs: 3, sm: 5 }, borderRadius: 3, backgroundColor: token.colorBgContainer, border: `1px solid ${token.colorBorderSecondary}`, boxShadow: token.boxShadowSecondary }}>
-        <Stack spacing={3}>
-          <Box component="img" src={logo} alt="Portal do Primeiro Imóvel" sx={{ width: 72, height: 72, objectFit: 'contain', alignSelf: 'center', borderRadius: 2 }} />
-          <Stack spacing={0.75}>
-            <Typography variant="h5" fontWeight={600} sx={{ color: token.colorText }}>Criar acesso</Typography>
-            <Typography variant="body2" sx={{ color: token.colorTextSecondary }}>
-              {organizationName ? `Cadastre-se na imobiliária ${organizationName}.` : 'Não foi possível validar este link.'}
-            </Typography>
-          </Stack>
-          {validationError ? <Alert type="error" showIcon message={validationError} action={<AntButton type="link" onClick={() => navigate('/login')}>Ir para login</AntButton>} /> : (
-            <Form layout="vertical" requiredMark={false} onFinish={handleFinish}>
-              <Form.Item label="Nome completo *" name="name" rules={[{ required: true, message: 'Digite seu nome.' }]}><Input size="large" prefix={<User size={18} />} autoComplete="name" /></Form.Item>
-              <Form.Item label="E-mail *" name="email" rules={[{ required: true, message: 'Digite seu e-mail.' }, { type: 'email', message: 'Digite um e-mail válido.' }]}><Input size="large" prefix={<EnvelopeSimple size={18} />} autoComplete="email" /></Form.Item>
-              <Form.Item label="Telefone *" name="phoneNumber" rules={[{ required: true, message: 'Digite seu telefone.' }]}><Input size="large" prefix={<Phone size={18} />} autoComplete="tel" /></Form.Item>
-              <Form.Item label="CRECI" name="creci"><Input size="large" prefix={<IdentificationCard size={18} />} /></Form.Item>
-              <Form.Item label="Senha *" name="password" rules={[{ required: true, message: 'Digite uma senha.' }, { min: 8, message: 'A senha deve ter no mínimo 8 caracteres.' }]}><Input.Password size="large" prefix={<Lock size={18} />} autoComplete="new-password" /></Form.Item>
-              <Form.Item label="Confirmar senha *" name="confirmPassword" dependencies={['password']} rules={[{ required: true, message: 'Confirme sua senha.' }, ({ getFieldValue }) => ({ validator(_, value) { return !value || getFieldValue('password') === value ? Promise.resolve() : Promise.reject(new Error('As senhas não correspondem.')) } })]}><Input.Password size="large" prefix={<Lock size={18} />} autoComplete="new-password" /></Form.Item>
-              <AntButton type="primary" htmlType="submit" block size="large" loading={loadingRegistration}>Criar acesso</AntButton>
-            </Form>
-          )}
-        </Stack>
-      </Paper>
-    </Box>
+    <AuthPageShell
+      heading="Criar acesso"
+      description={organizationName ? `Cadastre-se na imobiliária ${organizationName}.` : 'Não foi possível validar este link.'}
+      maxWidth={480}
+    >
+      {validationError ? (
+        <Alert
+          type="error"
+          showIcon
+          message={validationError}
+          action={<AntButton type="link" onClick={() => navigate('/login')}>Ir para login</AntButton>}
+        />
+      ) : (
+        <Form
+          layout="vertical"
+          requiredMark
+          onFinish={handleFinish}
+          style={{ width: '100%' }}
+        >
+          <Form.Item style={{ marginBottom: 16 }}>
+            <UserPhotoUpload value={null} onChange={setPhoto} disabled={loadingRegistration} />
+          </Form.Item>
+          <Form.Item name="name" rules={[{ required: true, message: 'Digite seu nome.' }]}>
+            <Input size="large" prefix={<User size={18} />} placeholder="Nome completo" autoComplete="name" />
+          </Form.Item>
+          <Form.Item name="email" rules={[{ required: true, message: 'Digite seu e-mail.' }, { type: 'email', message: 'Digite um e-mail válido.' }]}>
+            <Input size="large" prefix={<EnvelopeSimple size={18} />} placeholder="E-mail" autoComplete="email" />
+          </Form.Item>
+          <Form.Item name="phoneNumber" rules={[{ required: true, message: 'Digite seu telefone.' }]}>
+            <Input size="large" prefix={<Phone size={18} />} placeholder="Telefone" autoComplete="tel" />
+          </Form.Item>
+          <Form.Item name="creci">
+            <Input size="large" prefix={<IdentificationCard size={18} />} placeholder="CRECI (opcional)" />
+          </Form.Item>
+          <Form.Item name="password" rules={[{ required: true, message: 'Digite uma senha.' }, { min: 8, message: 'A senha deve ter no mínimo 8 caracteres.' }]}>
+            <Input.Password size="large" prefix={<Lock size={18} />} placeholder="Senha" autoComplete="new-password" />
+          </Form.Item>
+          <Form.Item name="confirmPassword" dependencies={['password']} rules={[{ required: true, message: 'Confirme sua senha.' }, ({ getFieldValue }) => ({ validator(_, value) { return !value || getFieldValue('password') === value ? Promise.resolve() : Promise.reject(new Error('As senhas não correspondem.')) } })]}>
+            <Input.Password size="large" prefix={<Lock size={18} />} placeholder="Confirmar senha" autoComplete="new-password" />
+          </Form.Item>
+          <AntButton
+            type="primary"
+            htmlType="submit"
+            block
+            size="large"
+            loading={loadingRegistration}
+            style={{ marginTop: 8 }}
+          >
+            Criar acesso
+          </AntButton>
+        </Form>
+      )}
+    </AuthPageShell>
   )
 }
 
