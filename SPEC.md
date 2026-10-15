@@ -102,7 +102,7 @@ When requesting commits, follow this strategy:
 3. **One logical change per commit**: Each commit should represent a single, self-contained change
 4. **No unrelated changes**: Do not mix different types of changes in the same commit
 5. **Commit order**: Commit in logical order (e.g., infrastructure before features, dependencies before implementation)
-6. **No Devin attribution tags**: Do not ever add "Generated with Devin https://devin.ai Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>" to commit messages. Follow the subject group pattern but do not use this attribution tag.
+6. **No AI/tool attribution tags**: Do not ever add AI or tool signatures, attribution trailers, or coauthor tags to commit messages (for example: "Generated with Devin", "Generated with Cognition", or "Co-Authored-By: Devin"). Commit messages must contain only the semantic subject and, when needed, a concise body explaining the change.
 
 ---
 
