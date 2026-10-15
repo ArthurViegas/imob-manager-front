@@ -11,13 +11,35 @@ export const getBrokers = async (): Promise<User[]> => {
   return data
 }
 
-export const createUser = async (user: { name: string; email: string; password?: string; profileType: number; phoneNumber?: string; creci?: string }) => {
-  const { data } = await api.post('/user', user)
+export interface UserFormPayload {
+  name: string
+  email: string
+  password?: string
+  profileType: number
+  phoneNumber?: string
+  creci?: string
+  photo?: File | null
+}
+
+const toUserFormData = (user: UserFormPayload): FormData => {
+  const formData = new FormData()
+  formData.append('name', user.name)
+  formData.append('email', user.email)
+  formData.append('profileType', String(user.profileType))
+  if (user.password) formData.append('password', user.password)
+  if (user.phoneNumber) formData.append('phoneNumber', user.phoneNumber)
+  if (user.creci) formData.append('creci', user.creci)
+  if (user.photo) formData.append('photo', user.photo, user.photo.name)
+  return formData
+}
+
+export const createUser = async (user: UserFormPayload): Promise<User> => {
+  const { data } = await api.post<User>('/user', toUserFormData(user))
   return data
 }
 
-export const updateUser = async (id: string | number, user: { name: string; email: string; password?: string; profileType: number; phoneNumber?: string; creci?: string }) => {
-  const { data } = await api.put(`/user/${id}`, user)
+export const updateUser = async (id: string | number, user: UserFormPayload): Promise<User> => {
+  const { data } = await api.put<User>(`/user/${id}`, toUserFormData(user))
   return data
 }
 
@@ -67,4 +89,15 @@ export const updateProfile = async (profile: {
 }): Promise<User> => {
   const { data } = await api.put<User>('/user/profile', profile)
   return data
+}
+
+export const uploadProfilePhoto = async (photo: File): Promise<User> => {
+  const formData = new FormData()
+  formData.append('photo', photo, photo.name)
+  const { data } = await api.post<User>('/user/profile/photo', formData)
+  return data
+}
+
+export const removeProfilePhoto = async (): Promise<void> => {
+  await api.delete('/user/profile/photo')
 }

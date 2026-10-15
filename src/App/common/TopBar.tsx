@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { darkColorConfigs, lightColorConfigs } from "../../configs/colorConfigs";
 import sizeConfigs from "../../configs/sizeConfigs";
 import MenuIcon from '@mui/icons-material/Menu';
-import AccountCircle from '@mui/icons-material/AccountCircle';
 import ContentCopy from '@mui/icons-material/ContentCopy';
 import { Moon, Sun } from '@phosphor-icons/react';
 import { useNavigate } from 'react-router-dom';
@@ -12,6 +11,7 @@ import { ProfileType } from "../../types/auth";
 import { useThemeMode } from "../../contexts/ThemeContext";
 import { useUiFeedback } from "../../hooks/useUiFeedback";
 import { useHeaderControls } from "../../contexts/HeaderControlsContext";
+import { Avatar } from '../components/management';
 
 interface AppBarProps {
   open: boolean;
@@ -22,7 +22,7 @@ interface AppBarProps {
 
 const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile = false }) => {
   const { logout, user, tenant, token } = useAuth();
-  const [auth, setAuth] = useState(true);
+  const [auth] = useState(true);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [tenantAnchor, setTenantAnchor] = useState<null | HTMLElement>(null);
   const { mode, toggleTheme } = useThemeMode();
@@ -219,7 +219,7 @@ const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile
                   onClick={handleMenu}
                   color="inherit"
                 >
-                  <AccountCircle />
+                  <Avatar name={user?.name} photoUrl={user?.photoUrl ?? undefined} size={isMobile ? 36 : 40} />
                 </IconButton>
                 <Menu
                   id="menu-appbar"

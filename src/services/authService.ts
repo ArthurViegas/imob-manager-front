@@ -3,9 +3,6 @@ import type { AuthResponse } from '../types/auth'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'https://localhost:7121/api',
-  headers: {
-    'Content-Type': 'application/json',
-  },
 })
 
 export interface LoginPayload {
@@ -29,6 +26,7 @@ export interface AcceptInvitePayload {
   email: string
   password: string
   confirmPassword: string
+  photo?: File | null
 }
 
 export interface OrganizationRegistrationLinkPreview {
@@ -45,6 +43,7 @@ export interface RegisterWithOrganizationLinkPayload {
   creci?: string
   password: string
   confirmPassword: string
+  photo?: File | null
 }
 
 export interface AuthHealthResponse {
@@ -106,7 +105,17 @@ export const validateOrganizationRegistrationLink = async (token: string): Promi
 
 export const registerWithOrganizationLink = async (payload: RegisterWithOrganizationLinkPayload): Promise<AuthResponse> => {
   try {
-    const { data } = await api.post<AuthResponse>('/auth/register-with-organization-link', payload)
+    const formData = new FormData()
+    formData.append('token', payload.token)
+    formData.append('name', payload.name)
+    formData.append('email', payload.email)
+    formData.append('phoneNumber', payload.phoneNumber)
+    if (payload.creci) formData.append('creci', payload.creci)
+    formData.append('password', payload.password)
+    formData.append('confirmPassword', payload.confirmPassword)
+    if (payload.photo) formData.append('photo', payload.photo, payload.photo.name)
+
+    const { data } = await api.post<AuthResponse>('/auth/register-with-organization-link', formData)
     return data
   } catch (error) {
     if (axios.isAxiosError(error)) {
@@ -124,7 +133,14 @@ export const getAuthHealth = async (): Promise<AuthHealthResponse> => {
 
 export const acceptInvite = async (payload: AcceptInvitePayload): Promise<AuthResponse> => {
   try {
-    const { data } = await api.post<AuthResponse>('/auth/accept-invite', payload)
+    const formData = new FormData()
+    formData.append('token', payload.token)
+    formData.append('email', payload.email)
+    formData.append('password', payload.password)
+    formData.append('confirmPassword', payload.confirmPassword)
+    if (payload.photo) formData.append('photo', payload.photo, payload.photo.name)
+
+    const { data } = await api.post<AuthResponse>('/auth/accept-invite', formData)
     return data
   } catch (error) {
     if (axios.isAxiosError(error)) {

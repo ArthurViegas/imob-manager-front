@@ -10,6 +10,7 @@ import SidebarItemMb from "./SidebarItemMb.tsx";
 import type { RouteType } from "../../Routes/config.ts";
 import { Link as RouterLink } from 'react-router-dom';
 import logo from '../../assets/logo.png';
+import logoWhite from '../../assets/logo-white.png';
 import { createContext, useEffect, useState } from "react";
 import { useThemeMode } from "../../contexts/ThemeContext.tsx";
 import { useAuth } from "../../contexts/AuthContext.tsx";
@@ -41,6 +42,7 @@ const Sidebar: React.FC<SidebarProps> = ({ open, toggleDrawer, isMobile = false 
   const { mode } = useThemeMode();
   const { user } = useAuth();
   const colors = mode === "dark" ? darkColorConfigs : lightColorConfigs;
+  const currentLogo = mode === "dark" ? logoWhite : logo;
   const [systemVersion, setSystemVersion] = useState<string | null>(null);
   const [versionLoaded, setVersionLoaded] = useState(false);
 
@@ -130,8 +132,8 @@ const Sidebar: React.FC<SidebarProps> = ({ open, toggleDrawer, isMobile = false 
               objectFit: "contain",
               transition: "height 0.3s ease-in-out",
             }}
-            src={logo}
-            alt="logo"
+            src={currentLogo}
+            alt="Portal do Primeiro Imóvel"
           />
           {open && isMobile && (
             <IconButton

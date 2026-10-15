@@ -1,23 +1,16 @@
 import React, { useState } from 'react'
 import { Form, Input, Button as AntButton, Modal, theme } from 'antd'
-import { Box, Paper, Typography, Stack, useTheme } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import { EnvelopeSimple, Lock } from '@phosphor-icons/react'
-import logo from '../../../assets/logo.png'
-import loginCover from '../../../assets/login-cover.png'
 import { useAuth } from '../../../contexts/AuthContext'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { getSafeRedirect } from '../../../utils/redirect'
 import { Toaster, toast } from 'react-hot-toast'
-import { useBreakpoint } from '../../../hooks/useBreakpoint'
 import * as authService from '../../../services/authService'
-
-const backgroundImage = loginCover
+import AuthPageShell from '../../components/AuthPageShell/AuthPageShell'
 
 const Login: React.FC = () => {
   const { token } = theme.useToken()
-  const muiTheme = useTheme()
-  const { isMobile, isTablet } = useBreakpoint()
-  const isTabletDown = isMobile || isTablet
   const { login, loading } = useAuth()
   const [modalOpen, setModalOpen] = useState(false)
   const [recoverLoading, setRecoverLoading] = useState(false)
@@ -25,10 +18,6 @@ const Login: React.FC = () => {
   const [recoverEmail, setRecoverEmail] = useState('')
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const cardRadius = muiTheme.spacing(muiTheme.shape.borderRadius as number * 3)
-  const sectionSpacing = muiTheme.spacing(3)
-  const logoSize = muiTheme.spacing(9)
-  const panelPadding = { xs: muiTheme.spacing(4), sm: muiTheme.spacing(5) }
 
   const handleFinish = async (values: { email: string; password: string }) => {
     try {
@@ -38,8 +27,8 @@ const Login: React.FC = () => {
       })
 
       navigate(getSafeRedirect(searchParams.get('redirect')), { replace: true })
-    } catch (err: any) {
-      toast.error(err?.message || 'Erro ao realizar login. Verifique suas credenciais.', {
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Erro ao realizar login. Verifique suas credenciais.', {
         duration: 2600,
       })
     }
@@ -62,8 +51,8 @@ const Login: React.FC = () => {
       toast.success('Código de redefinição enviado para seu e-mail!', {
         duration: 2600,
       })
-    } catch (err: any) {
-      toast.error(err?.message || 'Erro ao solicitar redefinição de senha.', {
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Erro ao solicitar redefinição de senha.', {
         duration: 2600,
       })
     } finally {
@@ -80,22 +69,22 @@ const Login: React.FC = () => {
         newPassword: values.newPassword,
         confirmPassword: values.confirmPassword,
       })
-      
+
       // Apply auth response
       localStorage.setItem('user', JSON.stringify(response.user))
       localStorage.setItem('token', response.token)
       localStorage.setItem('tenant', JSON.stringify(response.tenant))
-      
+
       setModalOpen(false)
       toast.success('Senha redefinida com sucesso! Você será redirecionado.', {
         duration: 2600,
       })
-      
+
       setTimeout(() => {
         window.location.href = '/'
       }, 1000)
-    } catch (err: any) {
-      toast.error(err?.message || 'Erro ao redefinir senha.', {
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Erro ao redefinir senha.', {
         duration: 2600,
       })
     } finally {
@@ -120,155 +109,80 @@ const Login: React.FC = () => {
           },
         }}
       />
-      <Box
-        sx={{
-          minHeight: '100vh',
-          width: '100%',
-          display: 'flex',
-          flexDirection: { xs: 'column', md: 'row' },
-          backgroundColor: token.colorBgBase,
-        }}
-      >
-        {!isTabletDown && (
-          <Box
-            sx={{
-              flex: 1,
-              position: 'relative',
-              minHeight: '100vh',
-              backgroundImage: `url(${backgroundImage})`,
-              backgroundSize: 'contain',
-              backgroundPosition: 'center',
-              backgroundRepeat: 'no-repeat',
-              backgroundColor: '#ffffff',
-            }}
-          />
-        )}
-        <Box
-          sx={{
-            flex: { xs: 1, md: '0 0 440px' },
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            py: { xs: 8, sm: 10, md: 0 },
-            px: { xs: 3, sm: 4, md: 6 },
-            backgroundColor: token.colorBgBase,
-          }}
+      <AuthPageShell heading="Bem-vindo de volta" description="Faça login para acessar sua conta." align="flex-start">
+        <Form
+          name="login"
+          layout="vertical"
+          style={{ width: '100%' }}
+          requiredMark
+          onFinish={handleFinish}
         >
-          <Paper
-            elevation={0}
-            sx={{
-              width: '100%',
-              maxWidth: 420,
-              borderRadius: cardRadius,
-              p: panelPadding,
-              backgroundColor: token.colorBgContainer,
-              border: `1px solid ${token.colorBorderSecondary}`,
-              boxShadow: token.boxShadowSecondary,
-            }}
+          <Form.Item
+            label="E-mail"
+            name="email"
+            rules={[
+              { required: true, message: 'Digite seu e-mail!' },
+              { type: 'email', message: 'Digite um e-mail válido!' },
+            ]}
           >
-            <Stack spacing={4}>
-              <Stack spacing={2}>
-                <Box
-                  component="img"
-                  src={logo}
-                  alt="Portal do Primeiro Imóvel"
-                  sx={{
-                    width: logoSize,
-                    height: logoSize,
-                    objectFit: 'contain',
-                    alignSelf: 'center',
-                  }}
-                />
-                <Stack spacing={0.75}>
-                  <Typography variant="h5" fontWeight={600} sx={{ color: token.colorText }}>
-                    Bem-vindo de volta
-                  </Typography>
-                  <Typography variant="body2" sx={{ color: token.colorTextSecondary }}>
-                    Faça login para acessar sua conta.
-                  </Typography>
-                </Stack>
-              </Stack>
+            <Input
+              size="large"
+              type="email"
+              allowClear
+              prefix={<EnvelopeSimple size={18} weight="bold" style={{ color: token.colorTextSecondary }} />}
+              placeholder="Seu e-mail"
+              autoComplete="email"
+            />
+          </Form.Item>
 
-              <Form
-                name="login"
-                layout="vertical"
-                style={{ width: '100%' }}
-                requiredMark={false}
-                onFinish={handleFinish}
-              >
-                <Form.Item
-                  label="E-mail *"
-                  name="email"
-                  rules={[
-                    { required: true, message: 'Digite seu e-mail!' },
-                    { type: 'email', message: 'Digite um e-mail válido!' },
-                  ]}
-                >
-                  <Input
-                    size="large"
-                    type="email"
-                    allowClear
-                    prefix={<EnvelopeSimple size={18} weight="bold" style={{ color: token.colorTextSecondary }} />}
-                    placeholder="Seu e-mail"
-                    autoComplete="email"
-                  />
-                </Form.Item>
+          <Form.Item
+            label="Senha"
+            name="password"
+            rules={[{ required: true, message: 'Digite sua senha!' }]}
+          >
+            <Input.Password
+              size="large"
+              prefix={<Lock size={18} weight="bold" style={{ color: token.colorTextSecondary }} />}
+              placeholder="Sua senha"
+              autoComplete="current-password"
+            />
+          </Form.Item>
 
-                <Form.Item
-                  label="Senha *"
-                  name="password"
-                  rules={[{ required: true, message: 'Digite sua senha!' }]}
-                >
-                  <Input.Password
-                    size="large"
-                    prefix={<Lock size={18} weight="bold" style={{ color: token.colorTextSecondary }} />}
-                    placeholder="Sua senha"
-                    autoComplete="current-password"
-                  />
-                </Form.Item>
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 3 }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: token.colorPrimary,
+                cursor: 'pointer',
+                fontWeight: 600,
+                transition: 'color 0.2s ease',
+                '&:hover': { color: token.colorPrimaryHover },
+              }}
+              onClick={handleForgot}
+            >
+              Esqueceu sua senha?
+            </Typography>
+          </Box>
 
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 3 }}>
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      color: token.colorPrimary,
-                      cursor: 'pointer',
-                      fontWeight: 600,
-                      transition: 'color 0.2s ease',
-                      '&:hover': { color: token.colorPrimaryHover },
-                    }}
-                    onClick={handleForgot}
-                  >
-                    Esqueceu sua senha?
-                  </Typography>
-                </Box>
-
-                <Form.Item style={{ marginBottom: 0 }}>
-                  <AntButton
-                    type="primary"
-                    htmlType="submit"
-                    block
-                    size="large"
-                    loading={loading}
-                    style={{
-                      borderRadius: token.borderRadiusLG,
-                      fontWeight: 600,
-                      height: 48,
-                      transition: 'transform 0.18s ease',
-                    }}
-                  >
-                    Entrar
-                  </AntButton>
-                </Form.Item>
-              </Form>
-
-              <Typography variant="caption" align="center" sx={{ color: token.colorTextTertiary }}>
-                © {new Date().getFullYear()} Portal do Primeiro Imóvel. Todos os direitos reservados.
-              </Typography>
-            </Stack>
-          </Paper>
-        </Box>
-      </Box>
+          <Form.Item style={{ marginBottom: 0 }}>
+            <AntButton
+              type="primary"
+              htmlType="submit"
+              block
+              size="large"
+              loading={loading}
+              style={{
+                borderRadius: token.borderRadiusLG,
+                fontWeight: 600,
+                height: 48,
+                transition: 'transform 0.18s ease',
+              }}
+            >
+              Entrar
+            </AntButton>
+          </Form.Item>
+        </Form>
+      </AuthPageShell>
       <Modal
         open={modalOpen}
         title={recoverStep === 'email' ? 'Recuperar senha' : 'Redefinir senha'}
@@ -280,7 +194,7 @@ const Login: React.FC = () => {
         {recoverStep === 'email' ? (
           <Form layout="vertical" onFinish={handleRequestReset}>
             <Form.Item
-              label="E-mail *"
+              label="E-mail"
               name="email"
               rules={[
                 { required: true, message: 'Digite seu e-mail!' },
@@ -308,7 +222,7 @@ const Login: React.FC = () => {
         ) : (
           <Form layout="vertical" onFinish={handleResetPassword}>
             <Form.Item
-              label="Código de redefinição *"
+              label="Código de redefinição"
               name="code"
               rules={[
                 { required: true, message: 'Digite o código!' },
@@ -318,7 +232,7 @@ const Login: React.FC = () => {
               <Input placeholder="000000" maxLength={6} />
             </Form.Item>
             <Form.Item
-              label="Nova senha *"
+              label="Nova senha"
               name="newPassword"
               rules={[
                 { required: true, message: 'Digite a nova senha!' },
@@ -328,7 +242,7 @@ const Login: React.FC = () => {
               <Input.Password placeholder="Nova senha" />
             </Form.Item>
             <Form.Item
-              label="Confirmar senha *"
+              label="Confirmar senha"
               name="confirmPassword"
               rules={[
                 { required: true, message: 'Confirme a senha!' },

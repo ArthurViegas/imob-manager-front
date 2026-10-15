@@ -3,6 +3,7 @@ import { theme } from 'antd'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import { useBreakpoint } from '../../../hooks/useBreakpoint'
 import { getSeriesColor } from './dashboardColors'
+import { toTitleCase } from '../../common/helpers'
 import type { FunnelStage, FunnelSummary } from '../../../services/dashboardService'
 
 export interface DashboardFunnelProps {
@@ -17,6 +18,14 @@ export interface DashboardFunnelProps {
 // Trapezoid funnel visualization with legend on left and funnel on right.
 // Each stage is narrower than the previous (true funnel shape).
 // Optional summary cards at bottom for overall conversion, average time, total sales.
+const normalizeStageLabel = (label: string): string => {
+  const spacedLabel = label
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+
+  return toTitleCase(spacedLabel)
+}
+
 const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, stageColors, height = 200, showSummary = false, funnelSummary }) => {
   const { token } = theme.useToken()
   const { mode } = useThemeMode()
@@ -24,48 +33,67 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
   const { isMobile } = useBreakpoint()
 
   const funnelLevels = stages.map((stage, index) => ({
-    label: stageLabels?.[stage.stage] ?? stage.stage,
+    label: normalizeStageLabel(stageLabels?.[stage.stage] ?? stage.stage),
     count: stage.count,
     percentage: stage.percentage,
     color: stageColors?.[stage.stage] ?? getSeriesColor(index, isDark),
   }))
 
-  // Calculate trapezoid widths - each stage narrower than previous
-  const levelHeight = (height - 20) / funnelLevels.length
-  const maxFunnelWidth = 280
-  const minFunnelWidth = 80
+  // Use the same row height and gap for the legend and funnel bars so each stage aligns exactly.
+  const levelGap = 6
+  const funnelHeight = Math.max(height, funnelLevels.length * 24 + Math.max(funnelLevels.length - 1, 0) * levelGap)
+  const levelHeight = (funnelHeight - Math.max(funnelLevels.length - 1, 0) * levelGap) / Math.max(funnelLevels.length, 1)
+  const maxFunnelWidth = 420
+  const minFunnelWidth = 120
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Funnel body with legend and visualization */}
-      <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: isMobile ? 12 : 24, alignItems: isMobile ? 'stretch' : 'center' }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: isMobile ? '1fr' : 'minmax(280px, 1fr) minmax(300px, 1.2fr)',
+          gap: isMobile ? 12 : 28,
+          alignItems: 'start',
+        }}
+      >
         {/* Legend - compact table layout */}
-        <div style={{ width: isMobile ? '100%' : 200, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateRows: `repeat(${Math.max(funnelLevels.length, 1)}, minmax(0, 1fr))`,
+            gap: levelGap,
+            height: funnelHeight,
+            minWidth: 0,
+          }}
+        >
           {funnelLevels.map((level, index) => (
             <div
               key={`legend-${index}`}
               style={{
-                display: 'flex',
+                display: 'grid',
+                gridTemplateColumns: 'minmax(0, 1fr) 52px',
                 alignItems: 'center',
-                gap: 8,
-                padding: '4px 0',
+                gap: 12,
+                minHeight: 0,
               }}
             >
-              <div
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: '50%',
-                  backgroundColor: level.color,
-                  flexShrink: 0,
-                }}
-              />
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1 }}>
-                <div style={{ fontSize: 12, fontWeight: 500, color: token.colorText, minWidth: isMobile ? 0 : 120, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{level.label}</div>
-                <div style={{ fontSize: 12, fontWeight: 600, color: token.colorText, width: 24, textAlign: 'right', flexShrink: 0 }}>{level.count}</div>
-                <div style={{ fontSize: 11, color: token.colorTextSecondary, width: 36, textAlign: 'right', flexShrink: 0 }}>
-                  {level.percentage.toFixed(1)}%
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                <div
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    backgroundColor: level.color,
+                    flexShrink: 0,
+                  }}
+                />
+                <div style={{ fontSize: 12, fontWeight: 500, color: token.colorText, minWidth: 0, lineHeight: 1.35 }}>
+                  {level.label}
                 </div>
+              </div>
+              <div style={{ fontSize: 11, color: token.colorTextSecondary, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                {level.percentage.toFixed(1)}%
               </div>
             </div>
           ))}
@@ -74,28 +102,30 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
         {/* Trapezoid Funnel */}
         <div
           style={{
-            width: isMobile ? '100%' : maxFunnelWidth,
-            height,
+            width: '100%',
+            maxWidth: maxFunnelWidth,
+            height: funnelHeight,
+            justifySelf: 'center',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: 4,
+            gap: levelGap,
           }}
         >
           {funnelLevels.map((level, index) => {
             // Calculate width: wider at bottom, narrower at top
-            const progress = index / (funnelLevels.length - 1)
+            const progress = index / Math.max(funnelLevels.length - 1, 1)
             const width = isMobile
               ? `${100 - (100 - (minFunnelWidth / maxFunnelWidth) * 100) * progress}%`
-              : maxFunnelWidth - (maxFunnelWidth - minFunnelWidth) * progress
+              : `${maxFunnelWidth - (maxFunnelWidth - minFunnelWidth) * progress}px`
 
             return (
               <div
                 key={`funnel-level-${index}`}
                 style={{
                   width,
-                  height: levelHeight - 4,
+                  height: levelHeight,
                   backgroundColor: level.color,
                   borderRadius: 6,
                   display: 'flex',

@@ -1,32 +1,18 @@
 import React, { useState, useEffect } from 'react'
-import { Form, Input, Button as AntButton, theme, Spin } from 'antd'
-import { Box, Paper, Typography, Stack, useTheme } from '@mui/material'
+import { Form, Input, Button as AntButton, Spin } from 'antd'
 import { EnvelopeSimple, Lock } from '@phosphor-icons/react'
-import logo from '../../../assets/logo.png'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Toaster, toast } from 'react-hot-toast'
-import { useThemeMode } from '../../../contexts/ThemeContext'
-import { useBreakpoint } from '../../../hooks/useBreakpoint'
 import * as authService from '../../../services/authService'
-
-const backgroundImage = 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80'
+import UserPhotoUpload from '../../components/UserPhotoUpload/UserPhotoUpload'
+import AuthPageShell from '../../components/AuthPageShell/AuthPageShell'
 
 const PrimeiroAcesso: React.FC = () => {
-  const { token } = theme.useToken()
-  const muiTheme = useTheme()
-  const { isMobile, isTablet } = useBreakpoint()
-  const isTabletDown = isMobile || isTablet
   const [searchParams] = useSearchParams()
   const [loading, setLoading] = useState(false)
+  const [photo, setPhoto] = useState<File | null>(null)
   const [inviteToken, setInviteToken] = useState('')
-  const { mode } = useThemeMode()
   const navigate = useNavigate()
-  const cardRadius = muiTheme.spacing(muiTheme.shape.borderRadius as number * 3)
-  const logoSize = muiTheme.spacing(9)
-  const panelPadding = { xs: muiTheme.spacing(4), sm: muiTheme.spacing(5) }
-  const overlayGradient = mode === 'dark'
-    ? 'linear-gradient(135deg, rgba(8,12,26,0.82) 0%, rgba(8,12,26,0.6) 65%)'
-    : 'linear-gradient(135deg, rgba(12,18,38,0.55) 0%, rgba(12,18,38,0.38) 65%)'
 
   useEffect(() => {
     const token = searchParams.get('token')
@@ -46,6 +32,7 @@ const PrimeiroAcesso: React.FC = () => {
         email: values.email,
         password: values.password,
         confirmPassword: values.confirmPassword,
+        photo,
       })
 
       // Apply auth response
@@ -60,8 +47,8 @@ const PrimeiroAcesso: React.FC = () => {
       setTimeout(() => {
         window.location.href = '/'
       }, 1000)
-    } catch (err: any) {
-      toast.error(err?.message || 'Erro ao ativar conta.', {
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Erro ao ativar conta.', {
         duration: 2600,
       })
     } finally {
@@ -71,18 +58,12 @@ const PrimeiroAcesso: React.FC = () => {
 
   if (!inviteToken) {
     return (
-      <Box
-        sx={{
-          minHeight: '100vh',
-          width: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: token.colorBgBase,
-        }}
+      <AuthPageShell
+        heading="Bem-vindo!"
+        description="Validando seu convite..."
       >
-        <Spin size="large" />
-      </Box>
+        <div style={{ display: 'flex', justifyContent: 'center' }}><Spin /></div>
+      </AuthPageShell>
     )
   }
 
@@ -91,183 +72,54 @@ const PrimeiroAcesso: React.FC = () => {
       <Toaster
         position="bottom-right"
         toastOptions={{
-          style: {
-            borderRadius: token.borderRadiusLG,
-            padding: '16px 20px',
-            fontFamily: 'Inter, Roboto, Segoe UI, sans-serif',
-            background: token.colorBgElevated ?? token.colorBgContainer,
-            color: token.colorText,
-            boxShadow: token.boxShadowSecondary,
-            border: `1px solid ${token.colorBorderSecondary}`,
-            transition: 'transform 0.25s ease, opacity 0.25s ease',
-          },
+          duration: 2600,
         }}
       />
-      <Box
-        sx={{
-          minHeight: '100vh',
-          width: '100%',
-          display: 'flex',
-          flexDirection: { xs: 'column', md: 'row' },
-          backgroundColor: token.colorBgBase,
-        }}
+      <AuthPageShell
+        heading="Bem-vindo!"
+        description="Complete seu cadastro e ative sua conta."
       >
-        {!isTabletDown && (
-          <Box
-            sx={{
-              flex: 1,
-              position: 'relative',
-              minHeight: '100vh',
-              backgroundImage: `url(${backgroundImage})`,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-            }}
-          >
-            <Box
-              sx={{
-                position: 'absolute',
-                inset: 0,
-                background: overlayGradient,
-              }}
-            />
-          </Box>
-        )}
-        <Box
-          sx={{
-            flex: { xs: 1, md: '0 0 440px' },
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            py: { xs: 8, sm: 10, md: 0 },
-            px: { xs: 3, sm: 4, md: 6 },
-            backgroundColor: token.colorBgBase,
-          }}
+        <Form
+          name="accept-invite"
+          layout="vertical"
+          style={{ width: '100%' }}
+          requiredMark
+          onFinish={handleFinish}
         >
-          <Paper
-            elevation={0}
-            sx={{
-              width: '100%',
-              maxWidth: 420,
-              borderRadius: cardRadius,
-              p: panelPadding,
-              backgroundColor: token.colorBgContainer,
-              border: `1px solid ${token.colorBorderSecondary}`,
-              boxShadow: token.boxShadowSecondary,
-            }}
+          <Form.Item style={{ marginBottom: 16 }}>
+            <UserPhotoUpload value={null} onChange={setPhoto} disabled={loading} />
+          </Form.Item>
+          <Form.Item
+            name="email"
+            rules={[{ required: true, message: 'Digite seu e-mail!' }, { type: 'email', message: 'Digite um e-mail válido!' }]}
           >
-            <Stack spacing={4}>
-              <Stack spacing={2}>
-                <Box
-                  component="img"
-                  src={logo}
-                  alt="Portal do Primeiro Imóvel"
-                  sx={{
-                    width: logoSize,
-                    height: logoSize,
-                    objectFit: 'contain',
-                    alignSelf: 'center',
-                  }}
-                />
-                <Stack spacing={0.75}>
-                  <Typography variant="h5" fontWeight={600} sx={{ color: token.colorText }}>
-                    Bem-vindo!
-                  </Typography>
-                  <Typography variant="body2" sx={{ color: token.colorTextSecondary }}>
-                    Complete seu cadastro e ative sua conta.
-                  </Typography>
-                </Stack>
-              </Stack>
-
-              <Form
-                name="accept-invite"
-                layout="vertical"
-                style={{ width: '100%' }}
-                requiredMark={false}
-                onFinish={handleFinish}
-              >
-                <Form.Item
-                  label="E-mail *"
-                  name="email"
-                  rules={[
-                    { required: true, message: 'Digite seu e-mail!' },
-                    { type: 'email', message: 'Digite um e-mail válido!' },
-                  ]}
-                >
-                  <Input
-                    size="large"
-                    type="email"
-                    allowClear
-                    prefix={<EnvelopeSimple size={18} weight="bold" style={{ color: token.colorTextSecondary }} />}
-                    placeholder="Seu e-mail"
-                    autoComplete="email"
-                  />
-                </Form.Item>
-
-                <Form.Item
-                  label="Senha *"
-                  name="password"
-                  rules={[
-                    { required: true, message: 'Digite uma senha!' },
-                    { min: 8, message: 'Senha deve ter no mínimo 8 caracteres!' },
-                  ]}
-                >
-                  <Input.Password
-                    size="large"
-                    prefix={<Lock size={18} weight="bold" style={{ color: token.colorTextSecondary }} />}
-                    placeholder="Sua senha"
-                    autoComplete="new-password"
-                  />
-                </Form.Item>
-
-                <Form.Item
-                  label="Confirmar senha *"
-                  name="confirmPassword"
-                  rules={[
-                    { required: true, message: 'Confirme a senha!' },
-                    ({ getFieldValue }) => ({
-                      validator(_, value) {
-                        if (!value || getFieldValue('password') === value) {
-                          return Promise.resolve()
-                        }
-                        return Promise.reject(new Error('As senhas não correspondem!'))
-                      },
-                    }),
-                  ]}
-                >
-                  <Input.Password
-                    size="large"
-                    prefix={<Lock size={18} weight="bold" style={{ color: token.colorTextSecondary }} />}
-                    placeholder="Confirmar senha"
-                    autoComplete="new-password"
-                  />
-                </Form.Item>
-
-                <Form.Item style={{ marginBottom: 0 }}>
-                  <AntButton
-                    type="primary"
-                    htmlType="submit"
-                    block
-                    size="large"
-                    loading={loading}
-                    style={{
-                      borderRadius: token.borderRadiusLG,
-                      fontWeight: 600,
-                      height: 48,
-                      transition: 'transform 0.18s ease',
-                    }}
-                  >
-                    Ativar conta
-                  </AntButton>
-                </Form.Item>
-              </Form>
-
-              <Typography variant="caption" align="center" sx={{ color: token.colorTextTertiary }}>
-                © {new Date().getFullYear()} Portal do Primeiro Imóvel. Todos os direitos reservados.
-              </Typography>
-            </Stack>
-          </Paper>
-        </Box>
-      </Box>
+            <Input size="large" type="email" allowClear prefix={<EnvelopeSimple size={18} />} placeholder="E-mail" autoComplete="email" />
+          </Form.Item>
+          <Form.Item
+            name="password"
+            rules={[{ required: true, message: 'Digite uma senha!' }, { min: 8, message: 'Senha deve ter no mínimo 8 caracteres!' }]}
+          >
+            <Input.Password size="large" prefix={<Lock size={18} />} placeholder="Senha" autoComplete="new-password" />
+          </Form.Item>
+          <Form.Item
+            name="confirmPassword"
+            dependencies={['password']}
+            rules={[{ required: true, message: 'Confirme a senha!' }, ({ getFieldValue }) => ({ validator(_, value) { return !value || getFieldValue('password') === value ? Promise.resolve() : Promise.reject(new Error('As senhas não correspondem!')) } })]}
+          >
+            <Input.Password size="large" prefix={<Lock size={18} />} placeholder="Confirmar senha" autoComplete="new-password" />
+          </Form.Item>
+          <AntButton
+            type="primary"
+            htmlType="submit"
+            block
+            size="large"
+            loading={loading}
+            style={{ marginTop: 8 }}
+          >
+            Ativar conta
+          </AntButton>
+        </Form>
+      </AuthPageShell>
     </>
   )
 }
