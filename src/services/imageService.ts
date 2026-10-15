@@ -11,9 +11,6 @@ export const uploadPropertyImage = async (
   const { data } = await api.post<PropertyImage>(
     `/properties/${propertyId}/images`,
     formData,
-    {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    }
   )
   return data
 }
@@ -30,9 +27,6 @@ export const bulkUploadPropertyImages = async (
   const { data } = await api.post<PropertyImage[]>(
     `/properties/${propertyId}/images/bulk`,
     formData,
-    {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    }
   )
   return data
 }

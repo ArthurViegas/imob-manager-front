@@ -7,6 +7,7 @@ export interface User {
   profileType: ProfileType
   status: boolean
   organizationId?: string
+  photoUrl?: string | null
 }
 
 export enum ProfileType {
