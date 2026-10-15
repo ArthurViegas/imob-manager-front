@@ -653,6 +653,30 @@ Cross-cutting infrastructure:
 - When to use: restoring or adding entity creation where a full-featured edit form already exists.
 - When not to use: create flows that collect only 2–3 trivial fields (a lightweight inline form may be cheaper) or entities whose create semantics differ fundamentally from edit (e.g. multi-step wizards).
 
+### Shared auth page shell (`AuthPageShell`)
+- Purpose: keep every standalone auth screen (login, first-access invite, shared registration link, future recovery/onboarding pages) visually identical by extracting the split-screen layout into one component.
+- Location/reference implementation: `src/App/components/AuthPageShell/AuthPageShell.tsx`, consumed by `src/App/pages/Login/Login.tsx`, `src/App/pages/PrimeiroAcesso/PrimeiroAcesso.tsx`, and `src/App/pages/CadastroCompartilhado/CadastroCompartilhado.tsx`.
+- Behavior:
+  - Desktop split: ~2/3 visual panel (`login-cover.png`, `contain`, centered, white surface) + ~1/3 form panel (`flex: 0 0 33.3333%`, `colorBgContainer` — never `colorBgBase`). Mobile/tablet hides the image panel and the form panel goes full-width with `100dvh`.
+  - Flex-column panel: content area (`flex: 1`) + copyright footer pinned to the panel bottom. No nested `Paper`/`Card` inside the panel — content is exposed directly on the surface.
+  - `align` prop controls vertical placement: default `center` (tall registration forms) or `flex-start` with proportional `vh` top padding (`~14vh` desktop / `~6vh` mobile) for short forms like Login.
+  - Theme-aware logo (`logo.png` light / `logo-white.png` dark via `useThemeMode`), ~108px, centered, followed by left-aligned `heading`/`description` props.
+  - Form conventions inside the shell: single column, `layout="vertical"`, Ant `requiredMark` (never hardcode `*` in labels), registration forms use internal placeholders instead of labels, `size="large"` inputs, `block` + `size="large"` primary submit. The shell owns `maxWidth` — children must not add their own `maxWidth`/`paddingInline` (nested caps squeeze the form).
+- When to use: any standalone (non-`MainLayout`) authentication or public-facing entry screen.
+- When not to use: screens inside the authenticated app chrome, or one-shot task pages with their own centered-card pattern (`LeadAcceptance`).
+
+### Avatar photo upload (`UserPhotoUpload`)
+- Purpose: optional profile-photo selection with square crop, shared across registration, invite, profile, and admin user forms.
+- Location/reference implementation: `src/App/components/UserPhotoUpload/UserPhotoUpload.tsx`.
+- Behavior:
+  - Compact centered avatar (88px); hover/focus overlay exposes only an edit icon; clicking opens a `Popover` anchored to the avatar with `Visualizar foto` / `Adicionar foto` / `Remover foto` — no inline dropzone in the form, no helper caption under the avatar.
+  - File selection happens in a `Modal` with `Upload.Dragger`; validation (JPEG/PNG/WebP, ≤10MB) runs in `beforeUpload` before opening a second `Modal` with `react-easy-crop` (`aspect={1}`, `cropShape="round"`, zoom `Slider`); the crop is rasterized via canvas to a JPEG `File` passed to `onChange`.
+  - Temporary `URL.createObjectURL` objects are tracked in refs and revoked on replace/cancel/unmount; `resetSignal` clears a pending preview.
+  - Two persistence modes: forms pass the `File` up for the parent submit (registration `FormData`), while `onRemovePersisted` (profile page) fires the delete API immediately.
+  - Feedback via `useUiFeedback`; a11y via `aria-label` on the overlay button and keyboard-focusable overlay.
+- When to use: any user-facing avatar/photo field, staged (FormData) or immediate-persistence flows.
+- When not to use: multi-image galleries (use `PropertyImageGallery`) or non-image uploads.
+
 ---
 
 ## Screens to migrate to this design system
