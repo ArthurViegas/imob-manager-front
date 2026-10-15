@@ -3,13 +3,14 @@ import { Button, Modal, Form, Input, Select, Tooltip, Space, Typography, theme }
 import type { ColumnsType } from 'antd/es/table'
 import { EditOutlined, DeleteOutlined, ReloadOutlined, SearchOutlined, MailOutlined } from '@ant-design/icons'
 import { useAuth } from '../../../contexts/AuthContext'
-import { getUsers, createUser, updateUser, deleteUser, resendInvite } from '../../../services/userService'
+import { getUsers, createUser, updateUser, deleteUser, resendInvite, type UserFormPayload } from '../../../services/userService'
 import { ProfileType, User } from '../../../types/auth'
 import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { PageHeader, DataTable, StatusBadge, RoleBadge, Avatar, EmptyState } from '../../components/management'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import OrganizationRegistrationLinkCard from '../../components/OrganizationRegistrationLinkCard/OrganizationRegistrationLinkCard'
+import UserPhotoUpload from '../../components/UserPhotoUpload/UserPhotoUpload'
 
 const { Text } = Typography
 const { Option } = Select
@@ -29,8 +30,10 @@ const UsersManagement: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('')
   const [roleFilter, setRoleFilter] = useState<string>('')
   const [sortValue, setSortValue] = useState<string>('')
+  const [photo, setPhoto] = useState<File | null>(null)
 
   const handleEdit = (user: User) => {
+    setPhoto(null)
     setEditingUser(user)
     setModalOpen(true)
     form.setFieldsValue({
@@ -49,7 +52,7 @@ const UsersManagement: React.FC = () => {
       try {
         const data = await getUsers()
         setUsers(data)
-      } catch (_e) {
+      } catch {
         // Trate o erro conforme necessário
       } finally {
         setLoading(false)
@@ -58,21 +61,23 @@ const UsersManagement: React.FC = () => {
     fetchUsers()
   }, [token])
 
-  const handleCreateUser = async (values: any) => {
+  const handleCreateUser = async (values: Omit<UserFormPayload, 'photo'>) => {
     try {
+      const payload: UserFormPayload = { ...values, photo }
       if (editingUser) {
-        await updateUser(editingUser.id, values)
+        await updateUser(editingUser.id, payload)
         ui.success('Usuário atualizado com sucesso!')
       } else {
-        await createUser(values)
+        await createUser(payload)
         ui.success('Convite enviado com sucesso!')
       }
       setModalOpen(false)
       setEditingUser(null)
+      setPhoto(null)
       form.resetFields()
       const data = await getUsers()
       setUsers(data)
-    } catch (_e) {
+    } catch {
       ui.error('Erro ao salvar usuário')
     }
   }
@@ -87,7 +92,7 @@ const UsersManagement: React.FC = () => {
         try {
           await resendInvite(record.id)
           ui.success('Convite reenviado com sucesso!')
-        } catch (_e) {
+        } catch {
           ui.error('Erro ao reenviar convite')
         }
       },
@@ -95,6 +100,7 @@ const UsersManagement: React.FC = () => {
   }
 
   const handleOpenModal = () => {
+    setPhoto(null)
     setEditingUser(null)
     setModalOpen(true)
     form.resetFields()
@@ -117,7 +123,7 @@ const UsersManagement: React.FC = () => {
           ui.success('Usuário excluído com sucesso')
           const data = await getUsers()
           setUsers(data)
-        } catch (_e) {
+        } catch {
           ui.error('Erro ao excluir usuário')
         }
       },
@@ -129,7 +135,7 @@ const UsersManagement: React.FC = () => {
     try {
       const data = await getUsers()
       setUsers(data)
-    } catch (_e) {
+    } catch {
       ui.error('Erro ao atualizar usuários')
     } finally {
       setLoading(false)
@@ -388,12 +394,13 @@ const UsersManagement: React.FC = () => {
       <Modal
         title={editingUser ? 'Editar Usuário' : 'Enviar Convite'}
         open={modalOpen}
-        onCancel={() => { setModalOpen(false); setEditingUser(null); }}
+        onCancel={() => { setModalOpen(false); setEditingUser(null); setPhoto(null); form.resetFields() }}
         onOk={() => form.submit()}
         okText={editingUser ? 'Salvar' : 'Enviar Convite'}
         cancelText="Cancelar"
       >
         <Form form={form} layout="vertical" onFinish={handleCreateUser}>
+          <UserPhotoUpload value={editingUser?.photoUrl} onChange={setPhoto} disabled={loading} />
           <Form.Item name="name" label="Nome" rules={[{ required: true, message: 'Informe o nome' }]}> 
             <Input />
           </Form.Item>

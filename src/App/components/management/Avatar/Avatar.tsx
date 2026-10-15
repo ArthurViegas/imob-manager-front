@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Avatar as AntAvatar } from 'antd';
 import { UserOutlined } from '@ant-design/icons';
 import { useThemeMode } from '../../../../contexts/ThemeContext';
@@ -13,6 +13,11 @@ interface AvatarProps {
 const Avatar: React.FC<AvatarProps> = ({ name, photoUrl, size = 40, style }) => {
   const { mode } = useThemeMode();
   const isDark = mode === 'dark';
+  const [imageFailed, setImageFailed] = useState(false);
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [photoUrl]);
 
   const getInitials = (fullName?: string): string => {
     if (!fullName) return '';
@@ -25,10 +30,14 @@ const Avatar: React.FC<AvatarProps> = ({ name, photoUrl, size = 40, style }) => 
 
   const initials = getInitials(name);
 
-  if (photoUrl) {
+  if (photoUrl && !imageFailed) {
     return (
       <AntAvatar
         src={photoUrl}
+        onError={() => {
+          setImageFailed(true);
+          return false;
+        }}
         size={size}
         style={{
           backgroundColor: isDark ? 'rgba(255, 255, 255, 0.1)' : '#f0f0f0',
