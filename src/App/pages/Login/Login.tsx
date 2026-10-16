@@ -132,6 +132,7 @@ const Login: React.FC = () => {
               prefix={<EnvelopeSimple size={18} weight="bold" style={{ color: token.colorTextSecondary }} />}
               placeholder="Seu e-mail"
               autoComplete="email"
+              style={{ minHeight: 48 }}
             />
           </Form.Item>
 
@@ -145,6 +146,7 @@ const Login: React.FC = () => {
               prefix={<Lock size={18} weight="bold" style={{ color: token.colorTextSecondary }} />}
               placeholder="Sua senha"
               autoComplete="current-password"
+              style={{ minHeight: 48 }}
             />
           </Form.Item>
 
