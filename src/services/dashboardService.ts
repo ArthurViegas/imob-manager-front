@@ -245,3 +245,31 @@ export const getBrokerDashboard = async (
   const { data } = await api.get<BrokerDashboard>(`/dashboard/broker?${qs}`)
   return data
 }
+
+// ─── Analítico: Funnel Relationship KPIs ─────────────────────────────────────
+
+export interface FunnelRelationshipKPI {
+  fromStageCode: string
+  fromStageLabel: string
+  toStageCode: string
+  toStageLabel: string
+  sourceCount: number
+  destinationCount: number
+  inputPerOutput: number | null
+  hasOutput: boolean
+}
+
+export interface FunnelRelationshipAnalytics {
+  startDate?: string | null
+  endDate?: string | null
+  cohortDefinition: string
+  kpis: FunnelRelationshipKPI[]
+}
+
+export const getFunnelRelationshipAnalytics = async (
+  params: ManagementDashboardFilters = {}
+): Promise<FunnelRelationshipAnalytics> => {
+  const qs = buildManagementQueryString(params)
+  const { data } = await api.get<FunnelRelationshipAnalytics>(`/dashboard/analytics/funnel-relationships?${qs}`)
+  return data
+}
