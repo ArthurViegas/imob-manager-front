@@ -72,7 +72,8 @@ const LeadQualificationModal: React.FC<LeadQualificationModalProps> = ({
       }}
     >
       <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-        O lead <strong>{lead?.name}</strong> está apto para comprar agora?
+        De acordo com o perfil financeiro, <strong>{lead?.name}</strong> estaria APTO ou NÃO APTO para
+        comprar pelo menos um dos nossos empreendimentos?
       </Typography.Text>
 
       <Segmented

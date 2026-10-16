@@ -1,18 +1,15 @@
 /**
  * SalesDashboardHeader - Header do Dashboard de Vendas
- * 
+ *
  * Componente reutilizável para o header do dashboard de vendas
  * Inclui:
- * - Título e período
  * - Filtros (data inicial, data final, broker)
  * - Botão de atualizar
- * - Toggle de tema
  */
 
 import React from 'react'
 import { Button, DatePicker, Select, theme, Space, Spin } from 'antd'
-import { ArrowsClockwise, Sun, Moon } from '@phosphor-icons/react'
-import { useThemeMode } from '../../../../contexts/ThemeContext'
+import { ArrowsClockwise } from '@phosphor-icons/react'
 import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
 import type { SalesDashboardFilters } from '../../../../types/salesDashboard'
@@ -35,7 +32,6 @@ const SalesDashboardHeader: React.FC<SalesDashboardHeaderProps> = ({
   isFetching = false,
 }) => {
   const { token } = theme.useToken()
-  const { mode, toggleTheme } = useThemeMode()
 
   const handleDateRangeChange = (dates: [Dayjs | null, Dayjs | null] | null) => {
     if (dates && dates[0] && dates[1]) {
@@ -74,18 +70,8 @@ const SalesDashboardHeader: React.FC<SalesDashboardHeaderProps> = ({
         background: token.colorBgContainer,
       }}
     >
-      {/* Título */}
-      <div>
-        <div style={{ fontSize: 20, fontWeight: 700, color: token.colorText }}>
-          Dashboard de Vendas
-        </div>
-        <div style={{ fontSize: 13, color: token.colorTextSecondary, marginTop: 4 }}>
-          Análise de vendas, leads e comissões
-        </div>
-      </div>
-
       {/* Filtros */}
-      <Space direction="vertical" size={8} style={{ flex: 1, minWidth: 300 }}>
+      <Space direction="vertical" size={8}>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           {/* Filtro de Período */}
           <DatePicker.RangePicker
@@ -93,7 +79,7 @@ const SalesDashboardHeader: React.FC<SalesDashboardHeaderProps> = ({
             onChange={handleDateRangeChange}
             format="DD/MM/YYYY"
             placeholder={['Data inicial', 'Data final']}
-            style={{ flex: 1, minWidth: 250 }}
+            style={{ width: 260 }}
           />
 
           {/* Filtro de Broker (apenas para ADMIN) */}
@@ -114,15 +100,7 @@ const SalesDashboardHeader: React.FC<SalesDashboardHeaderProps> = ({
             onClick={onRefresh}
             loading={refreshing}
             disabled={isFetching}
-          >
-            {isFetching ? 'Carregando...' : 'Atualizar'}
-          </Button>
-
-          {/* Toggle de Tema */}
-          <Button
-            icon={mode === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-            onClick={toggleTheme}
-            type="text"
+            aria-label="Atualizar"
           />
         </div>
 

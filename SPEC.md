@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-10-14T00:00:00Z
-**Version**: 2.0.0
+**Last Updated**: 2026-10-16T00:00:00Z
+**Version**: 2.1.0
 **Status**: Active
-**Last Synced**: 2026-10-14T00:00:00Z
+**Last Synced**: 2026-10-16T00:00:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-10-14T00:00:00Z
+**Last Synced**: 2026-10-16T00:00:00Z
 
 ---
 
@@ -92,6 +92,8 @@ For detailed workflow information, see `D:\projects\specs\SDD_PROCESS.md`
 - Don't create overly complex components - split them up
 - Don't ignore accessibility - use proper ARIA labels
 - Don't duplicate page titles inside page content — page titles are already displayed in the topbar
+- Don't duplicate TopBar controls inside page content — the theme toggle and organization/user identity live exclusively in the TopBar
+- Don't render page-level refresh actions with a visible text label — use icon-only buttons with `aria-label="Atualizar"`
 
 ### Git Commit Strategy
 
@@ -329,6 +331,13 @@ public class BaseEntity
 - Use Ant Design's theme system
 - Test components in both themes
 - Use semantic colors (primary, success, warning, error)
+- Dark-mode overlay colors are controlled globally in `AntdConfigBridge` (`src/Routes/Router.tsx`): antd `Tooltip` uses `colorBgSpotlight: '#1B2240'` with `colorTextLightSolid: '#E6ECFF'` in dark mode (the default spotlight blue is off-palette); never hardcode tooltip colors per usage
+
+### Page-level actions (refresh, filters)
+
+- Refresh actions are **icon-only** (`ArrowsClockwise`/`ReloadOutlined` icon + `aria-label="Atualizar"`) — never a visible "Atualizar" text label. Applies everywhere: dashboards, management lists, `ListToolbar`, `DashboardHeader`, and page-level refresh buttons injected via `HeaderControlsContext`.
+- Filter bars keep their section card but their controls stay contained — date pickers/selects use fixed/min widths and must not stretch edge-to-edge.
+- Page headers must not repeat what the TopBar already renders (page title, theme toggle). Reference: `SalesDashboardHeader` renders only the filter row.
 
 ### Sidebar and Navigation
 
@@ -2167,6 +2176,45 @@ CREATE TABLE "IntegrationTokenMetadata" (
 - `PipelineType.Sale` stages (e.g., sales/vendas) are excluded from the funnel.
 - Lead counts are grouped by `PipelineStageId` to avoid collisions when multiple pipelines use the same `Order` value.
 - Stages are ordered by `PipelineStage.Order` and include stages with zero leads.
+
+---
+
+## Funnel Relationship Analytics (Relações do Funil)
+
+**Overview**: `GET /api/dashboard/analytics/funnel-relationships` returns the 15 stage-to-stage ratios of the commercial funnel ("X para 1" — how many source-stage leads are needed to produce one result in the destination stage). Rendered as grouped KPI cards (`DashboardFunnelRelationshipGrid`) on the existing Analítico dashboards (Management and Broker), positioned between the main KPI grid and the funnel/performance row — no new route or menu.
+
+**Stage semantics** (cohort = leads created in the selected period, org/broker-scoped):
+- `LEAD` → lead created (`CreatedAt`)
+- `VISITA` → visit completed (`VisitDoneAt`)
+- `DOC` → sent to analysis (`SentToAnalysisAt`, "Em Análise")
+- `APROVADO` → closing visit scheduled (`ClosingDate`)
+- `FECHAMENTO` → closing visit done (`ClosingDoneAt`)
+- `VENDA` → lead with a linked `Sale`
+
+**Rules**:
+- Ratio = source count / destination count; integers render without decimals (`35`), non-integers with two Brazilian decimals (`12,50`); `--` when destination count is zero.
+- `LEAD_STOPPED_RESPONDING` ("Parou de Responder") is hidden from the corporate funnel chart only — it stays in the database, other reports, and is not one of the 15 relationships.
+- The business rule is explained once via an `(i)` info icon `Tooltip` next to the section title — never repeated inside each card.
+- Layout: LEAD group spans full width (5 cards); the remaining source groups use a compact 2-column grid on desktop/tablet and a single column on mobile.
+
+---
+
+## Recent Changes (v1.4.0 - 2026-10-16)
+
+### Funnel Relationship KPIs & dashboard polish
+
+**Backend** (`imob-manager`):
+1. `DashboardMetricsService.GetFunnelRelationshipAnalyticsAsync` + `GET /api/dashboard/analytics/funnel-relationships` — org-isolated, broker-scoped, computed from existing `Lead` timestamps and `Sale` linkage (no new table/migration).
+2. Corporate funnel excludes the `LEAD_STOPPED_RESPONDING` stage from the rendered stage list.
+
+**Frontend** (`imob-manager-front`):
+1. `DashboardFunnelRelationshipGrid` + `useFunnelRelationshipAnalytics` + `dashboardService.getFunnelRelationshipAnalytics`; section placed between KPI grid and funnel/performance on Management and Broker dashboards.
+2. Global dark-mode `Tooltip` background fixed via `colorBgSpotlight`/`colorTextLightSolid` tokens in `AntdConfigBridge`.
+3. All refresh buttons converted to icon-only with `aria-label="Atualizar"` (dashboards, `Users`, `Leads`, `Customers`, `CampaignDashboardPage`, `ListToolbar`, `DashboardHeader`, `SalesDashboardHeader`).
+4. `SalesDashboardHeader` slimmed: removed duplicated page title and theme toggle (already in the TopBar); filter controls no longer stretch edge-to-edge.
+5. `LeadQualificationModal` copy clarified ("estaria APTO ou NÃO APTO").
+
+**Version impact:** `MINOR` — new backward-compatible analytics endpoint and dashboard section (application version `1.3.1` → `1.4.0`).
 
 ---
 

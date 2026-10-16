@@ -136,9 +136,7 @@ const CampaignDashboardPage: React.FC = () => {
       <PageHeader
         title="Dashboard de Campanhas"
         extra={
-          <Button icon={<ReloadOutlined />} onClick={() => refetch()} loading={isFetching}>
-            Atualizar
-          </Button>
+          <Button icon={<ReloadOutlined />} onClick={() => refetch()} loading={isFetching} aria-label="Atualizar" />
         }
       />
 

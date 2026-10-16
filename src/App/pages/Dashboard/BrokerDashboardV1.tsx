@@ -1,5 +1,5 @@
-import React, { useMemo, useEffect } from 'react'
-import { Row, Col, Alert, Button, Table, Tag } from 'antd'
+import React, { useMemo, useEffect, useCallback } from 'react'
+import { Row, Col, Alert, Button, Table, Tag, Tooltip } from 'antd'
 import {
   UsersThree,
   Handshake,
@@ -13,6 +13,7 @@ import {
   Bank,
   PencilSimple,
   ArrowRight,
+  Info,
 } from '@phosphor-icons/react'
 import dayjs from 'dayjs'
 import 'dayjs/locale/pt-br'
@@ -21,10 +22,12 @@ import {
   DashboardMetricGrid,
   DashboardMetricCard,
   DashboardFunnel,
+  DashboardFunnelRelationshipGrid,
   DashboardDonutChart,
   DashboardTrendChart,
 } from '../../components/dashboard'
 import { useBrokerDashboard } from '../../../hooks/useBrokerDashboard'
+import { useFunnelRelationshipAnalytics } from '../../../hooks/useFunnelRelationshipAnalytics'
 import { formatBRL, formatPercent } from '../../common/helpers'
 import { useHeaderControls } from '../../../contexts/HeaderControlsContext'
 import { useThemeMode } from '../../../contexts/ThemeContext'
@@ -61,6 +64,7 @@ const LEAD_STATUS_LABELS: Record<string, string> = {
 
 const BrokerDashboardV1: React.FC = () => {
   const { data, loading, error, refresh } = useBrokerDashboard()
+  const { data: funnelRelationships, loading: funnelRelationshipsLoading, refresh: refreshFunnelRelationships } = useFunnelRelationshipAnalytics()
   const { setControls } = useHeaderControls()
   const { mode } = useThemeMode()
   const { isMobile } = useBreakpoint()
@@ -68,19 +72,23 @@ const BrokerDashboardV1: React.FC = () => {
 
   const periodLabel = useMemo(() => `Mês Atual · ${dayjs().format('MMMM [de] YYYY')}`, [])
 
+  const refreshAll = useCallback(() => {
+    refresh()
+    refreshFunnelRelationships()
+  }, [refresh, refreshFunnelRelationships])
+
   // On mobile the TopBar hides header controls, so render the refresh button in the page body
   const refreshButton = useMemo(
     () => (
       <Button
         icon={<ArrowsClockwise size={16} />}
-        onClick={refresh}
+        onClick={refreshAll}
         loading={loading}
         size="middle"
-      >
-        Atualizar
-      </Button>
+        aria-label="Atualizar"
+      />
     ),
-    [refresh, loading],
+    [refreshAll, loading],
   )
 
   // Set header controls on mount, clear on unmount
@@ -227,6 +235,25 @@ const BrokerDashboardV1: React.FC = () => {
           loading={loading}
         />
       </DashboardMetricGrid>
+
+      {/* Row 1b: Funnel Relationship KPIs (LEAD/VISITA/DOC/APROVADO/FECHAMENTO/VENDA) */}
+      <Row gutter={16}>
+        <Col xs={24}>
+          <DashboardSection
+            title="Relações do Funil"
+            extra={(
+              <Tooltip title="Relação: X para 1.">
+                <Info size={16} weight="bold" aria-label="Como funciona a relação do funil" />
+              </Tooltip>
+            )}
+            loading={funnelRelationshipsLoading}
+            isEmpty={!funnelRelationshipsLoading && !funnelRelationships?.kpis?.length}
+            emptyText="Nenhum dado de relação disponível."
+          >
+            <DashboardFunnelRelationshipGrid kpis={funnelRelationships?.kpis ?? []} />
+          </DashboardSection>
+        </Col>
+      </Row>
 
       {/* Row 2: Sales Funnel (60%) + Performance Cards (40%) */}
       <Row gutter={16}>
