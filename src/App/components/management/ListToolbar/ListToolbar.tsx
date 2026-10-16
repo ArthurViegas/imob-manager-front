@@ -116,9 +116,7 @@ const ListToolbar: React.FC<ListToolbarProps> = ({
         {extra}
         <Space size="small">
           {onRefresh && (
-            <Button icon={<ReloadOutlined />} onClick={onRefresh}>
-              Atualizar
-            </Button>
+            <Button icon={<ReloadOutlined />} onClick={onRefresh} aria-label="Atualizar" />
           )}
           {onClearFilters && (
             <Button icon={<ClearOutlined />} onClick={onClearFilters}>

@@ -352,13 +352,12 @@ const UsersManagement: React.FC = () => {
         <Button
           icon={<ReloadOutlined />}
           onClick={handleRefresh}
+          aria-label="Atualizar"
           style={{
             borderColor: themeToken.colorBorderSecondary,
             color: themeToken.colorTextSecondary,
           }}
-        >
-          Atualizar
-        </Button>
+        />
 
         <Button
           onClick={handleClearFilters}

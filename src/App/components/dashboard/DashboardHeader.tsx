@@ -66,9 +66,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         )}
         {extra}
         {onRefresh && (
-          <Button icon={<ArrowsClockwise size={16} />} onClick={onRefresh} loading={refreshing}>
-            Atualizar
-          </Button>
+          <Button icon={<ArrowsClockwise size={16} />} onClick={onRefresh} loading={refreshing} aria-label="Atualizar" />
         )}
       </div>
     </div>
