@@ -82,7 +82,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
   const canDiscardLead =
     !isCreate &&
     !initialValues?.saleId &&
-    (currentStageCode === REQUIRED_STAGE_CODES.LeadAccepted || currentStageCode === REQUIRED_STAGE_CODES.LeadNoResponse)
+    currentStageCode === REQUIRED_STAGE_CODES.LeadAccepted
   const analysisRequiredRules = (message: string) => (requireAnalysisEntry ? [{ required: true, message }] : [])
 
   const formInitialValues = useMemo(() => {

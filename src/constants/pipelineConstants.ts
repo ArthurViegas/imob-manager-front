@@ -8,6 +8,7 @@ export const REQUIRED_STAGE_CODES = {
   LeadAccepted: 'LEAD_ACCEPTED',
   LeadRequiresUpdate: 'LEAD_REQUIRES_UPDATE',
   LeadInAnalysis: 'LEAD_IN_ANALYSIS',
+  // Compatibility codes for organizations before the response-stage migration.
   LeadNoResponse: 'LEAD_NO_RESPONSE',
   LeadStoppedResponding: 'LEAD_STOPPED_RESPONDING',
   LeadVisit: 'LEAD_VISIT',

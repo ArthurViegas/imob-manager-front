@@ -3,10 +3,10 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { Input, Select, Button, Modal, Spin, theme, Segmented, DatePicker, Dropdown, Tooltip, type MenuProps } from 'antd'
 import { MagnifyingGlass, Funnel, Plus, Tag as TagIcon, DotsThreeVertical } from '@phosphor-icons/react'
-import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_OPTIONS, canViewLeadContact } from '../../../types/lead'
+import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_OPTIONS, canViewLeadContact, type LeadResponseStatus } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
-import { getLeads, moveLeadToStage, generateSaleFromLead, updateLead, acceptLead, rejectLead, setLeadTags, type GenerateSaleDTO, type MoveLeadToStageNoResponsePayload, type MoveLeadToStageVisitPayload, type MoveLeadToStageClosingPayload, type MoveLeadToStageQualificationPayload } from '../../../services/leadService'
+import { getLeads, moveLeadToStage, generateSaleFromLead, updateLead, updateLeadResponseStatus, acceptLead, rejectLead, setLeadTags, type GenerateSaleDTO, type UpdateLeadResponseStatusPayload, type MoveLeadToStageVisitPayload, type MoveLeadToStageClosingPayload, type MoveLeadToStageQualificationPayload } from '../../../services/leadService'
 import type { RequiredStageType } from '../../../types/requiredStageType'
 import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
@@ -17,7 +17,7 @@ import { getTags, createTag, updateTag, deleteTag } from '../../../services/tagS
 import type { Tag as TagModel } from '../../../types/tag'
 import { ProfileType, type User } from '../../../types/auth'
 import type { EntryPeriodFilter } from '../../../types/dateFilter'
-import KanbanColumn from '../../components/KanbanColumn/KanbanColumn'
+import KanbanColumn, { type ResponseFilter } from '../../components/KanbanColumn/KanbanColumn'
 import LeadCard from '../../components/LeadCard/LeadCard'
 import LeadFormModal from '../../components/modais/LeadFormModal'
 import LeadVisitModal, { type LeadVisitModalMode } from '../../components/modais/LeadVisitModal'
@@ -94,6 +94,8 @@ const LeadsKanban: React.FC = () => {
   const [noResponseModalOpen, setNoResponseModalOpen] = useState(false)
   const [noResponseModalLead, setNoResponseModalLead] = useState<Lead | null>(null)
   const [savingNoResponse, setSavingNoResponse] = useState(false)
+  const [noResponseStatus, setNoResponseStatus] = useState<Exclude<LeadResponseStatus, 'NONE'>>('NO_RESPONSE')
+  const [responseFilters, setResponseFilters] = useState<Record<string, ResponseFilter>>({})
   // Internal filters of activity columns: all | scheduled (pending) | done
   const [visitFilter, setVisitFilter] = useState<'all' | 'scheduled' | 'done'>('all')
   const [closingFilter, setClosingFilter] = useState<'all' | 'scheduled' | 'done'>('all')
@@ -258,6 +260,15 @@ const LeadsKanban: React.FC = () => {
       grouped[stageId].sort(byStageEntryDesc)
     })
 
+    stages.forEach((stage) => {
+      const responseFilter = responseFilters[stage.id] ?? 'withResponse'
+      if (responseFilter === 'noResponse') {
+        grouped[stage.id] = (grouped[stage.id] ?? []).filter((lead) => Boolean(lead.responseStatus && lead.responseStatus !== 'NONE'))
+      } else if (responseFilter === 'withResponse') {
+        grouped[stage.id] = (grouped[stage.id] ?? []).filter((lead) => !lead.responseStatus || lead.responseStatus === 'NONE')
+      }
+    })
+
     if (visitFilter !== 'all' || closingFilter !== 'all' || qualificationFilter !== 'all') {
       stages.forEach((stage) => {
         const code = stage.requiredStageType?.code
@@ -286,7 +297,7 @@ const LeadsKanban: React.FC = () => {
     }
 
     return grouped
-  }, [filteredLeads, stages, orphanStage, visitFilter, closingFilter, qualificationFilter])
+  }, [filteredLeads, stages, orphanStage, visitFilter, closingFilter, qualificationFilter, responseFilters])
 
   const loadLeads = async (period: EntryPeriodFilter | undefined = entryPeriod) => {
     setLoading(true)
@@ -537,25 +548,14 @@ const LeadsKanban: React.FC = () => {
 
     // Analysis-stage gate: a lead cannot advance to a column positioned after
     // the LEAD_IN_ANALYSIS column without having entered it first
-    // (sentToAnalysisAt stamped). No-response and stopped-responding are
-    // early exits and do not require analysis first.
+    // (sentToAnalysisAt stamped).
     const analysisStage = stages.find((s) => s.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadInAnalysis)
     if (
-      targetStage.requiredStageType?.code !== REQUIRED_STAGE_CODES.LeadNoResponse &&
-      targetStage.requiredStageType?.code !== REQUIRED_STAGE_CODES.LeadStoppedResponding &&
       analysisStage &&
       targetStage.order > analysisStage.order &&
       !activeLead.sentToAnalysisAt
     ) {
       ui.error('Este lead precisa passar pela etapa de análise antes de ser movido para esta etapa')
-      return
-    }
-
-    // Entering LEAD_NO_RESPONSE requires recording the contact attempt first.
-    if (targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadNoResponse) {
-      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
-      setNoResponseModalLead(activeLead)
-      setNoResponseModalOpen(true)
       return
     }
 
@@ -785,38 +785,60 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
-  const handleNoResponseModalSubmit = async (payload: MoveLeadToStageNoResponsePayload) => {
-    if (!pendingStageChange) return
+  const handleMarkResponse = (lead: Lead) => {
+    const isNoResponseStage =
+      lead.pipelineStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadAccepted ||
+      lead.pipelineStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry ||
+      lead.pipelineStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadNoResponse
 
+    if (isNoResponseStage) {
+      setNoResponseStatus('NO_RESPONSE')
+      setNoResponseModalLead(lead)
+      setNoResponseModalOpen(true)
+      return
+    }
+
+    ui.confirm({
+      title: 'Marcar lead como "Parou de responder"?',
+      content: `O lead permanecerá na etapa atual, mas será ocultado da visão padrão do Kanban.`,
+      okText: 'Confirmar',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        setNoResponseStatus('STOPPED_RESPONDING')
+        setSavingNoResponse(true)
+        try {
+          const updated = await updateLeadResponseStatus(lead.id, {
+            status: 'STOPPED_RESPONDING',
+          })
+          setLeads((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+          ui.success('Lead marcado como parou de responder')
+        } catch {
+          ui.error('Erro ao atualizar o status de resposta')
+          throw new Error('Não foi possível atualizar o status de resposta.')
+        } finally {
+          setSavingNoResponse(false)
+        }
+      },
+    })
+  }
+
+  const handleNoResponseModalSubmit = async (payload: Omit<UpdateLeadResponseStatusPayload, 'status'>) => {
+    if (!noResponseModalLead) return
+    const leadId = noResponseModalLead.id
     const previousLeads = [...leads]
-    const targetStage = stages.find((stage) => stage.id === pendingStageChange.targetStageId)
-    if (!targetStage) return
-
     setSavingNoResponse(true)
-    setLeads((prev) =>
-      prev.map((lead) =>
-        lead.id === pendingStageChange.leadId
-          ? {
-              ...lead,
-              ...payload,
-              pipelineStageId: targetStage.id,
-              pipelineStage: targetStage,
-              stageEnteredAt: new Date().toISOString(),
-            }
-          : lead
-      )
-    )
-
     try {
-      const updated = await moveLeadToStage(pendingStageChange.leadId, pendingStageChange.targetStageId, payload)
+      const updated = await updateLeadResponseStatus(leadId, {
+        ...payload,
+        status: noResponseStatus,
+      })
       setLeads((prev) => prev.map((lead) => (lead.id === updated.id ? updated : lead)))
-      ui.success('Lead movido com sucesso')
+      ui.success('Status de resposta atualizado')
       setNoResponseModalOpen(false)
       setNoResponseModalLead(null)
-      setPendingStageChange(null)
     } catch {
       setLeads(previousLeads)
-      ui.error('Erro ao registrar a tentativa de contato')
+      ui.error('Erro ao atualizar o status de resposta')
     } finally {
       setSavingNoResponse(false)
     }
@@ -1207,6 +1229,10 @@ const LeadsKanban: React.FC = () => {
               onExport={handleExport}
               onEditTags={handleEditTags}
               isAdmin={user?.profileType === ProfileType.ADMIN}
+              responseFilter={responseFilters[stage.id] ?? 'withResponse'}
+              onResponseFilterChange={(value) => setResponseFilters((prev) => ({ ...prev, [stage.id]: value }))}
+              onMarkResponse={handleMarkResponse}
+              responseUpdatingLeadId={savingNoResponse ? noResponseModalLead?.id : null}
               headerExtra={
                 stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit ? (
                   <Segmented
@@ -1263,6 +1289,10 @@ const LeadsKanban: React.FC = () => {
               canManageStages={false}
               onEditTags={handleEditTags}
               isAdmin={user?.profileType === ProfileType.ADMIN}
+              responseFilter={responseFilters[orphanStage.id] ?? 'withResponse'}
+              onResponseFilterChange={(value) => setResponseFilters((prev) => ({ ...prev, [orphanStage.id]: value }))}
+              onMarkResponse={handleMarkResponse}
+              responseUpdatingLeadId={savingNoResponse ? noResponseModalLead?.id : null}
             />
           )}
 
@@ -1432,12 +1462,12 @@ const LeadsKanban: React.FC = () => {
       <LeadNoResponseModal
         open={noResponseModalOpen}
         lead={noResponseModalLead}
+        responseStatus={noResponseStatus}
         submitting={savingNoResponse}
         onCancel={() => {
           if (savingNoResponse) return
           setNoResponseModalOpen(false)
           setNoResponseModalLead(null)
-          setPendingStageChange(null)
         }}
         onSubmit={handleNoResponseModalSubmit}
       />

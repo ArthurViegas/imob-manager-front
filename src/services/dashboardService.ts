@@ -130,6 +130,8 @@ export interface FunnelStage {
   stage: string
   order: number
   count: number
+  noResponseCount: number
+  stoppedRespondingCount: number
   percentage: number
   requiredStageTypeCode?: string
 }
