@@ -1,5 +1,5 @@
 import api from './api'
-import { Lead, LeadSource, LeadStatus } from '../types/lead'
+import { Lead, LeadSource, LeadStatus, type LeadResponseStatus } from '../types/lead'
 import type { LeadPdvItem } from '../types/leadPdv'
 import type { LeadDateFilter } from '../types/dateFilter'
 
@@ -95,9 +95,11 @@ export const updateLeadStatus = async (id: string, status: LeadStatus): Promise<
   return data
 }
 
-export interface MoveLeadToStageNoResponsePayload {
-  hasMadeFiveContactAttempts: boolean
-  hasRespondedToMessage: boolean
+export interface UpdateLeadResponseStatusPayload {
+  status: Exclude<LeadResponseStatus, 'NONE'>
+  hasMadeFiveContactAttempts?: boolean
+  hasRespondedToMessage?: boolean
+  notes?: string
 }
 
 export interface MoveLeadToStageVisitPayload {
@@ -125,7 +127,7 @@ type MoveLeadToStagePayload =
   | MoveLeadToStageVisitPayload
   | MoveLeadToStageClosingPayload
   | MoveLeadToStageQualificationPayload
-  | MoveLeadToStageNoResponsePayload
+  | UpdateLeadResponseStatusPayload
 
 export const moveLeadToStage = async (
   id: string,
@@ -133,6 +135,14 @@ export const moveLeadToStage = async (
   payload?: MoveLeadToStagePayload,
 ): Promise<Lead> => {
   const { data } = await api.patch<Lead>(`/leads/${id}/stage`, { pipelineStageId, ...payload })
+  return data
+}
+
+export const updateLeadResponseStatus = async (
+  id: string,
+  payload: UpdateLeadResponseStatusPayload,
+): Promise<Lead> => {
+  const { data } = await api.patch<Lead>(`/leads/${id}/response-status`, payload)
   return data
 }
 
@@ -244,4 +254,3 @@ export const inactivateDiscardedLead = async (id: string, notes?: string): Promi
   const { data } = await api.post<Lead>(`/leads/${id}/discarded/inactivate`, { notes })
   return data
 }
-

@@ -1,20 +1,23 @@
 import React, { useEffect, useState } from 'react'
-import { Button, Checkbox, Modal, Typography } from 'antd'
+import { Button, Checkbox, Input, Modal, Typography } from 'antd'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import type { Lead } from '../../../types/lead'
-import type { MoveLeadToStageNoResponsePayload } from '../../../services/leadService'
+import type { UpdateLeadResponseStatusPayload } from '../../../services/leadService'
+import type { LeadResponseStatus } from '../../../types/lead'
 
 interface LeadNoResponseModalProps {
   open: boolean
   lead: Lead | null
+  responseStatus: Exclude<LeadResponseStatus, 'NONE'>
   submitting?: boolean
   onCancel: () => void
-  onSubmit: (payload: MoveLeadToStageNoResponsePayload) => void
+  onSubmit: (payload: Omit<UpdateLeadResponseStatusPayload, 'status'>) => void
 }
 
 const LeadNoResponseModal: React.FC<LeadNoResponseModalProps> = ({
   open,
-  lead: _lead,
+  lead,
+  responseStatus,
   submitting = false,
   onCancel,
   onSubmit,
@@ -23,11 +26,13 @@ const LeadNoResponseModal: React.FC<LeadNoResponseModalProps> = ({
   const isDark = mode === 'dark'
   const [hasMadeFiveContactAttempts, setHasMadeFiveContactAttempts] = useState(false)
   const [hasRespondedToMessage, setHasRespondedToMessage] = useState(false)
+  const [notes, setNotes] = useState('')
 
   useEffect(() => {
     if (!open) return
     setHasMadeFiveContactAttempts(false)
     setHasRespondedToMessage(false)
+    setNotes('')
   }, [open])
 
   const canSubmit = hasMadeFiveContactAttempts
@@ -37,14 +42,15 @@ const LeadNoResponseModal: React.FC<LeadNoResponseModalProps> = ({
 
     onSubmit({
       hasMadeFiveContactAttempts: true,
-      hasRespondedToMessage: true,
+      hasRespondedToMessage,
+      notes: notes.trim() || undefined,
     })
   }
 
   return (
     <Modal
       open={open}
-      title="Registrar tentativa de contato"
+      title={responseStatus === 'STOPPED_RESPONDING' ? 'Registrar que parou de responder' : 'Registrar sem resposta'}
       onCancel={onCancel}
       destroyOnHidden
       width={560}
@@ -53,7 +59,7 @@ const LeadNoResponseModal: React.FC<LeadNoResponseModalProps> = ({
           Cancelar
         </Button>,
         <Button key="submit" type="primary" loading={submitting} disabled={!canSubmit} onClick={handleSubmit}>
-          Salvar e mover
+          Salvar
         </Button>,
       ]}
       styles={{
@@ -102,8 +108,16 @@ const LeadNoResponseModal: React.FC<LeadNoResponseModalProps> = ({
             checked={hasRespondedToMessage}
             onChange={(event) => setHasRespondedToMessage(event.target.checked)}
           >
-            Mesmo que não tenha desenvolvido conversa, o lead respondeu pelo menos uma das mensagens?
+            O lead respondeu pelo menos uma das mensagens?
           </Checkbox>
+          <Input.TextArea
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            placeholder={`Justificativa para ${responseStatus === 'STOPPED_RESPONDING' ? 'parou de responder' : 'sem resposta'}${lead?.name ? ` - ${lead.name}` : ''}`}
+            rows={3}
+            maxLength={1000}
+            showCount
+          />
         </div>
       </div>
     </Modal>

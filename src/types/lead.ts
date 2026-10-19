@@ -3,6 +3,8 @@ import type { LeadBusinessStatus } from './leadBusinessStatus'
 import type { Tag } from './tag'
 import { ProfileType, type User } from './auth'
 
+export type LeadResponseStatus = 'NONE' | 'NO_RESPONSE' | 'STOPPED_RESPONDING'
+
 export enum LeadSource {
   Unknown = 0,
   Facebook = 1,
@@ -90,6 +92,10 @@ export interface Lead {
   // Contact attempt outcome captured when entering the no-response stage
   hasMadeFiveContactAttempts?: boolean | null
   hasRespondedToMessage?: boolean | null
+  responseStatus?: LeadResponseStatus
+  responseNotes?: string | null
+  responseMarkedAt?: string | null
+  responseMarkedById?: string | null
 
   // Administrative discard workflow
   discardReason?: string | null

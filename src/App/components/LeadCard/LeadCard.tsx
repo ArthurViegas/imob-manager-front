@@ -1,9 +1,9 @@
 import React, { memo, useEffect, useMemo, useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Phone, Envelope, Calendar, User, Lock, Check, X, Tag as TagIcon, Copy } from '@phosphor-icons/react'
+import { Phone, Envelope, Calendar, User, Lock, Check, X, Tag as TagIcon, Copy, DotsThreeVertical } from '@phosphor-icons/react'
 import { Lead, LeadSource, LeadStatus, getLeadSourceLabel } from '../../../types/lead'
-import { Spin, theme } from 'antd'
+import { Dropdown, Spin, theme } from 'antd'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
@@ -32,9 +32,11 @@ interface LeadCardProps {
   isRejectingLead?: boolean
   isAwaitingAcceptance?: boolean
   onEditTags?: (lead: Lead) => void
+  onMarkResponse?: (lead: Lead) => void
+  responseUpdating?: boolean
 }
 
-const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags }) => {
+const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags, onMarkResponse, responseUpdating = false }) => {
   const { token } = theme.useToken()
   const ui = useUiFeedback()
   const contactRestricted = lead.contactInfoRestricted === true
@@ -83,6 +85,18 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
   }
 
   const isConverted = lead.status === LeadStatus.InSalesProcess || lead.saleId !== null
+  const currentStageCode = lead.pipelineStage?.requiredStageType?.code
+  const responseStatusLabel = (
+    currentStageCode === REQUIRED_STAGE_CODES.LeadAccepted ||
+    currentStageCode === REQUIRED_STAGE_CODES.LeadEntry ||
+    currentStageCode === REQUIRED_STAGE_CODES.LeadNoResponse
+  )
+    ? 'Sem resposta'
+    : 'Parou de responder'
+  const responseActionAllowed =
+    currentStageCode !== REQUIRED_STAGE_CODES.LeadEntry &&
+    currentStageCode !== REQUIRED_STAGE_CODES.LeadNoResponse &&
+    (lead.status !== LeadStatus.AwaitingAcceptance || Boolean(lead.acceptedAt))
   // Check if lead is in the COMPANY_SIGNED stage using the semantic flag from the backend
   const canGenerateSale = lead.pipelineStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.CompanySigned && !lead.saleId
   const isGeneratingSale = generatingSaleId === lead.id
@@ -290,7 +304,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
       onClick={() => onClick?.(lead)}
       className="lead-card"
     >
-      {(lead.tags && lead.tags.length > 0) || onEditTags ? (
+      {(lead.tags && lead.tags.length > 0) || onEditTags || onMarkResponse ? (
         <div
           style={{
             display: 'flex',
@@ -315,6 +329,34 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
             >
               <TagIcon size={16} weight="regular" />
             </button>
+          )}
+          {onMarkResponse && responseActionAllowed && (
+            <Dropdown
+              trigger={['click']}
+              placement="bottomRight"
+              menu={{
+                items: [{
+                  key: 'response',
+                  label: responseStatusLabel,
+                  disabled: responseUpdating,
+                }],
+                onClick: (info) => {
+                  info.domEvent.stopPropagation()
+                  onMarkResponse(lead)
+                },
+              }}
+          >
+            <button
+              type="button"
+              style={{ ...buttonStyle, minWidth: 40, minHeight: 40, flexShrink: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              aria-label="Ações de resposta do lead"
+              title="Ações de resposta do lead"
+            >
+              <DotsThreeVertical size={18} weight="bold" />
+            </button>
+          </Dropdown>
           )}
         </div>
       ) : null}
