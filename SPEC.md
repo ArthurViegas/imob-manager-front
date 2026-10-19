@@ -1,7 +1,7 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
 **Last Updated**: 2026-10-16T00:00:00Z
-**Version**: 2.1.0
+**Version**: 2.2.0
 **Status**: Active
 **Last Synced**: 2026-10-16T00:00:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
@@ -791,6 +791,37 @@ export const REQUIRED_STAGE_CODES = {
 - **2026-10-01**: Lead No-Response Stage & Disposition Workflow (`v1.2.0`) - Added the `LEAD_NO_RESPONSE` stage function: moving a lead to "Não respondeu" opens `LeadNoResponseModal` with the persistence message and requires the "at least 5 contact attempts" confirmation (`HasMadeFiveContactAttempts`), optionally recording `HasRespondedToMessage`; the transition persists atomically. Added lead disposition: brokers can abandon a lead from `LeadFormModal` for `WRONG_NUMBER` or `OUT_OF_REGION` with mandatory notes and a confirmation step, setting `Active = false` and `DiscardStatus = PENDING_ADMIN`. Added the ADMIN-only `GET /api/leads/discarded-pending` queue ("Leads descartados" tab in Management Leads) with `LeadDiscardedTreatmentModal` supporting reactivate+redistribute (stage + broker) and permanent inactivation; discarded/inactivated leads stay in the database for historical metrics. (Migration: `SQL/20261001_AddLeadDispositionWorkflow.sql`; Spec: `2026-09-29-lead-no-response-whatsapp-validation`)
 
 *Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
+
+### Lead Response Status (Operational Marker)
+
+**Overview**: `ResponseStatus` is a persisted property of `Lead`, not a pipeline stage. A marked lead remains in its real operational `PipelineStage`, stays in API responses, is hidden from the default Kanban card view, and contributes to funnel metrics under its current stage.
+
+**States**:
+- `NONE`: no response marker.
+- `NO_RESPONSE`: lead accepted, but did not respond after the required contact attempts.
+- `STOPPED_RESPONDING`: lead advanced beyond acceptance and later stopped responding.
+
+**Business Rules**:
+- Leads in `LEAD_ENTRY` cannot receive a response marker and do not show a response action.
+- Leads in `LEAD_ACCEPTED` use the **Sem resposta** action. The existing confirmation/justification modal requires the five-contact-attempt confirmation and captures `ResponseNotes`, `HasMadeFiveContactAttempts`, and `HasRespondedToMessage`.
+- Leads in later operational stages use the **Parou de responder** action. The action opens a confirmation dialog with loading and success/error feedback, but does not require the no-response justification modal.
+- Updating response status does not change `PipelineStageId` or `StageEnteredAt` during normal UI marking.
+- Leads with generated sales cannot receive a response marker through the response endpoint.
+- Marked leads remain returned by `GET /api/leads`; only the Kanban's per-column response filter controls whether they render.
+- Each Kanban column has a separate response `Select` beside its existing **Order by** control (`Todos`, `Sem resposta`, `Com resposta`). It combines with, and never replaces, specialized filters such as Qualification's `Todos / Aptos / Não aptos`.
+- The legacy response-only stages `LEAD_NO_RESPONSE`, `LEAD_STOPPED_RESPONDING`, `NO_RESPONSE`, and `STOPPED_RESPONDING` are compatibility/migration concepts only; new organizations must not receive response-only columns.
+
+**API Endpoint**:
+- `PATCH /api/leads/{id}/response-status` updates `ResponseStatus`, `ResponseNotes`, `ResponseMarkedAt`, and `ResponseMarkedById`. It validates organization scope, ADMIN or owning-broker access, acceptance state, current-stage semantics, and sale-generation lock.
+
+**Funnel Metrics**:
+- `DashboardMetricsService` groups total, `NO_RESPONSE`, and `STOPPED_RESPONDING` counts by the same `PipelineStageId`.
+- `DashboardFunnel` renders each stage total with up to three segments: unmarked leads in the stage color, `NO_RESPONSE` in a lighter shade, and `STOPPED_RESPONDING` in a darker shade.
+- The funnel summary includes cards for `CONVERSÃO GERAL`, `TEMPO MÉDIO`, `TOTAL VENDAS`, `SEM RESPOSTA`, and `PARARAM DE RESPONDER`; there is no separate response-by-stage dashboard section.
+
+**Production SQL**:
+- `SQL/20261016_LeadResponseStatus.sql` adds the response columns and index without moving leads or deleting stages.
+- `SQL/20261016_MoveStoppedRespondingLeadsBack.sql` transactionally previews and corrects legacy data, moves leads out of response-only stages to the closest previous operational stage in the same organization/pipeline, applies `NO_RESPONSE`/`STOPPED_RESPONDING`, and removes empty legacy response stages/types.
 
 ### Lead Business Status (Operational Status)
 
@@ -2193,9 +2224,26 @@ CREATE TABLE "IntegrationTokenMetadata" (
 
 **Rules**:
 - Ratio = source count / destination count; integers render without decimals (`35`), non-integers with two Brazilian decimals (`12,50`); `--` when destination count is zero.
-- `LEAD_STOPPED_RESPONDING` ("Parou de Responder") is hidden from the corporate funnel chart only — it stays in the database, other reports, and is not one of the 15 relationships.
+- Response markers are not pipeline stages or funnel relationships. `NO_RESPONSE` and `STOPPED_RESPONDING` remain attached to the lead's current operational stage and are segmented in the corporate funnel chart.
 - The business rule is explained once via an `(i)` info icon `Tooltip` next to the section title — never repeated inside each card.
 - Layout: LEAD group spans full width (5 cards); the remaining source groups use a compact 2-column grid on desktop/tablet and a single column on mobile.
+
+---
+
+## Recent Changes (v1.5.0 - 2026-10-16)
+
+### Lead response status and funnel breakdown
+
+**Backend** (`imob-manager`):
+1. Persisted `ResponseStatus`, `ResponseNotes`, `ResponseMarkedAt`, and `ResponseMarkedById` on `Lead`; added `PATCH /api/leads/{id}/response-status`.
+2. Removed response-only stages from new organization seeding and grouped `NONE`/`NO_RESPONSE`/`STOPPED_RESPONDING` funnel counts by current `PipelineStageId`.
+3. Added production SQL for the additive schema and transactional legacy-stage correction/removal.
+
+**Frontend** (`imob-manager-front`):
+1. Added the lead-card quick response action, contextual `Sem resposta`/`Parou de responder` flows, confirmation/loading feedback, and per-column response filters beside **Order by**.
+2. Updated `DashboardFunnel` to render response-status segments inside each stage total and added `SEM RESPOSTA`/`PARARAM DE RESPONDER` summary cards.
+
+**Version impact:** `MINOR` — backward-compatible lead workflow and analytics enhancement (application version `1.4.0` → `1.5.0`).
 
 ---
 
