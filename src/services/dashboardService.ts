@@ -234,7 +234,7 @@ export interface BrokerDashboard {
   leadFunnel: FunnelStage[]
   funnelSummary: FunnelSummary
   performance: BrokerPerformance
-  leadStatusDistribution: CategoryDistribution[]
+  leadSourceDistribution: CategoryDistribution[]
   monthlySalesTrend: TrendData[]
   priorities: BrokerPriority[]
   recentSales: RecentSale[]
