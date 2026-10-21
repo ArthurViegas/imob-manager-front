@@ -8,6 +8,7 @@ import { Lead, LeadStatus } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { stageFunctionMenuItems } from '../../../utils/pipelineStageMenu'
 import LeadCard from '../LeadCard/LeadCard'
+import type { Tag } from '../../../types/tag'
 
 type SortOption = 'alphabeticalAsc' | 'alphabeticalDesc' | 'createdAsc' | 'createdDesc'
 export type ResponseFilter = 'all' | 'noResponse' | 'withResponse'
@@ -34,6 +35,8 @@ interface KanbanColumnProps {
   canManageStages?: boolean
   onExport?: (stage: PipelineStage, format: 'xlsx' | 'pdf') => void
   onEditTags?: (lead: Lead) => void
+  availableTags?: Tag[]
+  onQuickTagsChange?: (lead: Lead, tagIds: string[]) => void
   isAdmin?: boolean
   responseFilter: ResponseFilter
   onResponseFilterChange: (value: ResponseFilter) => void
@@ -44,7 +47,7 @@ interface KanbanColumnProps {
   headerExtra?: React.ReactNode
 }
 
-const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onExport, onEditTags, isAdmin, headerExtra, responseFilter, onResponseFilterChange, onMarkResponse, responseUpdatingLeadId }) => {
+const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onExport, onEditTags, availableTags, onQuickTagsChange, isAdmin, headerExtra, responseFilter, onResponseFilterChange, onMarkResponse, responseUpdatingLeadId }) => {
   const { setNodeRef, isOver } = useDroppable({
     id: stage.id,
   })
@@ -347,6 +350,8 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
                 )
               }
               onEditTags={onEditTags}
+              availableTags={availableTags}
+              onQuickTagsChange={onQuickTagsChange}
               onMarkResponse={onMarkResponse}
               responseUpdating={responseUpdatingLeadId === lead.id}
             />
