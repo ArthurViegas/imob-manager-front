@@ -53,6 +53,7 @@ const LeadPdv: React.FC = () => {
   const [tagDraft, setTagDraft] = useState<string[]>([])
   const [pendingTagIds, setPendingTagIds] = useState<{ leadId: string; tagIds: string[] } | null>(null)
   const tagDraftRef = useRef<string[]>([])
+  const [pagination, setPagination] = useState({ current: 1, pageSize: 20 })
 
   const loadData = useCallback(async (period?: LeadDateFilter) => {
     setLoading(true)
@@ -491,7 +492,13 @@ const LeadPdv: React.FC = () => {
           dataSource={filteredLeads}
           loading={loading}
           tableLayout="auto"
-          pagination={{ pageSize: 20, showSizeChanger: true, pageSizeOptions: ['10', '20', '50', '100'] }}
+          pagination={{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            showSizeChanger: true,
+            pageSizeOptions: ['10', '20', '50', '100'],
+            onChange: (current, pageSize) => setPagination({ current, pageSize }),
+          }}
         />
       )}
     </div>

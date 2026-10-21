@@ -100,7 +100,8 @@ const CampaignLeadDetailsTable: React.FC<CampaignLeadDetailsTableProps> = ({
             pageSize: data.pageSize,
             total: data.total,
             onChange: onPageChange,
-            showSizeChanger: false,
+            showSizeChanger: true,
+            pageSizeOptions: ['10', '20', '50', '100'],
             showTotal: (total) => `Total: ${total}`,
           }}
           size="small"
