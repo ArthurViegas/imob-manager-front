@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useCallback } from 'react'
+import React, { useMemo, useEffect, useCallback, useState } from 'react'
 import { Row, Col, Alert, Button, Table, Tag, Tooltip } from 'antd'
 import {
   UsersThree,
@@ -18,6 +18,8 @@ import {
 import dayjs from 'dayjs'
 import 'dayjs/locale/pt-br'
 import {
+  AnalyticsDashboardFilters,
+  createDefaultAnalyticsDashboardFilters,
   DashboardSection,
   DashboardMetricGrid,
   DashboardMetricCard,
@@ -63,14 +65,13 @@ const LEAD_STATUS_LABELS: Record<string, string> = {
 }
 
 const BrokerDashboardV1: React.FC = () => {
-  const { data, loading, error, refresh } = useBrokerDashboard()
-  const { data: funnelRelationships, loading: funnelRelationshipsLoading, refresh: refreshFunnelRelationships } = useFunnelRelationshipAnalytics()
+  const [filters, setFilters] = useState(createDefaultAnalyticsDashboardFilters)
+  const { data, loading, error, refresh } = useBrokerDashboard(filters)
+  const { data: funnelRelationships, loading: funnelRelationshipsLoading, refresh: refreshFunnelRelationships } = useFunnelRelationshipAnalytics(filters)
   const { setControls } = useHeaderControls()
   const { mode } = useThemeMode()
   const { isMobile } = useBreakpoint()
   const isDark = mode === 'dark'
-
-  const periodLabel = useMemo(() => `Mês Atual · ${dayjs().format('MMMM [de] YYYY')}`, [])
 
   const refreshAll = useCallback(() => {
     refresh()
@@ -176,6 +177,8 @@ const BrokerDashboardV1: React.FC = () => {
   return (
     <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
       {error && <Alert type="error" message={error} showIcon />}
+
+      <AnalyticsDashboardFilters filters={filters} onFiltersChange={setFilters} />
 
       {/* Row 1: 5 KPI Cards */}
       <DashboardMetricGrid>

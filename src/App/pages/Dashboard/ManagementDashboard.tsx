@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useCallback } from 'react'
+import React, { useMemo, useEffect, useCallback, useState } from 'react'
 import { Row, Col, Alert, Button, Tooltip } from 'antd'
 import {
   UsersThree,
@@ -9,9 +9,9 @@ import {
   ArrowsClockwise,
   Info,
 } from '@phosphor-icons/react'
-import dayjs from 'dayjs'
-import 'dayjs/locale/pt-br'
 import {
+  AnalyticsDashboardFilters,
+  createDefaultAnalyticsDashboardFilters,
   DashboardSection,
   DashboardMetricGrid,
   DashboardMetricCard,
@@ -28,8 +28,9 @@ import { formatBRL, formatPercent } from '../../common/helpers'
 import type { BrokerRanking, CategoryDistribution } from '../../../services/dashboardService'
 import { useHeaderControls } from '../../../contexts/HeaderControlsContext'
 import { useBreakpoint } from '../../../hooks/useBreakpoint'
-
-dayjs.locale('pt-br')
+import { useAuth } from '../../../contexts/AuthContext'
+import { ProfileType } from '../../../types/auth'
+import { getBrokers } from '../../../services/userService'
 
 
 // Corporate Funnel stage colors - Lead stages (1-5) use blue/green palette, Sales stages (6-7) use teal/emerald palette
@@ -58,12 +59,15 @@ const LEAD_SOURCE_LABELS: Record<string, string> = {
 
 
 const ManagementDashboard: React.FC = () => {
-  const { data, loading, error, refresh } = useManagementDashboard()
-  const { data: funnelRelationships, loading: funnelRelationshipsLoading, refresh: refreshFunnelRelationships } = useFunnelRelationshipAnalytics()
+  const { user } = useAuth()
+  const isAdmin = user?.profileType === ProfileType.ADMIN
+  const [filters, setFilters] = useState(createDefaultAnalyticsDashboardFilters)
+  const [brokerOptions, setBrokerOptions] = useState<Array<{ label: string; value: string }>>([])
+  const [brokerOptionsLoading, setBrokerOptionsLoading] = useState(false)
+  const { data, loading, error, refresh } = useManagementDashboard(filters)
+  const { data: funnelRelationships, loading: funnelRelationshipsLoading, refresh: refreshFunnelRelationships } = useFunnelRelationshipAnalytics(filters)
   const { setControls } = useHeaderControls()
   const { isMobile } = useBreakpoint()
-
-  const periodLabel = useMemo(() => `Mês Atual · ${dayjs().format('MMMM [de] YYYY')}`, [])
 
   const refreshAll = useCallback(() => {
     refresh()
@@ -91,6 +95,36 @@ const ManagementDashboard: React.FC = () => {
     return () => setControls({})
   }, [refreshButton, setControls])
 
+  useEffect(() => {
+    if (!isAdmin) {
+      setBrokerOptions([])
+      return
+    }
+
+    let active = true
+    setBrokerOptionsLoading(true)
+
+    getBrokers()
+      .then((brokers) => {
+        if (!active) return
+        setBrokerOptions(
+          brokers
+            .map((broker) => ({ label: broker.name, value: broker.id }))
+            .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR')),
+        )
+      })
+      .catch(() => {
+        if (active) setBrokerOptions([])
+      })
+      .finally(() => {
+        if (active) setBrokerOptionsLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [isAdmin])
+
   const kpis = data?.kpIs
   const corporateFunnel = data?.corporateFunnel
   const leadSourceDistribution = data?.leadSourceDistribution
@@ -115,6 +149,14 @@ const ManagementDashboard: React.FC = () => {
   return (
     <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
       {error && <Alert type="error" message={error} showIcon />}
+
+      <AnalyticsDashboardFilters
+        filters={filters}
+        onFiltersChange={setFilters}
+        isAdmin={isAdmin}
+        brokerOptions={brokerOptions}
+        brokerOptionsLoading={brokerOptionsLoading}
+      />
 
       {/* Row 1: KPI Metric Cards */}
       <DashboardMetricGrid>
