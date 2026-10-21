@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-10-16T00:00:00Z
-**Version**: 2.3.0
+**Last Updated**: 2026-10-21T00:00:00Z
+**Version**: 2.4.0
 **Status**: Active
-**Last Synced**: 2026-10-16T00:00:00Z
+**Last Synced**: 2026-10-21T00:00:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-10-16T00:00:00Z
+**Last Synced**: 2026-10-21T00:00:00Z
 
 ---
 
@@ -656,6 +656,7 @@ Automated lead entry, roulette distribution, redistribution, and reset flows use
   - **Stage and analysis marker**: assigned leads' `pipelineStageId` is validated against an existing stage in the current organization's Lead pipeline. The service sets `StageEnteredAt`; if the selected stage is `LEAD_IN_ANALYSIS` or ordered after it, it also sets `SentToAnalysisAt` server-side. `AnalysisCompletedAt` remains unset.
   - **Input sanitization**: `organizationId` (token), acceptance state, assignment scope, sale/customer, lost-state, and all external/campaign fields are server-controlled. The client cannot forge tenant/acceptance data or assign a non-broker/cross-organization user.
 - **Lead distribution / roulette**: `LeadDistributionService` loads the `LEAD_ENTRY` stage before assigning a broker and starting the acceptance timeout. When the roulette restarts or the broker is replaced, the lead is reset to `LEAD_ENTRY`.
+- **Automatic expired-assignment redistribution** (enabled via `LeadExpiration__EnableAutoExpiration`): `LeadExpirationBackgroundService` polls for `Pending` `LeadAssignments` whose `ExpiresAt` has passed on every `LeadExpiration__CheckIntervalSeconds` cycle (processing up to `LeadExpiration__MaxBatchSize` per cycle). For each expired assignment, `ILeadDistributionService.ExpireAndReassignLeadAsync` runs in a single transaction: the assignment row is locked with `SELECT ... FOR UPDATE`, revalidated as still `Pending`, the lead revalidated as `AwaitingAcceptance` and not sold, the old assignment is marked `Expired`, and the normal round-robin `AssignLeadToNextBrokerAsync` runs in the same transaction — advancing `LeadRotationState.LastBrokerId`, updating `Lead.AssignedBrokerId`, and creating a new `Pending` assignment with a fresh `ExpiresAt`. The expired broker's history is preserved and the lead keeps cycling through active participants until accepted. If acceptance wins the race, the revalidation makes the pass a no-op; notification to the new broker happens after commit as part of the standard distribution flow.
 - **Broker reassignment**: `LeadsService` intelligently handles broker reassignment:
   - If lead is in `LEAD_ENTRY` stage (awaiting acceptance): Resets to `LEAD_ENTRY`, new broker must accept
   - If lead is in any other stage (already accepted): Preserves stage and acceptance state; new broker inherits lead in current state
@@ -789,6 +790,8 @@ export const REQUIRED_STAGE_CODES = {
 - **2026-09-26**: Lead Card Contact Indicators - Phone and email icons remain visible on every Lead card even when the corresponding value is absent; the value area stays blank, while restricted contact data remains hidden until acceptance.
 - **2026-09-28**: Application Release Versioning - Established `v1.1.0` as the first explicit production release version. The backend project now defines SemVer metadata and `GET /api/auth/health` returns the normalized informational version consumed by the frontend Sidebar.
 - **2026-10-01**: Lead No-Response Stage & Disposition Workflow (`v1.2.0`) - Added the `LEAD_NO_RESPONSE` stage function: moving a lead to "Não respondeu" opens `LeadNoResponseModal` with the persistence message and requires the "at least 5 contact attempts" confirmation (`HasMadeFiveContactAttempts`), optionally recording `HasRespondedToMessage`; the transition persists atomically. Added lead disposition: brokers can abandon a lead from `LeadFormModal` for `WRONG_NUMBER` or `OUT_OF_REGION` with mandatory notes and a confirmation step, setting `Active = false` and `DiscardStatus = PENDING_ADMIN`. Added the ADMIN-only `GET /api/leads/discarded-pending` queue ("Leads descartados" tab in Management Leads) with `LeadDiscardedTreatmentModal` supporting reactivate+redistribute (stage + broker) and permanent inactivation; discarded/inactivated leads stay in the database for historical metrics. (Migration: `SQL/20261001_AddLeadDispositionWorkflow.sql`; Spec: `2026-09-29-lead-no-response-whatsapp-validation`)
+- **2026-10-16**: Expired Roulette Lead Redistribution (`v1.6.0`) - `LeadExpirationBackgroundService` now reassigns expired roulette leads instead of only flagging them. New `ILeadDistributionService.ExpireAndReassignLeadAsync` performs the expire + redistribute atomically: `FOR UPDATE` lock on the assignment, `Pending`/`AwaitingAcceptance`/not-sold/expired revalidation, old assignment marked `Expired`, and the standard round-robin distribution runs in the same transaction (updating `LeadRotationState.LastBrokerId` and `Lead.AssignedBrokerId`, creating a new `Pending` assignment with a fresh `ExpiresAt`). Idempotent — reprocessing the same assignment is a no-op; the lead cycles to the next active participant until accepted. No database migration required. Enable with `LeadExpiration__EnableAutoExpiration=true`; cycle cadence and per-cycle limit via `LeadExpiration__CheckIntervalSeconds` / `LeadExpiration__MaxBatchSize`. (Commit: `13f098c`)
+- **2026-10-16**: Analytic Dashboard Filters & Campaign Broker Filter (`v1.6.0`) - Management dashboard metrics now respect the analytic filter bar (period/broker/company/source) via role-aware `AnalyticsDashboardFilters`; broker dashboard analytics align with lead sources. Campaign dashboard gained an integration-broker filter (`CampaignDashboardBrokerOptionDTO`) refining KPI/table breakdowns. Frontend `LeadTagsQuickMenu` for buffered tag editing on lead cards and persisted per-page table page sizes. (Backend: `6892427`, `fa37a55`, `a2b5e3f`; Frontend: `0aa2507`, `1e21f42`, `7364142`, `03a1b31`, `36a9127`)
 
 *Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
 
@@ -1061,7 +1064,7 @@ public enum PipelineType
 
 **Business Rules**:
 - Dashboard is available to `ADMIN` and `BROKER` users.
-- `ADMIN` queries aggregate all organization leads.
+- `ADMIN` queries aggregate all leads in the organization.
 - `BROKER` queries are always scoped server-side to the authenticated broker's `AssignedBrokerId` or `OwnerBrokerId`; client-provided scope cannot broaden access.
 - Leads are grouped by `CampaignName` and `AdName` for aggregation.
 - `converted` is defined as a lead with `SaleId` populated.
@@ -2233,6 +2236,24 @@ CREATE TABLE "IntegrationTokenMetadata" (
 - Response markers are not pipeline stages or funnel relationships. `NO_RESPONSE` and `STOPPED_RESPONDING` remain attached to the lead's current operational stage and are segmented in the corporate funnel chart.
 - The business rule is explained once via an `(i)` info icon `Tooltip` next to the section title — never repeated inside each card.
 - Layout: LEAD group spans full width (5 cards); the remaining source groups use a compact 2-column grid on desktop/tablet and a single column on mobile.
+
+---
+
+## Recent Changes (v1.6.0 - 2026-10-16)
+
+### Broker campaign dashboard access
+
+**Backend** (`imob-manager`):
+1. Allowed `ADMIN` and `BROKER` access to the campaign dashboard endpoints.
+2. Kept organization isolation and scoped broker requests to leads where the authenticated broker is `AssignedBrokerId` or `OwnerBrokerId`.
+3. Integration tokens created by a broker already assign incoming leads to that broker; those leads are now included in the broker's campaign analytics.
+
+**Frontend** (`imob-manager-front`):
+1. Exposed `/administracao/campanhas` to brokers in the sidebar and route guard.
+2. Added the admin-only broker filter, populated only with brokers who have active integration tokens.
+3. Preserved the existing campaign filters and tables for both profiles.
+
+**Version impact:** `MINOR` — backward-compatible broker campaign analytics access (application version `1.5.0` → `1.6.0`).
 
 ---
 
