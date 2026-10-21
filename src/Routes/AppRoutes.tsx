@@ -108,7 +108,6 @@ const AppRoutes: RouteType[] = [
         state: "administracao.campanhas",
         element: <CampaignDashboardPage />,
         group: "DASHBOARDS",
-        adminOnly: true,
         sidebarProps: {
             displayText: "Dashboard Campanhas",
             icon: <ChartLine size={20} weight="regular" />,

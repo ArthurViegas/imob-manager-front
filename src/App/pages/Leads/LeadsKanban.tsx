@@ -78,6 +78,12 @@ const LeadsKanban: React.FC = () => {
   const [savingLeadTags, setSavingLeadTags] = useState(false)
   const [tagManagementModalOpen, setTagManagementModalOpen] = useState(false)
   const [savingTag, setSavingTag] = useState(false)
+  const quickTagTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
+  const quickTagSnapshotsRef = useRef<Record<string, Lead['tags']>>({})
+
+  useEffect(() => () => {
+    Object.values(quickTagTimersRef.current).forEach(clearTimeout)
+  }, [])
   const [visitModalOpen, setVisitModalOpen] = useState(false)
   const [visitModalMode, setVisitModalMode] = useState<LeadVisitModalMode>('entry')
   const [visitModalLead, setVisitModalLead] = useState<Lead | null>(null)
@@ -882,6 +888,43 @@ const LeadsKanban: React.FC = () => {
     setTagsModalOpen(true)
   }
 
+  const handleQuickTagsChange = (lead: Lead, tagIds: string[]) => {
+    if (!(lead.id in quickTagSnapshotsRef.current)) {
+      quickTagSnapshotsRef.current[lead.id] = lead.tags
+    }
+
+    const nextTags = tagIds
+      .map((tagId) => tags.find((tag) => tag.id === tagId))
+      .filter((tag): tag is TagModel => Boolean(tag))
+
+    setLeads((previousLeads) => previousLeads.map((item) => (
+      item.id === lead.id ? { ...item, tags: nextTags } : item
+    )))
+
+    const existingTimer = quickTagTimersRef.current[lead.id]
+    if (existingTimer) {
+      clearTimeout(existingTimer)
+    }
+
+    quickTagTimersRef.current[lead.id] = setTimeout(async () => {
+      try {
+        const updatedLead = await setLeadTags(lead.id, tagIds)
+        setLeads((previousLeads) => previousLeads.map((item) => (
+          item.id === updatedLead.id ? updatedLead : item
+        )))
+      } catch {
+        const previousTags = quickTagSnapshotsRef.current[lead.id]
+        setLeads((previousLeads) => previousLeads.map((item) => (
+          item.id === lead.id ? { ...item, tags: previousTags } : item
+        )))
+        ui.error('Erro ao atualizar as tags do lead')
+      } finally {
+        delete quickTagTimersRef.current[lead.id]
+        delete quickTagSnapshotsRef.current[lead.id]
+      }
+    }, 1200)
+  }
+
   const handleSubmitLeadTags = async (tagIds: string[]) => {
     if (!leadForTags) return
     setSavingLeadTags(true)
@@ -1228,6 +1271,8 @@ const LeadsKanban: React.FC = () => {
               canManageStages={user?.profileType === ProfileType.ADMIN}
               onExport={handleExport}
               onEditTags={handleEditTags}
+              availableTags={tags}
+              onQuickTagsChange={handleQuickTagsChange}
               isAdmin={user?.profileType === ProfileType.ADMIN}
               responseFilter={responseFilters[stage.id] ?? 'withResponse'}
               onResponseFilterChange={(value) => setResponseFilters((prev) => ({ ...prev, [stage.id]: value }))}
@@ -1288,6 +1333,8 @@ const LeadsKanban: React.FC = () => {
               currentUserId={user?.id}
               canManageStages={false}
               onEditTags={handleEditTags}
+              availableTags={tags}
+              onQuickTagsChange={handleQuickTagsChange}
               isAdmin={user?.profileType === ProfileType.ADMIN}
               responseFilter={responseFilters[orphanStage.id] ?? 'withResponse'}
               onResponseFilterChange={(value) => setResponseFilters((prev) => ({ ...prev, [orphanStage.id]: value }))}

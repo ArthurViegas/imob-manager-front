@@ -62,10 +62,11 @@ const LeadsManagement: React.FC = () => {
   const [savingLeadTags, setSavingLeadTags] = useState(false)
   const [brokerFilter, setBrokerFilter] = useState<string[]>([])
   const [entryPeriod, setEntryPeriod] = useState<LeadDateFilter | undefined>()
+  const [pagination, setPagination] = useState({ current: 1, pageSize: 10 })
+  const [discardedPagination, setDiscardedPagination] = useState({ current: 1, pageSize: 10 })
   const [brokers, setBrokers] = useState<User[]>([])
   const [stages, setStages] = useState<PipelineStage[]>([])
   const [stagesLoading, setStagesLoading] = useState(false)
-  const [pageSize, setPageSize] = useState(10)
   const [activeView, setActiveView] = useState<'all' | 'discarded'>('all')
   const [discardedLeads, setDiscardedLeads] = useState<Lead[]>([])
   const [discardedLoading, setDiscardedLoading] = useState(false)
@@ -681,10 +682,13 @@ const LeadsManagement: React.FC = () => {
           dataSource={filteredLeads}
           loading={loading}
           pagination={{
-            pageSize,
+            current: pagination.current,
+            pageSize: pagination.pageSize,
             showSizeChanger: true,
             pageSizeOptions: ['10', '20', '50'],
-            onShowSizeChange: (current, size) => setPageSize(size),
+            onChange: (current, size) => {
+              setPagination({ current, pageSize: size })
+            },
           }}
           onRow={(record: Lead) => {
             console.log('onRow chamado para lead:', record.id)
@@ -706,7 +710,13 @@ const LeadsManagement: React.FC = () => {
           dataSource={discardedLeads}
           loading={discardedLoading}
           locale={{ emptyText: 'Nenhum lead descartado pendente' }}
-          pagination={{ pageSize: 10, showSizeChanger: true }}
+          pagination={{
+            current: discardedPagination.current,
+            pageSize: discardedPagination.pageSize,
+            showSizeChanger: true,
+            pageSizeOptions: ['10', '20', '50'],
+            onChange: (current, pageSize) => setDiscardedPagination({ current, pageSize }),
+          }}
         />
       )}
 

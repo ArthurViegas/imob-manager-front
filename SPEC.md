@@ -1,7 +1,7 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
 **Last Updated**: 2026-10-16T00:00:00Z
-**Version**: 2.2.0
+**Version**: 2.3.0
 **Status**: Active
 **Last Synced**: 2026-10-16T00:00:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
@@ -1057,17 +1057,21 @@ public enum PipelineType
 
 ### Campaign & Ad Analytics Dashboard
 
-**Overview**: Administrative dashboard for measuring lead performance by marketing campaign and advertisement. Uses campaign/ad fields already received through the Make webhook integration (`CampaignId`, `CampaignName`, `AdId`, `AdName`, `FormId`) and the `LEAD_LOST` stage function to compute conversion and loss metrics.
+**Overview**: Dashboard for measuring lead performance by marketing campaign and advertisement. Administrators see all organization leads, while brokers see only leads assigned to or owned by them. Uses campaign/ad fields already received through the Make webhook integration (`CampaignId`, `CampaignName`, `AdId`, `AdName`, `FormId`) and the `LEAD_LOST` stage function to compute conversion and loss metrics.
 
 **Business Rules**:
-- Dashboard is available only to `ADMIN` users.
+- Dashboard is available to `ADMIN` and `BROKER` users.
+- `ADMIN` queries aggregate all organization leads.
+- `BROKER` queries are always scoped server-side to the authenticated broker's `AssignedBrokerId` or `OwnerBrokerId`; client-provided scope cannot broaden access.
 - Leads are grouped by `CampaignName` and `AdName` for aggregation.
 - `converted` is defined as a lead with `SaleId` populated.
 - `lost` is defined as a lead with `IsLost = true` (set when the lead is in a `LEAD_LOST` stage).
 - Conversion rate = `converted / totalLeads * 100`.
 - Filters by period (start/end date), campaign name, and ad name; name filters use case-insensitive `ILIKE`.
+- Admins can filter by broker; the broker options list includes only organization brokers with an active integration token.
 - Leads without `CampaignName`/`AdName` are excluded from campaign/ad aggregations.
 - Lead details are paginated separately from the overview.
+- The campaign, ad set, and ad aggregation sections show approximately 10 rows by default; larger result sets remain accessible through a vertical scroll.
 
 **Entities**:
 - `Lead`: Campaign and ad data stored in `CampaignId`, `CampaignName`, `AdId`, `AdName`, `FormId`. Lost tracking in `IsLost` and `LostAt`.
@@ -1075,9 +1079,11 @@ public enum PipelineType
 **API Endpoints**:
 - `GET /api/campaigns-dashboard/overview` - Returns KPIs, campaign aggregation, ad aggregation.
 - `GET /api/campaigns-dashboard/leads` - Returns paginated lead details.
+- `GET /api/campaigns-dashboard/brokers` - Returns active integration-token brokers for the admin filter.
 
 **Access Control**:
-- `ADMIN` only.
+- `ADMIN` and `BROKER`.
+- Broker access is limited to the broker's own leads, including leads received through integration tokens created by that broker.
 
 **Frontend Components**:
 - `CampaignDashboardPage` at `/administracao/campanhas`.
@@ -1085,7 +1091,7 @@ public enum PipelineType
 - `CampaignDashboardKPIGrid` for top-level metrics.
 - `CampaignMetricsTable` for campaign aggregation.
 - `AdMetricsTable` for ad aggregation.
-- `CampaignLeadDetailsTable` for paginated lead details.
+- `CampaignLeadDetailsTable` remains available for future lead-detail flows; the campaign dashboard page focuses on aggregations and does not render a second lead list.
 
 **RequiredStageTypes**:
 - `LEAD_LOST` must exist and be assigned to the "Perdido" lead pipeline stage. Seed via `SQL/20260827_AddLeadLostStageType.sql`.
@@ -2123,7 +2129,7 @@ CREATE TABLE "IntegrationTokenMetadata" (
 ### Frontend Implementation
 
 **New Components**:
-1. **Integration Management Page** (`/administracao/integracao`): Admin-only page for token management
+1. **Integration Management Page** (`/administracao/integracao`): Page for admin and broker token management
 2. **Integration Service**: API client for token generation and metadata retrieval
 3. **Webhook Documentation**: Complete endpoint documentation with payload examples and field descriptions
 
@@ -2290,8 +2296,3 @@ CREATE TABLE "IntegrationTokenMetadata" (
 **Commits**:
 - `b0461bc`: fix: allow lead rejection for manually assigned leads
 - `2e8c5e7`: fix: allow lead rejection without leadRouletteId requirement
-
-
-
-
-

@@ -1,27 +1,23 @@
 import React from 'react'
-import { Button, DatePicker, Input, theme } from 'antd'
-import { SearchOutlined, CloseCircleOutlined } from '@ant-design/icons'
+import { DatePicker, Input, Select } from 'antd'
 import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
 import type { CampaignDashboardFilters } from '../../../../types/campaignDashboard'
+import type { CampaignDashboardBrokerOption } from '../../../../types/campaignDashboard'
 
 export interface CampaignDashboardHeaderProps {
   pendingFilters: CampaignDashboardFilters
   onPendingFiltersChange: (filters: CampaignDashboardFilters) => void
-  onSearch: () => void
-  onClear: () => void
-  loading?: boolean
+  brokerOptions?: CampaignDashboardBrokerOption[]
+  showBrokerFilter?: boolean
 }
 
 const CampaignDashboardHeader: React.FC<CampaignDashboardHeaderProps> = ({
   pendingFilters,
   onPendingFiltersChange,
-  onSearch,
-  onClear,
-  loading = false,
+  brokerOptions = [],
+  showBrokerFilter = false,
 }) => {
-  const { token } = theme.useToken()
-
   const handleDateRangeChange = (dates: [Dayjs | null, Dayjs | null] | null) => {
     if (dates && dates[0] && dates[1]) {
       onPendingFiltersChange({
@@ -72,11 +68,23 @@ const CampaignDashboardHeader: React.FC<CampaignDashboardHeaderProps> = ({
         style={{ width: 240 }}
       />
 
+      {showBrokerFilter && (
+        <Select
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          placeholder="Corretor"
+          value={pendingFilters.brokerId || undefined}
+          options={brokerOptions.map((broker) => ({ value: broker.id, label: broker.name }))}
+          onChange={(brokerId) => onPendingFiltersChange({ ...pendingFilters, brokerId })}
+          style={{ width: 220 }}
+        />
+      )}
+
       <Input
         placeholder="Nome da campanha"
         value={pendingFilters.campaignName}
         onChange={handleCampaignChange}
-        onPressEnter={onSearch}
         allowClear
         style={{ width: 220 }}
       />
@@ -85,7 +93,6 @@ const CampaignDashboardHeader: React.FC<CampaignDashboardHeaderProps> = ({
         placeholder="Nome do conjunto de anúncios"
         value={pendingFilters.adSetName}
         onChange={handleAdSetChange}
-        onPressEnter={onSearch}
         allowClear
         style={{ width: 220 }}
       />
@@ -94,26 +101,9 @@ const CampaignDashboardHeader: React.FC<CampaignDashboardHeaderProps> = ({
         placeholder="Nome do anúncio"
         value={pendingFilters.adName}
         onChange={handleAdChange}
-        onPressEnter={onSearch}
         allowClear
         style={{ width: 220 }}
       />
-
-      <Button
-        type="primary"
-        icon={<SearchOutlined />}
-        onClick={onSearch}
-        loading={loading}
-      >
-        Buscar
-      </Button>
-
-      <Button
-        icon={<CloseCircleOutlined />}
-        onClick={onClear}
-      >
-        Limpar Filtros
-      </Button>
     </div>
   )
 }

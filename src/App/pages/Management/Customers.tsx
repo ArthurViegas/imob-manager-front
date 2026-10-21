@@ -42,6 +42,7 @@ const CustomersManagement: React.FC = () => {
   const [searchValue, setSearchValue] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('')
   const [sortValue, setSortValue] = useState<string>('')
+  const [pagination, setPagination] = useState({ current: 1, pageSize: 10 })
 
   useEffect(() => {
     const fetchCustomers = async () => {
@@ -405,9 +406,11 @@ const CustomersManagement: React.FC = () => {
           dataSource={filteredCustomers}
           loading={loading}
           pagination={{
-            pageSize: 10,
+            current: pagination.current,
+            pageSize: pagination.pageSize,
             showSizeChanger: true,
             pageSizeOptions: ['10', '20', '50'],
+            onChange: (current, pageSize) => setPagination({ current, pageSize }),
           }}
         />
       )}

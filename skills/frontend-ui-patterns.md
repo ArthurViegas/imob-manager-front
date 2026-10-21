@@ -677,6 +677,14 @@ Cross-cutting infrastructure:
 - When to use: any user-facing avatar/photo field, staged (FormData) or immediate-persistence flows.
 - When not to use: multi-image galleries (use `PropertyImageGallery`) or non-image uploads.
 
+### Analytics dashboard filter bar (`AnalyticsDashboardFilters`)
+- Purpose: keep dashboard-level filters role-aware and visually consistent across Management and Broker analytic dashboards.
+- Location/reference implementation: `src/App/components/dashboard/AnalyticsDashboardFilters.tsx`, consumed by `src/App/pages/Dashboard/ManagementDashboard.tsx` and `src/App/pages/Dashboard/BrokerDashboardV1.tsx`.
+- Behavior: renders a compact theme-aware `Card` containing a required `RangePicker` period filter. Admins additionally see broker selection plus disabled placeholders for future scopes (store/team/manager/group). Broker profiles see only the period control. The component owns control layout and emits the complete `ManagementDashboardFilters` object; each page owns data loading and API integration.
+- When to use: analytic dashboard pages that share the `/dashboard/*` filter contract.
+- When not to use: Kanban toolbars, CRUD list filters, or dashboards whose backend query contract differs from the analytic dashboard filter model.
+- Migration guidance: keep unavailable future dimensions disabled and labeled clearly instead of wiring misleading query parameters to unrelated entities.
+
 ---
 
 ## Screens to migrate to this design system

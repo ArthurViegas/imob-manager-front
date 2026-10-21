@@ -12,6 +12,8 @@ import LeadAcceptanceCountdown from '../LeadCountdown/LeadAcceptanceCountdown'
 import { formatPhoneNumber } from '../../common/helpers'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
 import LeadTagsDisplay from '../LeadTags/LeadTagsDisplay'
+import LeadTagsQuickMenu from '../LeadTags/LeadTagsQuickMenu'
+import type { Tag } from '../../../types/tag'
 
 dayjs.extend(relativeTime)
 dayjs.locale('pt-br')
@@ -32,11 +34,13 @@ interface LeadCardProps {
   isRejectingLead?: boolean
   isAwaitingAcceptance?: boolean
   onEditTags?: (lead: Lead) => void
+  availableTags?: Tag[]
+  onQuickTagsChange?: (lead: Lead, tagIds: string[]) => void
   onMarkResponse?: (lead: Lead) => void
   responseUpdating?: boolean
 }
 
-const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags, onMarkResponse, responseUpdating = false }) => {
+const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags, availableTags = [], onQuickTagsChange, onMarkResponse, responseUpdating = false }) => {
   const { token } = theme.useToken()
   const ui = useUiFeedback()
   const contactRestricted = lead.contactInfoRestricted === true
@@ -314,8 +318,21 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
             marginBottom: '10px',
           }}
         >
-          <LeadTagsDisplay tags={lead.tags ?? []} />
-          {onEditTags && (
+          {onQuickTagsChange ? (
+            <LeadTagsQuickMenu
+              tags={availableTags}
+              selectedTagIds={lead.tags?.map((tag) => tag.id) ?? []}
+              onChange={(tagIds) => onQuickTagsChange(lead, tagIds)}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, width: '100%' }}>
+                <LeadTagsDisplay tags={lead.tags ?? []} />
+                <TagIcon size={16} weight="regular" style={{ flexShrink: 0 }} />
+              </div>
+            </LeadTagsQuickMenu>
+          ) : (
+            <LeadTagsDisplay tags={lead.tags ?? []} />
+          )}
+          {onEditTags && !onQuickTagsChange && (
             <button
               type="button"
               style={{ ...buttonStyle, flexShrink: 0 }}

@@ -31,6 +31,7 @@ const UsersManagement: React.FC = () => {
   const [roleFilter, setRoleFilter] = useState<string>('')
   const [sortValue, setSortValue] = useState<string>('')
   const [photo, setPhoto] = useState<File | null>(null)
+  const [pagination, setPagination] = useState({ current: 1, pageSize: 10 })
 
   const handleEdit = (user: User) => {
     setPhoto(null)
@@ -384,9 +385,11 @@ const UsersManagement: React.FC = () => {
           dataSource={filteredUsers}
           loading={loading}
           pagination={{
-            pageSize: 10,
+            current: pagination.current,
+            pageSize: pagination.pageSize,
             showSizeChanger: true,
             pageSizeOptions: ['10', '20', '50'],
+            onChange: (current, pageSize) => setPagination({ current, pageSize }),
           }}
         />
       )}
