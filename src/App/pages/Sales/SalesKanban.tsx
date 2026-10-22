@@ -185,7 +185,10 @@ const SalesKanban: React.FC = () => {
     setLoading(true)
     try {
       const data = await getSales(period)
-      setSales(data)
+      const scopedData = user?.profileType === ProfileType.BROKER && user.id
+        ? data.filter((sale) => sale.brokerId === user.id)
+        : data
+      setSales(scopedData)
     } catch (error) {
       ui.error('Erro ao carregar vendas')
     } finally {
@@ -221,8 +224,11 @@ const SalesKanban: React.FC = () => {
   const refreshSalesSilently = async () => {
     try {
       const data = await getSales(entryPeriodRef.current)
+      const scopedData = user?.profileType === ProfileType.BROKER && user.id
+        ? data.filter((sale) => sale.brokerId === user.id)
+        : data
       const currentIds = new Set(salesRef.current.map((s) => s.id))
-      const newSales = data.filter((s) => !currentIds.has(s.id))
+      const newSales = scopedData.filter((s) => !currentIds.has(s.id))
 
       if (newSales.length > 0) {
         const customers = newSales.slice(0, 3).map((s) => s.customerName).join(', ')
@@ -234,7 +240,7 @@ const SalesKanban: React.FC = () => {
         })
       }
 
-      setSales(data)
+      setSales(scopedData)
     } catch (error) {
       console.error('Silent sales refresh failed', error)
     }

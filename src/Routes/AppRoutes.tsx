@@ -1,12 +1,11 @@
 import { Outlet } from "react-router-dom";
-import { Buildings, Factory, Users, User, CurrencyDollar, ChartLine, Kanban, CheckCircle, CirclesThree, FolderOpen, WhatsappLogo, Plug } from "@phosphor-icons/react";
+import { Buildings, Factory, Users, CurrencyDollar, ChartLine, Kanban, CheckCircle, CirclesThree, FolderOpen, WhatsappLogo, Plug } from "@phosphor-icons/react";
 import type { RouteType } from "./config";
 import UsersManagement from "../App/pages/Management/Users";
 import LeadDistribution from "../App/pages/Management/LeadDistribution";
 import MainHome from "../App/pages/Home/MainHome";
 import Companies from "../App/pages/Properties/Companies";
 import Properties from "../App/pages/Properties/Properties";
-import Customers from "../App/pages/Management/Customers";
 import Commissions from "../App/pages/Commissions/Commissions";
 import LeadsKanban from "../App/pages/Leads/LeadsKanban";
 import LeadsManagement from "../App/pages/Management/Leads";
@@ -163,16 +162,6 @@ const AppRoutes: RouteType[] = [
                 sidebarProps: {
                     displayText: "Leads",
                     icon: <FolderOpen size={20} weight="regular" />,
-                },
-            },
-            {
-                path: "/administracao/customers",
-                state: "administracao.customers",
-                element: <Customers />,
-                group: "GESTÃO",
-                sidebarProps: {
-                    displayText: "Clientes",
-                    icon: <User size={20} weight="regular" />,
                 },
             },
             {

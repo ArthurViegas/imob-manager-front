@@ -199,7 +199,7 @@ public enum ProfileType
 
 **Access Rules:**
 - **ADMIN**: Full access to all resources
-- **BROKER**: Limited access to own data (e.g., own commissions, all customers)
+- **BROKER**: Limited access to own operational data (e.g., own leads, sales, commissions, and payments). Customer records are retained for internal metrics and sale/commission relationships, but are not exposed as a standalone menu or broker-accessible CRUD resource.
 
 ### Security Features
 
@@ -695,6 +695,7 @@ Automated lead entry, roulette distribution, redistribution, and reset flows use
 - **Stage Read**: ADMIN and BROKER
 - **Stage Write** (create/update/delete): ADMIN only
 - **Lead Movement**: ADMIN and BROKER
+- **Sales data**: ADMIN sees organization sales; BROKER sees and mutates only sales where `Sale.BrokerId` equals the authenticated broker. This scope is enforced in API reads, detail access, status updates, sale creation/generation, commission generation, and exports.
 
 **Frontend Components**:
 - Kanban board with drag-and-drop using @dnd-kit
@@ -2248,6 +2249,18 @@ CREATE TABLE "IntegrationTokenMetadata" (
 - Response markers are not pipeline stages or funnel relationships. `NO_RESPONSE` and `STOPPED_RESPONDING` remain attached to the lead's current operational stage and are segmented in the corporate funnel chart.
 - The business rule is explained once via an `(i)` info icon `Tooltip` next to the section title — never repeated inside each card.
 - Layout: LEAD group spans full width (5 cards); the remaining source groups use a compact 2-column grid on desktop/tablet and a single column on mobile.
+
+---
+
+## Recent Changes (v1.6.2 - 2026-10-21)
+
+### Broker sales and customer access isolation
+
+**Frontend** (`imob-manager-front`):
+1. Added defensive broker filtering to the Sales Kanban.
+2. Removed the standalone Customers menu and route for all profiles.
+
+**Version impact:** `PATCH` — security and access-control correction (application version `1.6.1` → `1.6.2`).
 
 ---
 
