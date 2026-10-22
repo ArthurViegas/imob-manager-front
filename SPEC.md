@@ -452,7 +452,7 @@ This section contains comprehensive documentation of all implemented features.
 
 **Business Rules**:
 - Commission-related data (VGV, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) is stored in the Sale entity
-- Commissions are created separately from sales - not automatically generated during sale creation
+- A commission is automatically created in the same transaction when a sale is generated from a lead
 - Property commission percentage applies to VGV
 - Broker commission percentage applies to property commission
 - Tax is deducted from commissions (currently 13%, configured in appsettings.json)
@@ -486,7 +486,7 @@ This section contains comprehensive documentation of all implemented features.
 
 **API Endpoints**:
 - `GET /api/commissions` - List commissions (with filtering: page, pageSize, orderBy, customerName, brokerName, brokerId, companyName, propertyName)
-- `POST /api/commissions` - Create commission (separate action from sale creation)
+- `POST /api/commissions` - Create a standalone/legacy commission when applicable
 - `PUT /api/commissions` - Update commission
 - `DELETE /api/commissions/{id}` - Delete commission (ADMIN only)
 - `GET /api/commissionpayments?commissionId={id}` - List payments for a commission
@@ -689,7 +689,8 @@ Automated lead entry, roulette distribution, redistribution, and reset flows use
 - **Validation**: Lead must be in a stage with `COMPANY_SIGNED` (not status or order based)
 - **Post-Generation**: Lead is marked with `saleId` and **remains in the `COMPANY_SIGNED` stage** (the `saleId` check blocks all manual movement); the new `Sale` is placed on the sale pipeline stage with `EM_PROCESSO`; and "GERAR VENDA" button disappears, replaced by a "Venda Gerada" link to the sales pipeline
 - **Commission Data Storage**: Commission data (VGV, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) is stored in the Sale entity, not in a separate Commission entity
-- **Commission Creation**: Commissions are NOT automatically created during sale generation. They must be created separately when needed
+- **Commission Creation**: Sale generation automatically creates one `Commission` linked to the new `Sale`, with `PaymentStatus.Pending`, the sale's broker, customer, property, and organization. Sale and commission creation are atomic; if commission creation fails, the sale generation is rolled back.
+- **Commission Inputs**: Sale generation requires `SaleValue > 0`, `PropertyCommissionPercent` between 0 and 100, and `BrokerCommissionPercent` between 0 and 100. `Bonus` is optional and defaults to zero.
 
 **Access Control**:
 - **Stage Read**: ADMIN and BROKER
@@ -2249,6 +2250,17 @@ CREATE TABLE "IntegrationTokenMetadata" (
 - Response markers are not pipeline stages or funnel relationships. `NO_RESPONSE` and `STOPPED_RESPONDING` remain attached to the lead's current operational stage and are segmented in the corporate funnel chart.
 - The business rule is explained once via an `(i)` info icon `Tooltip` next to the section title — never repeated inside each card.
 - Layout: LEAD group spans full width (5 cards); the remaining source groups use a compact 2-column grid on desktop/tablet and a single column on mobile.
+
+---
+
+## Recent Changes (v1.7.0 - 2026-10-21)
+
+### Automatic commission generation
+
+**Frontend** (`imob-manager-front`):
+1. The existing sale-generation form continues to provide the commission percentages and optional bonus; no second commission action is required for the initial commission.
+
+**Version impact:** `MINOR` — sale workflow contract update (application version `1.6.2` → `1.7.0`).
 
 ---
 
