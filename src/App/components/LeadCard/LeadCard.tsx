@@ -352,14 +352,14 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
             </button>
           )}
           {(onMarkResponse && responseActionAllowed
-            || onReactivateResponse && lead.responseStatus === 'STOPPED_RESPONDING'
+            || onReactivateResponse && (lead.responseStatus === 'STOPPED_RESPONDING' || lead.responseStatus === 'NO_RESPONSE')
             || canAbandonLead) && (
             <Dropdown
               trigger={['click']}
               placement="bottomRight"
               menu={{
                 items: [
-                  ...(lead.responseStatus === 'STOPPED_RESPONDING'
+                  ...(lead.responseStatus === 'STOPPED_RESPONDING' || lead.responseStatus === 'NO_RESPONSE'
                     ? [{ key: 'reactivate', label: 'Reativar lead', disabled: responseUpdating }]
                     : [{ key: 'response', label: responseStatusLabel, disabled: responseUpdating }]),
                   ...(canAbandonLead
