@@ -544,12 +544,13 @@ const LeadsKanban: React.FC = () => {
       return
     }
 
-    // Entry-stage lock: leads in the LEAD_ENTRY stage can only move to the
-    // LEAD_ACCEPTED stage (they must be accepted first) - applies to every
-    // profile, including ADMIN.
+    // Entry-stage lock applies only to leads that have not been accepted.
+    // Manually created leads assigned to a broker are already accepted and
+    // may be moved normally even if their selected initial stage is LEAD_ENTRY.
     const currentStage = stages.find((s) => s.id === currentStageId)
     if (
       currentStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry &&
+      !activeLead.acceptedAt &&
       targetStage.requiredStageType?.code !== REQUIRED_STAGE_CODES.LeadAccepted
     ) {
       ui.error('Este lead precisa ser aceito antes de ser movido para outra etapa')
