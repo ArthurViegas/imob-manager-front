@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-10-21T00:00:00Z
-**Version**: 2.4.0
+**Last Updated**: 2026-10-21T12:00:00Z
+**Version**: 2.4.1
 **Status**: Active
-**Last Synced**: 2026-10-21T00:00:00Z
+**Last Synced**: 2026-10-21T12:00:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-10-21T00:00:00Z
+**Last Synced**: 2026-10-21T12:00:00Z
 
 ---
 
@@ -794,6 +794,7 @@ export const REQUIRED_STAGE_CODES = {
 - **2026-10-01**: Lead No-Response Stage & Disposition Workflow (`v1.2.0`) - Added the `LEAD_NO_RESPONSE` stage function: moving a lead to "Não respondeu" opens `LeadNoResponseModal` with the persistence message and requires the "at least 5 contact attempts" confirmation (`HasMadeFiveContactAttempts`), optionally recording `HasRespondedToMessage`; the transition persists atomically. Added lead disposition: brokers can abandon a lead from `LeadFormModal` for `WRONG_NUMBER` or `OUT_OF_REGION` with mandatory notes and a confirmation step, setting `Active = false` and `DiscardStatus = PENDING_ADMIN`. Added the ADMIN-only `GET /api/leads/discarded-pending` queue ("Leads descartados" tab in Management Leads) with `LeadDiscardedTreatmentModal` supporting reactivate+redistribute (stage + broker) and permanent inactivation; discarded/inactivated leads stay in the database for historical metrics. (Migration: `SQL/20261001_AddLeadDispositionWorkflow.sql`; Spec: `2026-09-29-lead-no-response-whatsapp-validation`)
 - **2026-10-16**: Expired Roulette Lead Redistribution (`v1.6.0`) - `LeadExpirationBackgroundService` now reassigns expired roulette leads instead of only flagging them. New `ILeadDistributionService.ExpireAndReassignLeadAsync` performs the expire + redistribute atomically: `FOR UPDATE` lock on the assignment, `Pending`/`AwaitingAcceptance`/not-sold/expired revalidation, old assignment marked `Expired`, and the standard round-robin distribution runs in the same transaction (updating `LeadRotationState.LastBrokerId` and `Lead.AssignedBrokerId`, creating a new `Pending` assignment with a fresh `ExpiresAt`). Idempotent — reprocessing the same assignment is a no-op; the lead cycles to the next active participant until accepted. No database migration required. Enable with `LeadExpiration__EnableAutoExpiration=true`; cycle cadence and per-cycle limit via `LeadExpiration__CheckIntervalSeconds` / `LeadExpiration__MaxBatchSize`; historical replay protection via `LeadExpiration__MaxReassignmentAgeHours` (default `24`). (Commit: `13f098c`)
 - **2026-10-16**: Analytic Dashboard Filters & Campaign Broker Filter (`v1.6.0`) - Management dashboard metrics now respect the analytic filter bar (period/broker/company/source) via role-aware `AnalyticsDashboardFilters`; broker dashboard analytics align with lead sources. Campaign dashboard gained an integration-broker filter (`CampaignDashboardBrokerOptionDTO`) refining KPI/table breakdowns. Frontend `LeadTagsQuickMenu` for buffered tag editing on lead cards and persisted per-page table page sizes. (Backend: `6892427`, `fa37a55`, `a2b5e3f`; Frontend: `0aa2507`, `1e21f42`, `7364142`, `03a1b31`, `36a9127`)
+- **2026-10-21**: Response Reactivation & Abandon Quick Action (`v1.7.1`) - `PATCH /api/leads/{id}/response-status` now accepts `NONE` to reactivate a `STOPPED_RESPONDING` lead, clearing response metadata without changing `PipelineStageId`/position; leads with generated sales are rejected and ownership/admin rules apply. Kanban card menu shows **Reativar lead** for stopped leads (including under the "Parou de responder" filter) and Management Leads exposes the same row action. Lead abandonment moved from `LeadFormModal` to a dedicated `LeadAbandonModal` opened from the Kanban quick-action menu — always last, danger-styled — restricted to `LEAD_ACCEPTED` leads without a sale, reusing `POST /api/leads/{id}/discard` and the existing admin queue.
 
 *Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
 
@@ -802,7 +803,7 @@ export const REQUIRED_STAGE_CODES = {
 **Overview**: `ResponseStatus` is a persisted property of `Lead`, not a pipeline stage. A marked lead remains in its real operational `PipelineStage`, stays in API responses, is hidden from the default Kanban card view, and contributes to funnel metrics under its current stage.
 
 **States**:
-- `NONE`: no response marker.
+- `NONE`: no response marker. Also used as the reactivation target for `STOPPED_RESPONDING` leads.
 - `NO_RESPONSE`: lead accepted, but did not respond after the required contact attempts.
 - `STOPPED_RESPONDING`: lead advanced beyond acceptance and later stopped responding.
 
@@ -816,8 +817,14 @@ export const REQUIRED_STAGE_CODES = {
 - Each Kanban column has a separate response `Select` beside its existing **Order by** control (`Todos`, `Sem resposta`, `Com resposta`). It combines with, and never replaces, specialized filters such as Qualification's `Todos / Aptos / Não aptos`.
 - The legacy response-only stages `LEAD_NO_RESPONSE`, `LEAD_STOPPED_RESPONDING`, `NO_RESPONSE`, and `STOPPED_RESPONDING` are compatibility/migration concepts only; new organizations must not receive response-only columns.
 
+**Reactivation**:
+- A `STOPPED_RESPONDING` lead can be reactivated by sending `status: "NONE"` to the response-status endpoint. Reactivation clears `ResponseStatus`, `ResponseNotes`, `ResponseMarkedAt`, and `ResponseMarkedById` without changing `PipelineStageId`, `StageEnteredAt`, or operational position.
+- Only leads currently `STOPPED_RESPONDING` can be reactivated; the backend rejects `NONE` for any other state and for leads that already generated a sale.
+- ADMIN may reactivate any organization lead; BROKER may reactivate only leads assigned to them.
+- Reactivation is exposed as a quick action: in the Kanban card menu the **Reativar lead** item replaces the marking action when `responseStatus === 'STOPPED_RESPONDING'` (visible while filtered by "Parou de responder"), and Management Leads shows the same action per row. Both require confirmation and update the record in place — no page reload, stage move, or redistribution.
+
 **API Endpoint**:
-- `PATCH /api/leads/{id}/response-status` updates `ResponseStatus`, `ResponseNotes`, `ResponseMarkedAt`, and `ResponseMarkedById`. It validates organization scope, ADMIN or owning-broker access, acceptance state, current-stage semantics, and sale-generation lock.
+- `PATCH /api/leads/{id}/response-status` accepts `NO_RESPONSE`, `STOPPED_RESPONDING`, and `NONE` (reactivation only). It updates `ResponseStatus`, `ResponseNotes`, `ResponseMarkedAt`, and `ResponseMarkedById`, and validates organization scope, ADMIN or owning-broker access, acceptance state, current-stage semantics, and sale-generation lock.
 
 **Funnel Metrics**:
 - `DashboardMetricsService` groups total, `NO_RESPONSE`, and `STOPPED_RESPONDING` counts by the same `PipelineStageId`.
@@ -827,6 +834,22 @@ export const REQUIRED_STAGE_CODES = {
 **Production SQL**:
 - `SQL/20261016_LeadResponseStatus.sql` adds the response columns and index without moving leads or deleting stages.
 - `SQL/20261016_MoveStoppedRespondingLeadsBack.sql` transactionally previews and corrects legacy data, moves leads out of response-only stages to the closest previous operational stage in the same organization/pipeline, applies `NO_RESPONSE`/`STOPPED_RESPONDING`, and removes empty legacy response stages/types.
+
+### Lead Disposition (Abandonar Lead)
+
+**Overview**: Brokers can abandon an accepted lead that should not continue in service. Abandonment sends the lead to the ADMIN-only discarded queue instead of deleting it; the record remains in the database for historical metrics.
+
+**Business Rules**:
+- Abandonment is available only while the lead is in a `LEAD_ACCEPTED` stage and has no generated `SaleId`.
+- Valid reasons are `WRONG_NUMBER` ("Número errado") and `OUT_OF_REGION` ("Lead fora da região"); notes are mandatory.
+- On success the lead gets `Active = false` and `DiscardStatus = PENDING_ADMIN`, leaving the operational Kanban view.
+- The ADMIN "Leads descartados" queue (`GET /api/leads/discarded-pending`) supports reactivate+redistribute (stage + broker) and permanent inactivation via `LeadDiscardedTreatmentModal`.
+- Backend enforces organization scope, broker ownership, reason/notes validation, and the sale-generation lock (`POST /api/leads/{id}/discard`).
+
+**Frontend**:
+- The action lives in the Kanban card quick-action menu as **Abandonar lead** — always the last item, separated by a divider and rendered with the danger (red) variant.
+- It opens the dedicated `LeadAbandonModal` (not the full edit modal): lead name context, reason radio, required notes textarea with character count, cancel and danger confirm buttons, and a subtle red border/shadow on the modal shell to signal a destructive action.
+- After confirmation the lead is removed from the local Kanban state without a page reload.
 
 ### Lead Business Status (Operational Status)
 
@@ -1780,7 +1803,7 @@ Smtp__FromName=IMOB Manager
 # Frontend (Optional)
 Frontend__BaseUrl=https://your-frontend-url.com
 
-# Lead expiration / roulette reassignment (Backend)
+# Lead expiration / roulette reassignment (Optional)
 LeadExpiration__EnableAutoExpiration=false
 LeadExpiration__CheckIntervalSeconds=60
 LeadExpiration__MaxBatchSize=100
@@ -1788,10 +1811,10 @@ LeadExpiration__MaxReassignmentAgeHours=24
 ```
 
 **Lead expiration variables**:
-- `LeadExpiration__EnableAutoExpiration`: enables the backend worker that redistributes expired pending roulette assignments.
+- `LeadExpiration__EnableAutoExpiration`: enables the background worker that redistributes expired pending roulette assignments. Keep `false` unless automatic reassignment is intentionally enabled.
 - `LeadExpiration__CheckIntervalSeconds`: interval between worker scans.
 - `LeadExpiration__MaxBatchSize`: maximum number of eligible assignments processed per scan.
-- `LeadExpiration__MaxReassignmentAgeHours`: maximum age of an expired assignment eligible for redistribution; older historical assignments are ignored.
+- `LeadExpiration__MaxReassignmentAgeHours`: maximum age of an expired assignment eligible for redistribution. Older historical assignments are ignored to prevent replaying old leads and sending unexpected notifications.
 
 **Security Considerations**:
 - Never commit environment variables or secrets to Git repository
@@ -2248,6 +2271,7 @@ CREATE TABLE "IntegrationTokenMetadata" (
 **Rules**:
 - Ratio = source count / destination count; integers render without decimals (`35`), non-integers with two Brazilian decimals (`12,50`); `--` when destination count is zero.
 - Response markers are not pipeline stages or funnel relationships. `NO_RESPONSE` and `STOPPED_RESPONDING` remain attached to the lead's current operational stage and are segmented in the corporate funnel chart.
+- A lead marked `STOPPED_RESPONDING` can be reactivated from lead management screens by clearing only `ResponseStatus` and response metadata; its current `PipelineStageId` and position remain unchanged. The backend enforces ownership/admin authorization and rejects reactivation for leads that already generated a sale.
 - The business rule is explained once via an `(i)` info icon `Tooltip` next to the section title — never repeated inside each card.
 - Layout: LEAD group spans full width (5 cards); the remaining source groups use a compact 2-column grid on desktop/tablet and a single column on mobile.
 
@@ -2257,16 +2281,24 @@ CREATE TABLE "IntegrationTokenMetadata" (
 
 ### Automatic commission generation
 
+**Backend** (`imob-manager`):
+1. Sale generation now validates commission inputs and creates the linked commission atomically with the sale and lead conversion.
+2. The generated commission starts as `PaymentStatus.Pending` and uses the sale's broker, customer, property, and organization.
+
 **Frontend** (`imob-manager-front`):
 1. The existing sale-generation form continues to provide the commission percentages and optional bonus; no second commission action is required for the initial commission.
 
-**Version impact:** `MINOR` — sale workflow contract update (application version `1.6.2` → `1.7.0`).
+**Version impact:** `MINOR` — backward-compatible sale workflow enhancement (application version `1.6.2` → `1.7.0`).
 
 ---
 
 ## Recent Changes (v1.6.2 - 2026-10-21)
 
 ### Broker sales and customer access isolation
+
+**Backend** (`imob-manager`):
+1. Enforced broker ownership for sales reads, details, status changes, creation, sale generation, commission generation, and exports.
+2. Restricted customer CRUD endpoints to admins while preserving the entity for internal metrics and sale/commission relationships.
 
 **Frontend** (`imob-manager-front`):
 1. Added defensive broker filtering to the Sales Kanban.
@@ -2282,10 +2314,10 @@ CREATE TABLE "IntegrationTokenMetadata" (
 
 **Backend** (`imob-manager`):
 1. Added `LeadExpiration__MaxReassignmentAgeHours`, defaulting to `24`.
-2. Automatic redistribution now ignores historical expired assignments outside the configured window.
-3. Documented the backend `LeadExpiration__*` environment variables for production operations.
+2. Automatic redistribution now ignores historical expired assignments outside the configured window, preventing old leads from being reassigned and notifying brokers after a production restart or backlog replay.
+3. Documented all `LeadExpiration__*` environment variables and their operational impact.
 
-**Version impact:** `PATCH` — backend production safety fix (application version `1.6.0` → `1.6.1`).
+**Version impact:** `PATCH` — production safety fix for automatic lead expiration (application version `1.6.0` → `1.6.1`).
 
 ---
 
