@@ -41,13 +41,15 @@ interface KanbanColumnProps {
   responseFilter: ResponseFilter
   onResponseFilterChange: (value: ResponseFilter) => void
   onMarkResponse?: (lead: Lead) => void
+  onReactivateResponse?: (lead: Lead) => void
+  onAbandonLead?: (lead: Lead) => void
   responseUpdatingLeadId?: string | null
   // Optional control rendered between the column header and the card list
   // (e.g. the internal filter of the LEAD_VISIT column)
   headerExtra?: React.ReactNode
 }
 
-const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onExport, onEditTags, availableTags, onQuickTagsChange, isAdmin, headerExtra, responseFilter, onResponseFilterChange, onMarkResponse, responseUpdatingLeadId }) => {
+const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onExport, onEditTags, availableTags, onQuickTagsChange, isAdmin, headerExtra, responseFilter, onResponseFilterChange, onMarkResponse, onReactivateResponse, onAbandonLead, responseUpdatingLeadId }) => {
   const { setNodeRef, isOver } = useDroppable({
     id: stage.id,
   })
@@ -353,6 +355,8 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
               availableTags={availableTags}
               onQuickTagsChange={onQuickTagsChange}
               onMarkResponse={onMarkResponse}
+              onReactivateResponse={onReactivateResponse}
+              onAbandonLead={onAbandonLead}
               responseUpdating={responseUpdatingLeadId === lead.id}
             />
           ))}

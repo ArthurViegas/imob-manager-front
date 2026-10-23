@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { Button, Modal, Input, Tooltip, Space, Typography, Select, DatePicker, theme, Tag, Tabs } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { EditOutlined, ReloadOutlined, SearchOutlined, EyeOutlined } from '@ant-design/icons'
+import { EditOutlined, ReloadOutlined, SearchOutlined, EyeOutlined, UndoOutlined } from '@ant-design/icons'
 import { Plus } from '@phosphor-icons/react'
-import { getLeads, setLeadTags, getPendingDiscardedLeads, reactivateDiscardedLead, inactivateDiscardedLead } from '../../../services/leadService'
+import { getLeads, setLeadTags, getPendingDiscardedLeads, reactivateDiscardedLead, inactivateDiscardedLead, updateLeadResponseStatus } from '../../../services/leadService'
 import { getTags } from '../../../services/tagService'
 import type { Tag as TagModel } from '../../../types/tag'
 import { getBrokers } from '../../../services/userService'
@@ -128,6 +128,24 @@ const LeadsManagement: React.FC = () => {
   const handleViewDetails = (lead: Lead) => {
     setSelectedLead(lead)
     setDetailsModalOpen(true)
+  }
+
+  const handleReactivateResponse = (lead: Lead) => {
+    ui.confirm({
+      title: 'Reativar este lead?',
+      content: 'O lead permanecerá na etapa atual e apenas o marcador "Parou de responder" será removido.',
+      okText: 'Reativar',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        try {
+          const updatedLead = await updateLeadResponseStatus(lead.id, { status: 'NONE' })
+          setLeads((current) => current.map((item) => item.id === updatedLead.id ? updatedLead : item))
+          ui.success('Lead reativado com sucesso')
+        } catch {
+          ui.error('Não foi possível reativar o lead')
+        }
+      },
+    })
   }
 
   const handleEdit = (lead: Lead) => {
@@ -486,6 +504,19 @@ const LeadsManagement: React.FC = () => {
                 onClick={(e) => {
                   e.stopPropagation()
                   handleEdit(record)
+                }}
+                style={{ color: isDark ? 'var(--app-base-text)' : undefined }}
+              />
+            </Tooltip>
+          )}
+          {record.responseStatus === 'STOPPED_RESPONDING' && (
+            <Tooltip title="Reativar lead">
+              <Button
+                type="text"
+                icon={<UndoOutlined />}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handleReactivateResponse(record)
                 }}
                 style={{ color: isDark ? 'var(--app-base-text)' : undefined }}
               />

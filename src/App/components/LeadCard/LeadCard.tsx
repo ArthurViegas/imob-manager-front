@@ -37,10 +37,12 @@ interface LeadCardProps {
   availableTags?: Tag[]
   onQuickTagsChange?: (lead: Lead, tagIds: string[]) => void
   onMarkResponse?: (lead: Lead) => void
+  onReactivateResponse?: (lead: Lead) => void
+  onAbandonLead?: (lead: Lead) => void
   responseUpdating?: boolean
 }
 
-const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags, availableTags = [], onQuickTagsChange, onMarkResponse, responseUpdating = false }) => {
+const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags, availableTags = [], onQuickTagsChange, onMarkResponse, onReactivateResponse, onAbandonLead, responseUpdating = false }) => {
   const { token } = theme.useToken()
   const ui = useUiFeedback()
   const contactRestricted = lead.contactInfoRestricted === true
@@ -101,6 +103,8 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
     currentStageCode !== REQUIRED_STAGE_CODES.LeadEntry &&
     currentStageCode !== REQUIRED_STAGE_CODES.LeadNoResponse &&
     (lead.status !== LeadStatus.AwaitingAcceptance || Boolean(lead.acceptedAt))
+  const canAbandonLead =
+    currentStageCode === REQUIRED_STAGE_CODES.LeadAccepted && !lead.saleId
   // Check if lead is in the COMPANY_SIGNED stage using the semantic flag from the backend
   const canGenerateSale = lead.pipelineStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.CompanySigned && !lead.saleId
   const isGeneratingSale = generatingSaleId === lead.id
@@ -308,7 +312,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
       onClick={() => onClick?.(lead)}
       className="lead-card"
     >
-      {(lead.tags && lead.tags.length > 0) || onEditTags || onMarkResponse ? (
+      {(lead.tags && lead.tags.length > 0) || onEditTags || onMarkResponse || onReactivateResponse ? (
         <div
           style={{
             display: 'flex',
@@ -347,19 +351,30 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
               <TagIcon size={16} weight="regular" />
             </button>
           )}
-          {onMarkResponse && responseActionAllowed && (
+          {(onMarkResponse && responseActionAllowed
+            || onReactivateResponse && lead.responseStatus === 'STOPPED_RESPONDING'
+            || canAbandonLead) && (
             <Dropdown
               trigger={['click']}
               placement="bottomRight"
               menu={{
-                items: [{
-                  key: 'response',
-                  label: responseStatusLabel,
-                  disabled: responseUpdating,
-                }],
+                items: [
+                  ...(lead.responseStatus === 'STOPPED_RESPONDING'
+                    ? [{ key: 'reactivate', label: 'Reativar lead', disabled: responseUpdating }]
+                    : [{ key: 'response', label: responseStatusLabel, disabled: responseUpdating }]),
+                  ...(canAbandonLead
+                    ? [{ type: 'divider' as const }, { key: 'abandon', label: 'Abandonar lead', danger: true }]
+                    : []),
+                ],
                 onClick: (info) => {
                   info.domEvent.stopPropagation()
-                  onMarkResponse(lead)
+                  if (info.key === 'reactivate') {
+                    onReactivateResponse?.(lead)
+                  } else if (info.key === 'abandon') {
+                    onAbandonLead?.(lead)
+                  } else {
+                    onMarkResponse?.(lead)
+                  }
                 },
               }}
           >
