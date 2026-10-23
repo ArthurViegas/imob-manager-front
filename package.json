@@ -1,7 +1,7 @@
 ﻿{
   "name": "imob-manager-front",
   "private": true,
-  "version": "1.8.0",
+  "version": "1.7.5",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -53,4 +53,5 @@
     "vite": "^6.3.5"
   }
 }
+
 
