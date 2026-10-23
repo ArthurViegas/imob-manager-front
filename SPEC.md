@@ -1096,7 +1096,9 @@ public enum PipelineType
 - `lost` is defined as a lead with `IsLost = true` (set when the lead is in a `LEAD_LOST` stage).
 - Conversion rate = `converted / totalLeads * 100`.
 - Filters by period (start/end date), campaign name, and ad name; name filters use case-insensitive `ILIKE`.
-- Admins can filter by broker; the broker options list includes only organization brokers with an active integration token.
+- Admins can filter by integration source: the options are `Integração IMOB` (leads owned by the organization integration, `OwnerBrokerId` null) plus each broker with an active integration token (`OwnerBrokerId` = token owner).
+- Admins can filter by assigned broker (`AssignedBrokerId`); the options list includes all active organization brokers (`GET /api/user/brokers`).
+- The integration-source and assigned-broker filters are independent and can be combined.
 - Leads without `CampaignName`/`AdName` are excluded from campaign/ad aggregations.
 - Lead details are paginated separately from the overview.
 - The campaign, ad set, and ad aggregation sections show approximately 10 rows by default; larger result sets remain accessible through a vertical scroll.
@@ -1105,9 +1107,9 @@ public enum PipelineType
 - `Lead`: Campaign and ad data stored in `CampaignId`, `CampaignName`, `AdId`, `AdName`, `FormId`. Lost tracking in `IsLost` and `LostAt`.
 
 **API Endpoints**:
-- `GET /api/campaigns-dashboard/overview` - Returns KPIs, campaign aggregation, ad aggregation.
-- `GET /api/campaigns-dashboard/leads` - Returns paginated lead details.
-- `GET /api/campaigns-dashboard/brokers` - Returns active integration-token brokers for the admin filter.
+- `GET /api/campaigns-dashboard/overview` - Returns KPIs, campaign aggregation, ad aggregation. Optional admin filters: `integrationOwnerId` (token owner id, or `Guid.Empty` for the organization integration) and `assignedBrokerId` (responsible broker).
+- `GET /api/campaigns-dashboard/leads` - Returns paginated lead details with the same filter contract.
+- `GET /api/campaigns-dashboard/brokers` - Returns active integration-token brokers for the admin integration filter.
 
 **Access Control**:
 - `ADMIN` and `BROKER`.
