@@ -96,7 +96,7 @@ export const updateLeadStatus = async (id: string, status: LeadStatus): Promise<
 }
 
 export interface UpdateLeadResponseStatusPayload {
-  status: Exclude<LeadResponseStatus, 'NONE'>
+  status: LeadResponseStatus
   hasMadeFiveContactAttempts?: boolean
   hasRespondedToMessage?: boolean
   notes?: string

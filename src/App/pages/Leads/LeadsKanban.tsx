@@ -6,7 +6,7 @@ import { MagnifyingGlass, Funnel, Plus, Tag as TagIcon, DotsThreeVertical } from
 import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_OPTIONS, canViewLeadContact, type LeadResponseStatus } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
-import { getLeads, moveLeadToStage, generateSaleFromLead, updateLead, updateLeadResponseStatus, acceptLead, rejectLead, setLeadTags, type GenerateSaleDTO, type UpdateLeadResponseStatusPayload, type MoveLeadToStageVisitPayload, type MoveLeadToStageClosingPayload, type MoveLeadToStageQualificationPayload } from '../../../services/leadService'
+import { getLeads, moveLeadToStage, generateSaleFromLead, updateLead, updateLeadResponseStatus, acceptLead, rejectLead, setLeadTags, discardLead, type GenerateSaleDTO, type UpdateLeadResponseStatusPayload, type MoveLeadToStageVisitPayload, type MoveLeadToStageClosingPayload, type MoveLeadToStageQualificationPayload, type LeadDiscardReason } from '../../../services/leadService'
 import type { RequiredStageType } from '../../../types/requiredStageType'
 import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
@@ -23,6 +23,7 @@ import LeadFormModal from '../../components/modais/LeadFormModal'
 import LeadVisitModal, { type LeadVisitModalMode } from '../../components/modais/LeadVisitModal'
 import LeadQualificationModal from '../../components/modais/LeadQualificationModal'
 import LeadNoResponseModal from '../../components/modais/LeadNoResponseModal'
+import LeadAbandonModal from '../../components/modais/LeadAbandonModal'
 import LeadConversionModal from '../../components/modais/LeadConversionModal'
 import PipelineStageFormModal from '../../components/modais/PipelineStageFormModal'
 import LeadTagsModal from '../../components/modais/LeadTagsModal'
@@ -100,6 +101,9 @@ const LeadsKanban: React.FC = () => {
   const [noResponseModalOpen, setNoResponseModalOpen] = useState(false)
   const [noResponseModalLead, setNoResponseModalLead] = useState<Lead | null>(null)
   const [savingNoResponse, setSavingNoResponse] = useState(false)
+  const [responseUpdatingLeadId, setResponseUpdatingLeadId] = useState<string | null>(null)
+  const [abandonModalLead, setAbandonModalLead] = useState<Lead | null>(null)
+  const [abandonSubmitting, setAbandonSubmitting] = useState(false)
   const [noResponseStatus, setNoResponseStatus] = useState<Exclude<LeadResponseStatus, 'NONE'>>('NO_RESPONSE')
   const [responseFilters, setResponseFilters] = useState<Record<string, ResponseFilter>>({})
   // Internal filters of activity columns: all | scheduled (pending) | done
@@ -812,6 +816,7 @@ const LeadsKanban: React.FC = () => {
       onOk: async () => {
         setNoResponseStatus('STOPPED_RESPONDING')
         setSavingNoResponse(true)
+        setResponseUpdatingLeadId(lead.id)
         try {
           const updated = await updateLeadResponseStatus(lead.id, {
             status: 'STOPPED_RESPONDING',
@@ -823,9 +828,46 @@ const LeadsKanban: React.FC = () => {
           throw new Error('Não foi possível atualizar o status de resposta.')
         } finally {
           setSavingNoResponse(false)
+          setResponseUpdatingLeadId(null)
         }
       },
     })
+  }
+
+  const handleReactivateResponse = (lead: Lead) => {
+    ui.confirm({
+      title: 'Reativar este lead?',
+      content: 'O lead permanecerá na etapa atual e apenas o marcador "Parou de responder" será removido.',
+      okText: 'Reativar',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        setResponseUpdatingLeadId(lead.id)
+        try {
+          const updated = await updateLeadResponseStatus(lead.id, { status: 'NONE' })
+          setLeads((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+          ui.success('Lead reativado com sucesso')
+        } catch {
+          ui.error('Não foi possível reativar o lead')
+        } finally {
+          setResponseUpdatingLeadId(null)
+        }
+      },
+    })
+  }
+
+  const handleAbandonSubmit = async (reason: LeadDiscardReason, notes: string) => {
+    if (!abandonModalLead) return
+    setAbandonSubmitting(true)
+    try {
+      await discardLead(abandonModalLead.id, { reason, notes })
+      setLeads((prev) => prev.filter((lead) => lead.id !== abandonModalLead.id))
+      setAbandonModalLead(null)
+      ui.success('Lead enviado para a fila administrativa')
+    } catch {
+      ui.error('Não foi possível abandonar o lead')
+    } finally {
+      setAbandonSubmitting(false)
+    }
   }
 
   const handleNoResponseModalSubmit = async (payload: Omit<UpdateLeadResponseStatusPayload, 'status'>) => {
@@ -833,6 +875,7 @@ const LeadsKanban: React.FC = () => {
     const leadId = noResponseModalLead.id
     const previousLeads = [...leads]
     setSavingNoResponse(true)
+    setResponseUpdatingLeadId(leadId)
     try {
       const updated = await updateLeadResponseStatus(leadId, {
         ...payload,
@@ -847,6 +890,7 @@ const LeadsKanban: React.FC = () => {
       ui.error('Erro ao atualizar o status de resposta')
     } finally {
       setSavingNoResponse(false)
+      setResponseUpdatingLeadId(null)
     }
   }
 
@@ -1277,7 +1321,9 @@ const LeadsKanban: React.FC = () => {
               responseFilter={responseFilters[stage.id] ?? 'withResponse'}
               onResponseFilterChange={(value) => setResponseFilters((prev) => ({ ...prev, [stage.id]: value }))}
               onMarkResponse={handleMarkResponse}
-              responseUpdatingLeadId={savingNoResponse ? noResponseModalLead?.id : null}
+              onReactivateResponse={handleReactivateResponse}
+              onAbandonLead={setAbandonModalLead}
+              responseUpdatingLeadId={responseUpdatingLeadId}
               headerExtra={
                 stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit ? (
                   <Segmented
@@ -1339,7 +1385,9 @@ const LeadsKanban: React.FC = () => {
               responseFilter={responseFilters[orphanStage.id] ?? 'withResponse'}
               onResponseFilterChange={(value) => setResponseFilters((prev) => ({ ...prev, [orphanStage.id]: value }))}
               onMarkResponse={handleMarkResponse}
-              responseUpdatingLeadId={savingNoResponse ? noResponseModalLead?.id : null}
+              onReactivateResponse={handleReactivateResponse}
+              onAbandonLead={setAbandonModalLead}
+              responseUpdatingLeadId={responseUpdatingLeadId}
             />
           )}
 
@@ -1517,6 +1565,16 @@ const LeadsKanban: React.FC = () => {
           setNoResponseModalLead(null)
         }}
         onSubmit={handleNoResponseModalSubmit}
+      />
+
+      <LeadAbandonModal
+        open={Boolean(abandonModalLead)}
+        lead={abandonModalLead}
+        submitting={abandonSubmitting}
+        onCancel={() => {
+          if (!abandonSubmitting) setAbandonModalLead(null)
+        }}
+        onSubmit={handleAbandonSubmit}
       />
 
       <LeadConversionModal
