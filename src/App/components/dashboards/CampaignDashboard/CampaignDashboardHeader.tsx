@@ -5,9 +5,12 @@ import dayjs from 'dayjs'
 import type { CampaignDashboardFilters } from '../../../../types/campaignDashboard'
 import type { CampaignDashboardBrokerOption } from '../../../../types/campaignDashboard'
 
+const ORGANIZATION_INTEGRATION_VALUE = '00000000-0000-0000-0000-000000000000'
+
 export interface CampaignDashboardHeaderProps {
   pendingFilters: CampaignDashboardFilters
   onPendingFiltersChange: (filters: CampaignDashboardFilters) => void
+  integrationOptions?: CampaignDashboardBrokerOption[]
   brokerOptions?: CampaignDashboardBrokerOption[]
   showBrokerFilter?: boolean
 }
@@ -15,6 +18,7 @@ export interface CampaignDashboardHeaderProps {
 const CampaignDashboardHeader: React.FC<CampaignDashboardHeaderProps> = ({
   pendingFilters,
   onPendingFiltersChange,
+  integrationOptions = [],
   brokerOptions = [],
   showBrokerFilter = false,
 }) => {
@@ -69,16 +73,32 @@ const CampaignDashboardHeader: React.FC<CampaignDashboardHeaderProps> = ({
       />
 
       {showBrokerFilter && (
-        <Select
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          placeholder="Corretor"
-          value={pendingFilters.brokerId || undefined}
-          options={brokerOptions.map((broker) => ({ value: broker.id, label: broker.name }))}
-          onChange={(brokerId) => onPendingFiltersChange({ ...pendingFilters, brokerId })}
-          style={{ width: 220 }}
-        />
+        <>
+          <Select
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            placeholder="Integração"
+            value={pendingFilters.integrationOwnerId || undefined}
+            options={[
+              { value: ORGANIZATION_INTEGRATION_VALUE, label: 'Integração IMOB' },
+              ...integrationOptions.map((owner) => ({ value: owner.id, label: owner.name })),
+            ]}
+            onChange={(integrationOwnerId) => onPendingFiltersChange({ ...pendingFilters, integrationOwnerId })}
+            style={{ width: 220 }}
+          />
+
+          <Select
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            placeholder="Corretor"
+            value={pendingFilters.assignedBrokerId || undefined}
+            options={brokerOptions.map((broker) => ({ value: broker.id, label: broker.name }))}
+            onChange={(assignedBrokerId) => onPendingFiltersChange({ ...pendingFilters, assignedBrokerId })}
+            style={{ width: 220 }}
+          />
+        </>
       )}
 
       <Input

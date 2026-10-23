@@ -30,8 +30,12 @@ function buildQueryString(params: CampaignDashboardFilters & { page?: number; pa
     query.append('adName', params.adName)
   }
 
-  if (params.brokerId) {
-    query.append('brokerId', params.brokerId)
+  if (params.integrationOwnerId) {
+    query.append('integrationOwnerId', params.integrationOwnerId)
+  }
+
+  if (params.assignedBrokerId) {
+    query.append('assignedBrokerId', params.assignedBrokerId)
   }
 
   if (params.page !== undefined) {

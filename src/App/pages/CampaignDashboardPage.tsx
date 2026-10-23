@@ -6,6 +6,7 @@ import {
   getCampaignDashboardBrokers,
   getCampaignDashboardOverview,
 } from '../../services/campaignDashboardService'
+import { getBrokers } from '../../services/userService'
 import type { CampaignDashboardFilters } from '../../types/campaignDashboard'
 import { ProfileType } from '../../types/auth'
 import CampaignDashboardHeader from '../components/dashboards/CampaignDashboard/CampaignDashboardHeader'
@@ -37,12 +38,14 @@ const CampaignDashboardPage: React.FC = () => {
   const serverFilters = useMemo<CampaignDashboardFilters>(() => ({
     startDate: appliedFilters.startDate,
     endDate: appliedFilters.endDate,
-    brokerId: appliedFilters.brokerId,
+    integrationOwnerId: appliedFilters.integrationOwnerId,
+    assignedBrokerId: appliedFilters.assignedBrokerId,
     organizationId: appliedFilters.organizationId,
   }), [
     appliedFilters.startDate,
     appliedFilters.endDate,
-    appliedFilters.brokerId,
+    appliedFilters.integrationOwnerId,
+    appliedFilters.assignedBrokerId,
     appliedFilters.organizationId,
   ])
 
@@ -56,7 +59,8 @@ const CampaignDashboardPage: React.FC = () => {
       'campaign-dashboard',
       appliedFilters.startDate,
       appliedFilters.endDate,
-      appliedFilters.brokerId,
+      appliedFilters.integrationOwnerId,
+      appliedFilters.assignedBrokerId,
       user?.organizationId,
     ],
     queryFn: () => getCampaignDashboardOverview(serverFilters),
@@ -67,13 +71,23 @@ const CampaignDashboardPage: React.FC = () => {
     enabled: !!authenticated && !!user?.organizationId,
   })
 
-  const { data: brokerOptions = [] } = useQuery({
+  const { data: integrationOptions = [] } = useQuery({
     queryKey: ['campaign-dashboard-brokers', user?.organizationId],
     queryFn: getCampaignDashboardBrokers,
     staleTime: 5 * 60 * 1000,
     enabled: !!authenticated
       && user?.profileType === ProfileType.ADMIN
       && !!user?.organizationId,
+  })
+
+  const { data: brokerOptions = [] } = useQuery({
+    queryKey: ['campaign-dashboard-assigned-brokers', user?.organizationId],
+    queryFn: getBrokers,
+    staleTime: 5 * 60 * 1000,
+    enabled: !!authenticated
+      && user?.profileType === ProfileType.ADMIN
+      && !!user?.organizationId,
+    select: (users) => users.map((userItem) => ({ id: userItem.id, name: userItem.name })),
   })
 
   useEffect(() => {
@@ -140,6 +154,7 @@ const CampaignDashboardPage: React.FC = () => {
       <CampaignDashboardHeader
         pendingFilters={pendingFilters}
         onPendingFiltersChange={setPendingFilters}
+        integrationOptions={integrationOptions}
         brokerOptions={brokerOptions}
         showBrokerFilter={user.profileType === ProfileType.ADMIN}
       />
