@@ -133,7 +133,7 @@ const LeadsManagement: React.FC = () => {
   const handleReactivateResponse = (lead: Lead) => {
     ui.confirm({
       title: 'Reativar este lead?',
-      content: 'O lead permanecerá na etapa atual e apenas o marcador "Parou de responder" será removido.',
+      content: 'O lead permanecerá na etapa atual e apenas o marcador de resposta será removido.',
       okText: 'Reativar',
       cancelText: 'Cancelar',
       onOk: async () => {
@@ -509,7 +509,7 @@ const LeadsManagement: React.FC = () => {
               />
             </Tooltip>
           )}
-          {record.responseStatus === 'STOPPED_RESPONDING' && (
+          {(record.responseStatus === 'STOPPED_RESPONDING' || record.responseStatus === 'NO_RESPONSE') && (
             <Tooltip title="Reativar lead">
               <Button
                 type="text"

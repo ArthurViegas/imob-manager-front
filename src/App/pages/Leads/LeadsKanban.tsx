@@ -837,7 +837,7 @@ const LeadsKanban: React.FC = () => {
   const handleReactivateResponse = (lead: Lead) => {
     ui.confirm({
       title: 'Reativar este lead?',
-      content: 'O lead permanecerá na etapa atual e apenas o marcador "Parou de responder" será removido.',
+      content: 'O lead permanecerá na etapa atual e apenas o marcador de resposta será removido.',
       okText: 'Reativar',
       cancelText: 'Cancelar',
       onOk: async () => {
