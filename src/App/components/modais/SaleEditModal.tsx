@@ -1,0 +1,162 @@
+import React, { useEffect, useState } from 'react'
+import { Modal, Form, Input, Row, Col, Button, Descriptions } from 'antd'
+import type { Sale } from '../../../types/sale'
+import InputMoney from '../inputs/inputMoney/InputMoney'
+
+export interface SaleEditValues {
+  saleValue: number
+  vgv?: number
+  propertyCommissionPercent: number
+  brokerCommissionPercent: number
+  bonus?: number
+  notes?: string
+}
+
+interface SaleEditModalProps {
+  open: boolean
+  sale: Sale | null
+  submitting?: boolean
+  onCancel: () => void
+  onSubmit: (values: SaleEditValues) => void
+}
+
+const PERCENT_PATTERN = /^\d{1,3}([.,]\d{1,2})?$/
+
+const parseBrazilianNumber = (value: string | number): number => {
+  if (typeof value === 'number') return value
+  return parseFloat(value.replace(/\./g, '').replace(',', '.')) || 0
+}
+
+const percentRangeValidator = (_: unknown, value: string) => {
+  if (!value || !PERCENT_PATTERN.test(value)) return Promise.resolve()
+  const parsed = parseBrazilianNumber(value)
+  return parsed > 0 && parsed <= 100
+    ? Promise.resolve()
+    : Promise.reject(new Error('Valor deve ser maior que 0 e até 100'))
+}
+
+const SaleEditModal: React.FC<SaleEditModalProps> = ({
+  open,
+  sale,
+  submitting = false,
+  onCancel,
+  onSubmit,
+}) => {
+  const [form] = Form.useForm()
+  const [saleValue, setSaleValue] = useState<number>(0)
+  const [vgv, setVgv] = useState<number>(0)
+  const [bonus, setBonus] = useState<number>(0)
+
+  useEffect(() => {
+    if (open && sale) {
+      setSaleValue(sale.saleValue ?? 0)
+      setVgv(sale.vgv ?? sale.saleValue ?? 0)
+      setBonus(sale.bonus ?? 0)
+      form.setFieldsValue({
+        propertyCommissionPercent: sale.propertyCommissionPercent?.toString().replace('.', ',') || '',
+        brokerCommissionPercent: sale.brokerCommissionPercent?.toString().replace('.', ',') || '',
+        notes: sale.notes || '',
+      })
+    }
+  }, [open, sale, form])
+
+  const handleSubmit = async () => {
+    const values = await form.validateFields()
+    onSubmit({
+      saleValue,
+      vgv,
+      propertyCommissionPercent: parseBrazilianNumber(values.propertyCommissionPercent),
+      brokerCommissionPercent: parseBrazilianNumber(values.brokerCommissionPercent),
+      bonus,
+      notes: values.notes?.trim() || undefined,
+    })
+  }
+
+  return (
+    <Modal
+      open={open}
+      title="Editar Venda"
+      onCancel={onCancel}
+      footer={null}
+      width={520}
+      destroyOnHidden
+    >
+      {sale && (
+        <Descriptions column={1} size="small" style={{ marginBottom: 16 }}>
+          <Descriptions.Item label="Cliente">{sale.customerName || sale.leadName || '-'}</Descriptions.Item>
+          <Descriptions.Item label="Imóvel">{sale.propertyName || '-'}</Descriptions.Item>
+          <Descriptions.Item label="Corretor">{sale.brokerName || '-'}</Descriptions.Item>
+        </Descriptions>
+      )}
+
+      <Form form={form} layout="vertical" onFinish={handleSubmit}>
+        <Row gutter={16}>
+          <Col xs={24} md={12}>
+            <Form.Item label="Valor da Venda" required>
+              <InputMoney value={saleValue} onChange={setSaleValue} />
+            </Form.Item>
+          </Col>
+          <Col xs={24} md={12}>
+            <Form.Item label="VGV (base da comissão)">
+              <InputMoney value={vgv} onChange={setVgv} />
+            </Form.Item>
+          </Col>
+        </Row>
+
+        <Row gutter={16}>
+          <Col xs={24} md={12}>
+            <Form.Item
+              name="propertyCommissionPercent"
+              label="% Comissão Imóvel"
+              rules={[
+                { required: true, message: 'Informe a comissão' },
+                {
+                  pattern: PERCENT_PATTERN,
+                  message: 'Use até 2 casas decimais (ex: 3,5)',
+                },
+                { validator: percentRangeValidator },
+              ]}
+            >
+              <Input placeholder="Ex: 3,5 ou 5" />
+            </Form.Item>
+          </Col>
+          <Col xs={24} md={12}>
+            <Form.Item
+              name="brokerCommissionPercent"
+              label="% Comissão Corretor"
+              rules={[
+                { required: true, message: 'Informe a comissão' },
+                {
+                  pattern: PERCENT_PATTERN,
+                  message: 'Use até 2 casas decimais (ex: 50,5)',
+                },
+                { validator: percentRangeValidator },
+              ]}
+            >
+              <Input placeholder="Ex: 50 ou 50,5" />
+            </Form.Item>
+          </Col>
+        </Row>
+
+        <Form.Item label="Bônus (opcional)">
+          <InputMoney value={bonus} onChange={setBonus} />
+        </Form.Item>
+
+        <Form.Item name="notes" label="Observações">
+          <Input.TextArea rows={3} maxLength={1000} showCount placeholder="Observações da venda" />
+        </Form.Item>
+
+        <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+          <Button onClick={onCancel} style={{ marginRight: 8 }}>
+            Cancelar
+          </Button>
+          <Button type="primary" htmlType="submit" loading={submitting}>
+            Salvar
+          </Button>
+        </Form.Item>
+      </Form>
+    </Modal>
+  )
+}
+
+export default SaleEditModal
