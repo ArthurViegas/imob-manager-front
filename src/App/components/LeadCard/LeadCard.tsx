@@ -462,7 +462,11 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
           </div>
           {shouldShowCountdown && lead.expiresAt && (
             <div style={countdownWrapperStyle}>
-              <LeadAcceptanceCountdown expiresAt={lead.expiresAt} onExpiredChange={setCountdownExpired} />
+              <LeadAcceptanceCountdown
+                expiresAt={lead.expiresAt}
+                timerStartsAt={lead.acceptanceTimerStartsAt}
+                onExpiredChange={setCountdownExpired}
+              />
             </div>
           )}
         </div>

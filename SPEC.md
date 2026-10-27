@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-10-21T12:00:00Z
-**Version**: 2.4.1
+**Last Updated**: 2026-10-26T12:00:00Z
+**Version**: 2.5.0
 **Status**: Active
-**Last Synced**: 2026-10-21T12:00:00Z
+**Last Synced**: 2026-10-26T12:00:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-10-21T12:00:00Z
+**Last Synced**: 2026-10-26T12:00:00Z
 
 ---
 
@@ -656,7 +656,8 @@ Automated lead entry, roulette distribution, redistribution, and reset flows use
   - **Stage and analysis marker**: assigned leads' `pipelineStageId` is validated against an existing stage in the current organization's Lead pipeline. The service sets `StageEnteredAt`; if the selected stage is `LEAD_IN_ANALYSIS` or ordered after it, it also sets `SentToAnalysisAt` server-side. `AnalysisCompletedAt` remains unset.
   - **Input sanitization**: `organizationId` (token), acceptance state, assignment scope, sale/customer, lost-state, and all external/campaign fields are server-controlled. The client cannot forge tenant/acceptance data or assign a non-broker/cross-organization user.
 - **Lead distribution / roulette**: `LeadDistributionService` loads the `LEAD_ENTRY` stage before assigning a broker and starting the acceptance timeout. When the roulette restarts or the broker is replaced, the lead is reset to `LEAD_ENTRY`.
-- **Automatic expired-assignment redistribution** (enabled via `LeadExpiration__EnableAutoExpiration`): `LeadExpirationBackgroundService` polls for `Pending` `LeadAssignments` whose `ExpiresAt` has passed within `LeadExpiration__MaxReassignmentAgeHours` on every `LeadExpiration__CheckIntervalSeconds` cycle (processing up to `LeadExpiration__MaxBatchSize` per cycle). Historical assignments older than the configured window are left untouched to prevent replaying old leads and sending unexpected notifications. For each eligible expired assignment, `ILeadDistributionService.ExpireAndReassignLeadAsync` runs in a single transaction: the assignment row is locked with `SELECT ... FOR UPDATE`, revalidated as still `Pending`, the lead revalidated as `AwaitingAcceptance` and not sold, the old assignment is marked `Expired`, and the normal round-robin `AssignLeadToNextBrokerAsync` runs in the same transaction — advancing `LeadRotationState.LastBrokerId`, updating `Lead.AssignedBrokerId`, and creating a new `Pending` assignment with a fresh `ExpiresAt`. The expired broker's history is preserved and the lead keeps cycling through active participants until accepted. If acceptance wins the race, the revalidation makes the pass a no-op; notification to the new broker happens after commit as part of the standard distribution flow.
+- **Automatic expired-assignment redistribution** (enabled via `LeadExpiration__EnableAutoExpiration`): `LeadExpirationBackgroundService` polls for `Pending` `LeadAssignments` whose `ExpiresAt` has passed within `LeadExpiration__MaxReassignmentAgeHours` on every `LeadExpiration__CheckIntervalSeconds` cycle (processing up to `LeadExpiration__MaxBatchSize` per cycle). Historical assignments older than the configured window are left untouched to prevent replaying old leads and sending unexpected notifications. For each eligible expired assignment, `ILeadDistributionService.ExpireAndReassignLeadAsync` runs in a single transaction: the assignment row is locked with `SELECT ... FOR UPDATE`, revalidated as still `Pending`, the lead revalidated as `AwaitingAcceptance` and not sold, the old assignment is marked `Expired`, and the normal round-robin `AssignLeadToNextBrokerAsync` runs in the same transaction - advancing `LeadRotationState.LastBrokerId`, updating `Lead.AssignedBrokerId`, and creating a new `Pending` assignment with a fresh `ExpiresAt`. The expired broker's history is preserved and the lead keeps cycling through active participants until accepted. If acceptance wins the race, the revalidation makes the pass a no-op; notification to the new broker happens after commit as part of the standard distribution flow.
+- **Nightly acceptance-timer pause**: when `LeadExpiration__EnableNightPause` is enabled, the acceptance timer pauses during the configured local-time window (default `20:45:00` through `07:54:59`) and resumes at `07:55:00`. Assignments created during the pause start their configured roulette timeout at the next resume time; assignments created before the pause preserve the active time already consumed and continue after the pause. The worker does not redistribute during the pause window. `TimerStartsAt` and `AcceptanceTimeoutMinutes` are persisted per assignment so the countdown and legacy pending assignments remain deterministic.
 - **Broker reassignment**: `LeadsService` intelligently handles broker reassignment:
   - If lead is in `LEAD_ENTRY` stage (awaiting acceptance): Resets to `LEAD_ENTRY`, new broker must accept
   - If lead is in any other stage (already accepted): Preserves stage and acceptance state; new broker inherits lead in current state
@@ -795,6 +796,7 @@ export const REQUIRED_STAGE_CODES = {
 - **2026-10-16**: Expired Roulette Lead Redistribution (`v1.6.0`) - `LeadExpirationBackgroundService` now reassigns expired roulette leads instead of only flagging them. New `ILeadDistributionService.ExpireAndReassignLeadAsync` performs the expire + redistribute atomically: `FOR UPDATE` lock on the assignment, `Pending`/`AwaitingAcceptance`/not-sold/expired revalidation, old assignment marked `Expired`, and the standard round-robin distribution runs in the same transaction (updating `LeadRotationState.LastBrokerId` and `Lead.AssignedBrokerId`, creating a new `Pending` assignment with a fresh `ExpiresAt`). Idempotent — reprocessing the same assignment is a no-op; the lead cycles to the next active participant until accepted. No database migration required. Enable with `LeadExpiration__EnableAutoExpiration=true`; cycle cadence and per-cycle limit via `LeadExpiration__CheckIntervalSeconds` / `LeadExpiration__MaxBatchSize`; historical replay protection via `LeadExpiration__MaxReassignmentAgeHours` (default `24`). (Commit: `13f098c`)
 - **2026-10-16**: Analytic Dashboard Filters & Campaign Broker Filter (`v1.6.0`) - Management dashboard metrics now respect the analytic filter bar (period/broker/company/source) via role-aware `AnalyticsDashboardFilters`; broker dashboard analytics align with lead sources. Campaign dashboard gained an integration-broker filter (`CampaignDashboardBrokerOptionDTO`) refining KPI/table breakdowns. Frontend `LeadTagsQuickMenu` for buffered tag editing on lead cards and persisted per-page table page sizes. (Backend: `6892427`, `fa37a55`, `a2b5e3f`; Frontend: `0aa2507`, `1e21f42`, `7364142`, `03a1b31`, `36a9127`)
 - **2026-10-21**: Response Reactivation & Abandon Quick Action (`v1.7.1`) - `PATCH /api/leads/{id}/response-status` now accepts `NONE` to reactivate leads marked `NO_RESPONSE` or `STOPPED_RESPONDING`, clearing response metadata without changing `PipelineStageId`/position; leads with generated sales are rejected and ownership/admin rules apply. Kanban card menu shows **Reativar lead** for marked leads (including under the response filters) and Management Leads exposes the same row action. Lead abandonment moved from `LeadFormModal` to a dedicated `LeadAbandonModal` opened from the Kanban quick-action menu — always last, danger-styled — restricted to `LEAD_ACCEPTED` leads without a sale, reusing `POST /api/leads/{id}/discard` and the existing admin queue.
+- **2026-10-26**: Sale Editing & Integration Lead Logs (`v1.8.0`) - New `PATCH /api/sales/{id}` (`UpdateSaleDTO`) edits only commercial data — `SaleValue`, `Vgv`, `PropertyCommissionPercent`, `BrokerCommissionPercent`, `Bonus`, `Notes` — with org + broker-ownership enforcement; the unrestricted `PUT /api/sales/{id}` (full `PrivateSaleDTO`) was removed so relationship fields can no longer be overwritten. Details modal gained an **Editar** action opening `SaleEditModal`. Integration ingestion now persists every payload to `IntegrationLeadLogs` (admin page at `/administracao/integracoes/logs`), answers `200` with `{ status, reason }` on malformed payloads, and notifies admins on failures/warnings; `ExternalLeadDTO` required annotations removed for lenient ingest. (Migration: `SQL/20261026_AddIntegrationLeadLogs.sql`)
 
 *Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
 
@@ -997,8 +999,8 @@ public enum PipelineType
 - `GET /api/sales/export?format=xlsx|pdf&...` - Export the filtered Sales report as Excel or tabular PDF (ADMIN, BROKER)
 - `GET /api/sales/{id}` - Get sale by ID (ADMIN, BROKER)
 - `POST /api/sales` - Create sale (ADMIN, BROKER)
-- `PUT /api/sales/{id}` - Update sale (ADMIN, BROKER)
-- `DELETE /api/sales/{id}` - Delete sale (ADMIN, BROKER)
+- `PATCH /api/sales/{id}` - Update sale commercial data only — `SaleValue`, `Vgv`, `PropertyCommissionPercent`, `BrokerCommissionPercent`, `Bonus`, `Notes` (ADMIN: any org sale; BROKER: own sales only). Relationship fields (`LeadId`, `CustomerId`, `PropertyId`, `BrokerId`, `PipelineStageId`, `OrganizationId`) cannot be changed through sale updates.
+- `DELETE /api/sales/{id}` - Delete sale (ADMIN only)
 - `GET /api/pipeline-stages/by-type?pipelineType=Sale` - Get sales pipeline stages (ADMIN, BROKER)
 - `POST /api/pipeline-stages` - Create pipeline stage (ADMIN only)
 - `PUT /api/pipeline-stages/{id}` - Update pipeline stage (ADMIN only)
@@ -1006,7 +1008,7 @@ public enum PipelineType
 - `POST /api/pipeline-stages/reorder` - Reorder pipeline stages (ADMIN only)
 
 **Access Control**:
-- **Sales CRUD**: ADMIN and BROKER (brokers can access all sales)
+- **Sales CRUD**: ADMIN sees all organization sales; BROKER is scoped server-side to `Sale.BrokerId` (list, detail, stage move, create, commission edit, export)
 - **Pipeline Stage Management**: ADMIN only (create, rename, delete, reorder)
 - **Pipeline Stage View**: ADMIN and BROKER
 
@@ -1019,6 +1021,7 @@ public enum PipelineType
 - Commission generation from sales (separate action, not automatic)
 - Sales filtering by customer, property, broker, and pipeline stage
 - Sale details modal displaying commission data from Sale entity
+- `SaleEditModal` (opened from the details modal "Editar" action) edits only commercial data — sale value, property/broker commission percentages, bonus, and notes — without exposing lead, customer, property, or broker reassignment. Validation mirrors sale generation: `SaleValue > 0`, commission percentages in `(0, 100]`, `Bonus >= 0`; `Vgv` defaults to `SaleValue` when not provided. Editing a sale updates the values its linked `Commission` computes from, so corrections apply to already-generated commissions. The linked commission's `PaymentStatus` is recalculated after each sale update (`UpdateCommissionPaymentStatusAsync` loads the commission with its `Sale` relation).
 
 **Pipeline Stage Management UI**:
 - Three-dot menu on each column header (admin only)
@@ -1186,7 +1189,13 @@ ouletteIdentifier is a valid GUID, search by LeadRouletteId
 - POST /api/lead-distribution/participants - Add participant to roulette (requires leadRouletteId)
 - PATCH /api/lead-distribution/participants/{id} - Update participant status
 - DELETE /api/lead-distribution/participants/{id} - Remove participant from roulette
-- POST /api/integrations/leads - Create lead with rouletteIdentifier (optional, supports name or GUID)
+- POST /api/integrations/leads - Create lead with rouletteIdentifier (optional, supports name or GUID). Every payload is persisted to `IntegrationLeadLogs` before processing, returns `200` with `{ status, reason }` instead of hard-failing, and triggers an admin notification on failure/warning (`QueueIntegrationLeadIssueNotification`).
+- GET /api/integration-lead-logs - List integration ingestion logs (ADMIN only; query: `status`, `page`, `pageSize`). Organization-scoped via the tenant query filter.
+
+**Integration Lead Logs**:
+- `IntegrationLeadLog` entity (`SQL/20261026_AddIntegrationLeadLogs.sql`): raw payload, source, `IntegrationLeadLogStatus` (`Processed`, `Failed`, `ProcessedWithWarning`), error reason, optional `LeadId`, `ProcessedAt`. Indexed by `(OrganizationId, Status)` and `CreatedAt`.
+- `ExternalLeadDTO` no longer uses `[Required]` data annotations — the endpoint deserializes the raw body leniently so malformed payloads are logged and reported instead of rejected by model binding.
+- Frontend: `Logs de integração` page at `/administracao/integracoes/logs` (admin-only, "INTEGRAÇÕES" group) — paginated table with status filter and a drawer showing the formatted raw payload.
 
 **Frontend Components**:
 - Roulette selector with tabs/buttons for switching
@@ -1810,6 +1819,8 @@ LeadExpiration__EnableAutoExpiration=false
 LeadExpiration__CheckIntervalSeconds=60
 LeadExpiration__MaxBatchSize=100
 LeadExpiration__MaxReassignmentAgeHours=24
+LeadExpiration__PauseStartLocalTime=20:45:00
+LeadExpiration__PauseEndLocalTime=07:55:00
 ```
 
 **Lead expiration variables**:
@@ -1817,6 +1828,10 @@ LeadExpiration__MaxReassignmentAgeHours=24
 - `LeadExpiration__CheckIntervalSeconds`: interval between worker scans.
 - `LeadExpiration__MaxBatchSize`: maximum number of eligible assignments processed per scan.
 - `LeadExpiration__MaxReassignmentAgeHours`: maximum age of an expired assignment eligible for redistribution. Older historical assignments are ignored to prevent replaying old leads and sending unexpected notifications.
+- Night pause is enabled by default for the current Brazil operation (`America/Sao_Paulo`); no environment variable is required. If the system expands internationally, expose the enable flag and time zone as deployment configuration at that point.
+- `LeadExpiration__PauseStartLocalTime`: local time when the pause begins (default `20:45:00`).
+- `LeadExpiration__PauseEndLocalTime`: local time when the timer resumes (default `07:55:00`).
+- `LeadExpiration__TimeZoneId`: time zone used for the pause schedule (default `America/Sao_Paulo`).
 
 **Security Considerations**:
 - Never commit environment variables or secrets to Git repository

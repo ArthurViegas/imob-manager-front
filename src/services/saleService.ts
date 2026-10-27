@@ -23,6 +23,20 @@ export const updateSaleStatus = async (id: string, pipelineStageId: string): Pro
   return response.data
 }
 
+export interface UpdateSalePayload {
+  saleValue: number
+  vgv?: number
+  propertyCommissionPercent: number
+  brokerCommissionPercent: number
+  bonus?: number
+  notes?: string
+}
+
+export const updateSale = async (id: string, payload: UpdateSalePayload): Promise<Sale> => {
+  const response = await api.patch(`/Sales/${id}`, payload)
+  return response.data
+}
+
 export const generateCommissionFromSale = async (saleId: string, commissionData: any): Promise<any> => {
   const response = await api.post(`/Commissions/from-sale/${saleId}`, commissionData)
   return response.data

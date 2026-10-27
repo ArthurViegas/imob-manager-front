@@ -6,6 +6,7 @@ import { formatTimeAmountLong, formatTimeAmountShort } from '../../../utils/lead
 
 interface LeadAcceptanceCountdownProps {
   expiresAt: string
+  timerStartsAt?: string
   // Fired once when the countdown flips into/out of the expired state, so
   // parents (e.g. LeadCard) can restyle without running their own interval
   onExpiredChange?: (expired: boolean) => void
@@ -49,13 +50,18 @@ const pickTone = (minutesRemaining: number): ToneKey => {
   return 'expired'
 }
 
-const LeadAcceptanceCountdown: React.FC<LeadAcceptanceCountdownProps> = ({ expiresAt, onExpiredChange }) => {
+const LeadAcceptanceCountdown: React.FC<LeadAcceptanceCountdownProps> = ({ expiresAt, timerStartsAt, onExpiredChange }) => {
   const targetTimestamp = useMemo(() => {
     const parsed = dayjs(expiresAt)
     return parsed.isValid() ? parsed.valueOf() : null
   }, [expiresAt])
 
   const [now, setNow] = useState(() => Date.now())
+  const timerStartTimestamp = useMemo(() => {
+    if (!timerStartsAt) return null
+    const parsed = dayjs(timerStartsAt)
+    return parsed.isValid() ? parsed.valueOf() : null
+  }, [timerStartsAt])
 
   useEffect(() => {
     if (!targetTimestamp) return undefined
@@ -111,6 +117,22 @@ const LeadAcceptanceCountdown: React.FC<LeadAcceptanceCountdownProps> = ({ expir
     color: tone.text,
     letterSpacing: '0.06em',
     whiteSpace: 'nowrap',
+  }
+
+  if (timerStartTimestamp != null && now < timerStartTimestamp) {
+    const resumeTime = dayjs(timerStartTimestamp).format('HH:mm')
+    return (
+      <Tooltip title={`O timer será iniciado às ${resumeTime}.`}>
+        <div style={{ ...containerStyle, color: '#94a3b8' }}>
+          <div style={iconWrapperStyle} aria-hidden>
+            <ClockCountdownIcon size={11} weight="bold" color="#94a3b8" />
+          </div>
+          <span style={{ ...timerStyle, color: '#94a3b8' }} aria-live="polite">
+            Timer pausado
+          </span>
+        </div>
+      </Tooltip>
+    )
   }
 
   const pill = (
