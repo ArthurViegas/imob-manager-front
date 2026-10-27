@@ -656,7 +656,8 @@ Automated lead entry, roulette distribution, redistribution, and reset flows use
   - **Stage and analysis marker**: assigned leads' `pipelineStageId` is validated against an existing stage in the current organization's Lead pipeline. The service sets `StageEnteredAt`; if the selected stage is `LEAD_IN_ANALYSIS` or ordered after it, it also sets `SentToAnalysisAt` server-side. `AnalysisCompletedAt` remains unset.
   - **Input sanitization**: `organizationId` (token), acceptance state, assignment scope, sale/customer, lost-state, and all external/campaign fields are server-controlled. The client cannot forge tenant/acceptance data or assign a non-broker/cross-organization user.
 - **Lead distribution / roulette**: `LeadDistributionService` loads the `LEAD_ENTRY` stage before assigning a broker and starting the acceptance timeout. When the roulette restarts or the broker is replaced, the lead is reset to `LEAD_ENTRY`.
-- **Automatic expired-assignment redistribution** (enabled via `LeadExpiration__EnableAutoExpiration`): `LeadExpirationBackgroundService` polls for `Pending` `LeadAssignments` whose `ExpiresAt` has passed within `LeadExpiration__MaxReassignmentAgeHours` on every `LeadExpiration__CheckIntervalSeconds` cycle (processing up to `LeadExpiration__MaxBatchSize` per cycle). Historical assignments older than the configured window are left untouched to prevent replaying old leads and sending unexpected notifications. For each eligible expired assignment, `ILeadDistributionService.ExpireAndReassignLeadAsync` runs in a single transaction: the assignment row is locked with `SELECT ... FOR UPDATE`, revalidated as still `Pending`, the lead revalidated as `AwaitingAcceptance` and not sold, the old assignment is marked `Expired`, and the normal round-robin `AssignLeadToNextBrokerAsync` runs in the same transaction — advancing `LeadRotationState.LastBrokerId`, updating `Lead.AssignedBrokerId`, and creating a new `Pending` assignment with a fresh `ExpiresAt`. The expired broker's history is preserved and the lead keeps cycling through active participants until accepted. If acceptance wins the race, the revalidation makes the pass a no-op; notification to the new broker happens after commit as part of the standard distribution flow.
+- **Automatic expired-assignment redistribution** (enabled via `LeadExpiration__EnableAutoExpiration`): `LeadExpirationBackgroundService` polls for `Pending` `LeadAssignments` whose `ExpiresAt` has passed within `LeadExpiration__MaxReassignmentAgeHours` on every `LeadExpiration__CheckIntervalSeconds` cycle (processing up to `LeadExpiration__MaxBatchSize` per cycle). Historical assignments older than the configured window are left untouched to prevent replaying old leads and sending unexpected notifications. For each eligible expired assignment, `ILeadDistributionService.ExpireAndReassignLeadAsync` runs in a single transaction: the assignment row is locked with `SELECT ... FOR UPDATE`, revalidated as still `Pending`, the lead revalidated as `AwaitingAcceptance` and not sold, the old assignment is marked `Expired`, and the normal round-robin `AssignLeadToNextBrokerAsync` runs in the same transaction - advancing `LeadRotationState.LastBrokerId`, updating `Lead.AssignedBrokerId`, and creating a new `Pending` assignment with a fresh `ExpiresAt`. The expired broker's history is preserved and the lead keeps cycling through active participants until accepted. If acceptance wins the race, the revalidation makes the pass a no-op; notification to the new broker happens after commit as part of the standard distribution flow.
+- **Nightly acceptance-timer pause**: when `LeadExpiration__EnableNightPause` is enabled, the acceptance timer pauses during the configured local-time window (default `20:45:00` through `07:54:59`) and resumes at `07:55:00`. Assignments created during the pause start their configured roulette timeout at the next resume time; assignments created before the pause preserve the active time already consumed and continue after the pause. The worker does not redistribute during the pause window. `TimerStartsAt` and `AcceptanceTimeoutMinutes` are persisted per assignment so the countdown and legacy pending assignments remain deterministic.
 - **Broker reassignment**: `LeadsService` intelligently handles broker reassignment:
   - If lead is in `LEAD_ENTRY` stage (awaiting acceptance): Resets to `LEAD_ENTRY`, new broker must accept
   - If lead is in any other stage (already accepted): Preserves stage and acceptance state; new broker inherits lead in current state
@@ -1020,7 +1021,7 @@ public enum PipelineType
 - Commission generation from sales (separate action, not automatic)
 - Sales filtering by customer, property, broker, and pipeline stage
 - Sale details modal displaying commission data from Sale entity
-- `SaleEditModal` (opened from the details modal "Editar" action) edits only commercial data — sale value, property/broker commission percentages, bonus, and notes — without exposing lead, customer, property, or broker reassignment. Validation mirrors sale generation: `SaleValue > 0`, commission percentages in `(0, 100]`, `Bonus >= 0`; `Vgv` defaults to `SaleValue` when not provided. Editing a sale updates the values its linked `Commission` computes from, so corrections apply to already-generated commissions.
+- `SaleEditModal` (opened from the details modal "Editar" action) edits only commercial data — sale value, property/broker commission percentages, bonus, and notes — without exposing lead, customer, property, or broker reassignment. Validation mirrors sale generation: `SaleValue > 0`, commission percentages in `(0, 100]`, `Bonus >= 0`; `Vgv` defaults to `SaleValue` when not provided. Editing a sale updates the values its linked `Commission` computes from, so corrections apply to already-generated commissions. The linked commission's `PaymentStatus` is recalculated after each sale update (`UpdateCommissionPaymentStatusAsync` loads the commission with its `Sale` relation).
 
 **Pipeline Stage Management UI**:
 - Three-dot menu on each column header (admin only)
@@ -1818,6 +1819,8 @@ LeadExpiration__EnableAutoExpiration=false
 LeadExpiration__CheckIntervalSeconds=60
 LeadExpiration__MaxBatchSize=100
 LeadExpiration__MaxReassignmentAgeHours=24
+LeadExpiration__PauseStartLocalTime=20:45:00
+LeadExpiration__PauseEndLocalTime=07:55:00
 ```
 
 **Lead expiration variables**:
@@ -1825,6 +1828,10 @@ LeadExpiration__MaxReassignmentAgeHours=24
 - `LeadExpiration__CheckIntervalSeconds`: interval between worker scans.
 - `LeadExpiration__MaxBatchSize`: maximum number of eligible assignments processed per scan.
 - `LeadExpiration__MaxReassignmentAgeHours`: maximum age of an expired assignment eligible for redistribution. Older historical assignments are ignored to prevent replaying old leads and sending unexpected notifications.
+- Night pause is enabled by default for the current Brazil operation (`America/Sao_Paulo`); no environment variable is required. If the system expands internationally, expose the enable flag and time zone as deployment configuration at that point.
+- `LeadExpiration__PauseStartLocalTime`: local time when the pause begins (default `20:45:00`).
+- `LeadExpiration__PauseEndLocalTime`: local time when the timer resumes (default `07:55:00`).
+- `LeadExpiration__TimeZoneId`: time zone used for the pause schedule (default `America/Sao_Paulo`).
 
 **Security Considerations**:
 - Never commit environment variables or secrets to Git repository
