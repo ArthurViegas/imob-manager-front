@@ -331,7 +331,12 @@ const LeadAcceptancePage: React.FC = () => {
             <p style={bodyTextStyle}>
               Para ver os dados de contato deste lead, você precisa aceitá-lo.
             </p>
-            {lead?.expiresAt && <LeadAcceptanceCountdown expiresAt={lead.expiresAt} />}
+            {lead?.expiresAt && (
+              <LeadAcceptanceCountdown
+                expiresAt={lead.expiresAt}
+                timerStartsAt={lead.acceptanceTimerStartsAt}
+              />
+            )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%', marginTop: 8 }}>
               <Button
                 type="primary"
