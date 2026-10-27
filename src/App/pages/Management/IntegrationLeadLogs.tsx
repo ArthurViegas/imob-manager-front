@@ -6,7 +6,7 @@ import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { getIntegrationLeadLogs } from '../../../services/integrationLeadLogService'
 import type { IntegrationLeadLog, IntegrationLeadLogStatus } from '../../../types/integrationLeadLog'
 
-const { Text, Title } = Typography
+const { Text } = Typography
 
 const statusLabel: Record<IntegrationLeadLogStatus, string> = {
   Processed: 'Processado',
@@ -80,10 +80,7 @@ const IntegrationLeadLogs: React.FC = () => {
     <>
       <Card>
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-          <div>
-            <Title level={3} style={{ margin: 0 }}>Logs de integração</Title>
-            <Text type="secondary">Consulte payloads recebidos e falhas de processamento dos leads.</Text>
-          </div>
+          <Text type="secondary">Consulte payloads recebidos e falhas de processamento dos leads.</Text>
           <Select
             allowClear
             placeholder="Filtrar status"
