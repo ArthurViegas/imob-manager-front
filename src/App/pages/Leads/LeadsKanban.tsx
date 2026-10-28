@@ -36,9 +36,26 @@ import { useBreakpoint } from '../../../hooks/useBreakpoint'
 import { downloadLeadsReport } from '../../../services/reportExportService'
 import KanbanToolbar from '../../components/KanbanToolbar/KanbanToolbar'
 
+const LEAD_KANBAN_FILTERS_VERSION = 1
+
+type PersistedLeadKanbanFilters = {
+  version: number
+  searchTerm: string
+  sourceFilter: LeadSource | null
+  brokerFilter: string | null
+  entryPeriod?: EntryPeriodFilter
+  responseFilters: Record<string, ResponseFilter>
+  visitFilter: 'all' | 'scheduled' | 'done'
+  closingFilter: 'all' | 'scheduled' | 'done'
+  qualificationFilter: 'all' | 'qualified' | 'notQualified'
+}
+
+const getLeadKanbanFiltersKey = (organizationId: string, userId: string) =>
+  `imob-manager:leads-kanban-filters:${organizationId}:${userId}`
+
 const LeadsKanban: React.FC = () => {
   const ui = useUiFeedback()
-  const { user } = useAuth()
+  const { user, tenant } = useAuth()
   const { mode } = useThemeMode()
   const { isMobile } = useBreakpoint()
   const { token } = theme.useToken()
@@ -110,6 +127,10 @@ const LeadsKanban: React.FC = () => {
   const [visitFilter, setVisitFilter] = useState<'all' | 'scheduled' | 'done'>('all')
   const [closingFilter, setClosingFilter] = useState<'all' | 'scheduled' | 'done'>('all')
   const [qualificationFilter, setQualificationFilter] = useState<'all' | 'qualified' | 'notQualified'>('all')
+  const filterScope = user && (tenant?.organizationId ?? user.organizationId)
+    ? `${tenant?.organizationId ?? user.organizationId}:${user.id}`
+    : null
+  const [restoredFilterScope, setRestoredFilterScope] = useState<string | null>(null)
 
   const hasActiveFilters =
     searchTerm.length > 0 || sourceFilter !== null || brokerFilter !== null || entryPeriod !== undefined
@@ -130,6 +151,90 @@ const LeadsKanban: React.FC = () => {
   leadsRef.current = leads
   const entryPeriodRef = useRef<EntryPeriodFilter | undefined>(entryPeriod)
   entryPeriodRef.current = entryPeriod
+
+  useEffect(() => {
+    if (!filterScope || !user) return
+
+    const organizationId = tenant?.organizationId ?? user.organizationId
+    if (!organizationId) return
+
+    const storageKey = getLeadKanbanFiltersKey(organizationId, user.id)
+    let stored: Partial<PersistedLeadKanbanFilters> | null = null
+
+    try {
+      const raw = localStorage.getItem(storageKey)
+      if (raw) {
+        const parsed: unknown = JSON.parse(raw)
+        if (
+          parsed &&
+          typeof parsed === 'object' &&
+          'version' in parsed &&
+          (parsed as { version?: unknown }).version === LEAD_KANBAN_FILTERS_VERSION
+        ) {
+          stored = parsed as Partial<PersistedLeadKanbanFilters>
+        }
+      }
+    } catch {
+      localStorage.removeItem(storageKey)
+    }
+
+    setSearchTerm(typeof stored?.searchTerm === 'string' ? stored.searchTerm : '')
+    setSourceFilter(stored?.sourceFilter ?? null)
+    setBrokerFilter(
+      stored && 'brokerFilter' in stored
+        ? (stored.brokerFilter ?? null)
+        : user.profileType === ProfileType.ADMIN
+          ? user.id
+          : null,
+    )
+    setEntryPeriod(stored?.entryPeriod)
+    setResponseFilters(stored?.responseFilters ?? {})
+    setVisitFilter(stored?.visitFilter ?? 'all')
+    setClosingFilter(stored?.closingFilter ?? 'all')
+    setQualificationFilter(stored?.qualificationFilter ?? 'all')
+    setRestoredFilterScope(filterScope)
+  }, [filterScope, tenant?.organizationId, user])
+
+  useEffect(() => {
+    if (!filterScope || restoredFilterScope !== filterScope || !user) return
+
+    const organizationId = tenant?.organizationId ?? user.organizationId
+    if (!organizationId) return
+
+    const persisted: PersistedLeadKanbanFilters = {
+      version: LEAD_KANBAN_FILTERS_VERSION,
+      searchTerm,
+      sourceFilter,
+      brokerFilter,
+      entryPeriod,
+      responseFilters,
+      visitFilter,
+      closingFilter,
+      qualificationFilter,
+    }
+
+    try {
+      localStorage.setItem(
+        getLeadKanbanFiltersKey(organizationId, user.id),
+        JSON.stringify(persisted),
+      )
+    } catch {
+      // Storage can be unavailable or full; filtering still works in memory.
+    }
+  }, [
+    brokerFilter,
+    closingFilter,
+    entryPeriod,
+    filterScope,
+    qualificationFilter,
+    restoredFilterScope,
+    responseFilters,
+    searchTerm,
+    sourceFilter,
+    tenant?.organizationId,
+    user,
+    visitFilter,
+  ])
 
   const filteredLeads = useMemo(() => {
     return leads.filter((lead) => {
