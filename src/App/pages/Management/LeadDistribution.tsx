@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { Card, Typography, Form, InputNumber, Button, Space, Table, Switch, Input, Tag, Avatar, theme, Modal, Spin, Empty, Divider } from 'antd'
+import { Card, Typography, Form, InputNumber, Button, Space, Table, Switch, Input, Tag, Avatar, theme, Modal, Spin, Empty, Divider, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { Users, CheckCircle, XCircle, Clock, Info, Plus, PencilSimple, Trash, Copy } from '@phosphor-icons/react'
 import dayjs from 'dayjs'
@@ -510,16 +510,30 @@ const LeadDistribution: React.FC = () => {
                 </div>
                 {selectedRouletteId === roulette.id && (
                   <div style={{ display: 'flex', gap: 4 }}>
-                    <Button
-                      type="text"
-                      size="small"
-                      icon={<Copy size={14} weight="bold" />}
-                      title="Copiar identificador"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        void handleCopyIdentifier(roulette.identifier)
-                      }}
-                    />
+                    <Tooltip
+                      title="Identificador usado no payload do webhook para direcionar leads a esta roleta. Se não for encontrado, o lead entra na roleta padrão."
+                      placement="left"
+                    >
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={<Info size={14} weight="bold" />}
+                        aria-label="Sobre o identificador da roleta"
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                    </Tooltip>
+                    <Tooltip title="Copiar identificador">
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={<Copy size={14} weight="bold" />}
+                        aria-label="Copiar identificador"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          void handleCopyIdentifier(roulette.identifier)
+                        }}
+                      />
+                    </Tooltip>
                     <Button
                       type="text"
                       size="small"
