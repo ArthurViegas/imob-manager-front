@@ -1146,9 +1146,10 @@ public enum PipelineType
 **Business Rules**:
 - Organizations can create multiple roulettes for lead distribution
 - Each roulette has a custom textual identifier (name) for webhook integration
+- Each roulette also has a stable, machine-friendly `Identifier` auto-derived from its name (`StringUtil.ToIdentifier`): accents stripped, uppercased, non-alphanumeric runs collapsed to a single underscore (e.g. "Teste Gabriel" → `TESTE_GABRIEL`). It is recomputed on create/rename and is the recommended value for webhook `rouletteIdentifier`, since it does not depend on the display name's exact casing, accents, or spacing. The roulette management screen shows it and offers a copy-to-clipboard action.
 - Each roulette has independent timeout configuration (AcceptanceTimeoutMinutes)
 - Each roulette has independent participant list and round-robin state
-- One default roulette per organization (fallback when no identifier specified)
+- One default roulette per organization (fallback when no identifier specified or when the identifier does not resolve to any roulette) — this applies identically regardless of whether resolution is attempted by GUID, `Identifier`, or name
 - Default roulette cannot be deleted
 - A non-default roulette can be deleted after its leads are distributed or accepted. Only a lead with a `Pending` assignment and no `AcceptedAt` (still awaiting broker acceptance) blocks deletion. Historical `LeadRouletteId` references are cleared before deletion; participants and rotation state are removed with the roulette.
 - Roulette names must be unique (case-insensitive) per organization
@@ -1164,6 +1165,7 @@ public enum PipelineType
 **LeadRoulette Properties**:
 - Id: Unique identifier (GUID)
 - Name: Custom textual identifier (max 100 chars, case-insensitive unique per org)
+- Identifier: Normalized, machine-friendly identifier auto-derived from Name (e.g. `TESTE_GABRIEL`); unique per organization, recomputed on rename
 - OrganizationId: Organization scope
 - IsDefault: Boolean - one per organization
 - AcceptanceTimeoutMinutes: Integer - timeout for lead acceptance (default 15)
@@ -1174,23 +1176,23 @@ public enum PipelineType
 - UQ_LeadRoulettes_OneDefaultPerOrganization: Unique constraint on (OrganizationId, IsDefault) where IsDefault = true
 
 **Roulette Resolution Strategy** (webhook integration):
-1. If 
-ouletteIdentifier is a valid GUID, search by LeadRouletteId
-2. If not GUID, search by name (case-insensitive)
-3. If not found and identifier is not empty, return 400 Bad Request
-4. If identifier is empty/null, use default roulette for organization
+1. If `rouletteIdentifier` is a valid GUID, search by LeadRouletteId
+2. Otherwise, search by the normalized `Identifier` (e.g. `teste gabriel`, `Teste_Gabriel` and `TESTE_GABRIEL` all resolve the same roulette)
+3. Otherwise, search by name (case- and accent-insensitive)
+4. If not found and an explicit `RouletteIdentifier` was sent, return 400 Bad Request
+5. If identifier is empty/null, or extracted from `AdName` and unresolved, use the organization's default roulette (not an error; no admin notification is sent)
 
 **API Endpoints**:
 - GET /api/lead-roulettes - List roulettes for organization (ADMIN, BROKER)
 - POST /api/lead-roulettes - Create new roulette (ADMIN only)
 - PATCH /api/lead-roulettes/{id} - Rename roulette (ADMIN only)
-- DELETE /api/lead-roulettes/{id} - Delete roulette (ADMIN only, not default, no leads)
+- DELETE /api/lead-roulettes/{id} - Delete roulette (ADMIN only; not the default; blocked only while a lead still awaits acceptance)
 - PUT /api/lead-roulettes/{id}/configuration - Update timeout and participants atomically (ADMIN only)
 - GET /api/lead-distribution/participants?leadRouletteId={id} - List participants for roulette
 - POST /api/lead-distribution/participants - Add participant to roulette (requires leadRouletteId)
 - PATCH /api/lead-distribution/participants/{id} - Update participant status
 - DELETE /api/lead-distribution/participants/{id} - Remove participant from roulette
-- POST /api/integrations/leads - Create lead with rouletteIdentifier (optional, supports name or GUID). Every payload is persisted to `IntegrationLeadLogs` before processing, returns `200` with `{ status, reason }` instead of hard-failing, and triggers an admin notification on failure/warning (`QueueIntegrationLeadIssueNotification`).
+- POST /api/integrations/leads - Create lead with rouletteIdentifier (optional, supports name or GUID). Every payload is persisted to `IntegrationLeadLogs` before processing, returns `200` with `{ status, reason }` instead of hard-failing, and triggers an admin notification only on failure (`QueueIntegrationLeadIssueNotification`).
 - GET /api/integration-lead-logs - List integration ingestion logs (ADMIN only; query: `status`, `page`, `pageSize`). Organization-scoped via the tenant query filter.
 
 **Integration Lead Logs**:
@@ -1220,7 +1222,7 @@ ouletteIdentifier is a valid GUID, search by LeadRouletteId
 - Roulette name required (max 100 characters)
 - Roulette names must be unique per organization (case-insensitive)
 - Cannot delete default roulette
-- Cannot delete roulette with leads assigned
+- Cannot delete a roulette while it has a lead awaiting acceptance (`Pending` assignment without `AcceptedAt`); distributed/accepted leads do not block deletion
 - AcceptanceTimeoutMinutes must be > 0
 - Roulette identifier (webhook) can be name or GUID
 
@@ -2250,12 +2252,12 @@ CREATE TABLE "IntegrationTokenMetadata" (
 
 ## External Lead Integration & Campaign Dashboard
 
-**Overview**: The `POST /api/integrations/leads` endpoint receives external leads from Make/n8n/Zapier and maps optional marketing fields (`CampaignId`, `CampaignName`, `AdSetId`, `AdSetName`, `AdId`, `AdName`, `FormId`) directly to the `Lead` entity as plain strings. It also resolves the lead roulette from an explicit `RouletteIdentifier` or from the `|| <identifier>` suffix embedded in `AdName`. If the identifier extracted from `AdName` cannot be resolved to a roulette, the lead falls back to the organization's default roulette for broker distribution; only an unresolved *explicit* `RouletteIdentifier` returns 400.
+**Overview**: The `POST /api/integrations/leads` endpoint receives external leads from Make/n8n/Zapier and maps optional marketing fields (`CampaignId`, `CampaignName`, `AdSetId`, `AdSetName`, `AdId`, `AdName`, `FormId`) directly to the `Lead` entity as plain strings. It also resolves the lead roulette from an explicit `RouletteIdentifier` or from the `|| <identifier>` suffix embedded in `AdName`. An unresolved identifier — explicit or extracted — falls back to the organization's default roulette so the lead is still distributed to an active broker; this is expected behavior, recorded as `ProcessedWithWarning` in `IntegrationLeadLogs` without triggering admin notifications.
 
 **Key Behaviors**:
 - `RouletteIdentifier` has priority over `AdName` extraction.
 - `AdName` may contain `|| 115` or `|| NomeDaRoleta`; the text after `||` is used as the roulette identifier.
-- An unresolved explicit `RouletteIdentifier` returns 400; an unresolved extracted identifier falls back to the organization's default roulette so the lead is still distributed to an active broker.
+- Unresolved roulette identifiers (explicit or extracted) fall back to the organization's default roulette; no error is returned and no WhatsApp notification is sent — the mismatch is recorded only in the integration log.
 - The campaign dashboard (`/api/campaigns-dashboard`) aggregates leads by `Campaign > AdSet > Ad` and is ADMIN-only.
 
 **Deployment Note**: New `Lead` columns (`AdSetId`, `AdSetName`) are added via the manual SQL script `SQL/20260828_AddAdSetFieldsToLead.sql`.
@@ -2421,3 +2423,7 @@ CREATE TABLE "IntegrationTokenMetadata" (
 ## Lead Pipeline Filter Persistence (2026-10-28)
 
 The lead Kanban persists its filter state in browser `localStorage`, scoped by organization and authenticated user. For administrators without a saved preference, the assigned-broker filter defaults to the authenticated administrator's own user. Clearing the filter is persisted so the administrator can continue viewing all leads. Brokers retain the existing default behavior. Storage is versioned and malformed values are ignored safely.
+
+## Lead Roulette Identifier (2026-10-28)
+
+Added `LeadRoulette.Identifier`, a stable, machine-friendly identifier auto-derived from `Name` via `StringUtil.ToIdentifier` (strip accents, uppercase, collapse non-alphanumeric runs into a single underscore — e.g. "Teste Gabriel" → `TESTE_GABRIEL`). Computed on `CreateAsync`/`RenameAsync`, validated for per-organization uniqueness (`LEAD_ROULETTE_IDENTIFIER_ALREADY_EXISTS`), and included in `LeadRouletteDTO`. `ResolveByIdentifierAsync` now matches, in order, GUID → `Identifier` → normalized `Name`, so a webhook can send `TESTE_GABRIEL`, `Teste Gabriel`, or the GUID interchangeably. An identifier that does not resolve still falls back to the organization's default roulette — consistent with existing name-based resolution — with no error and no WhatsApp notification. The roulette management screen (`LeadDistribution.tsx`) displays the identifier under the roulette name with a copy-to-clipboard action. Existing rows are backfilled by `SQL/20261028_AddLeadRouletteIdentifier.sql` using an equivalent pure-SQL normalization (no extension dependency).
