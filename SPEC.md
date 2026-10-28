@@ -1150,6 +1150,7 @@ public enum PipelineType
 - Each roulette has independent participant list and round-robin state
 - One default roulette per organization (fallback when no identifier specified)
 - Default roulette cannot be deleted
+- A non-default roulette can be deleted after its leads are distributed or accepted. Only a lead with a `Pending` assignment and no `AcceptedAt` (still awaiting broker acceptance) blocks deletion. Historical `LeadRouletteId` references are cleared before deletion; participants and rotation state are removed with the roulette.
 - Roulette names must be unique (case-insensitive) per organization
 - Leads are assigned to roulettes via webhook identifier (name or GUID)
 - Roulette name displayed as badge (??) on lead cards in kanban
@@ -2416,3 +2417,7 @@ CREATE TABLE "IntegrationTokenMetadata" (
 **Commits**:
 - `b0461bc`: fix: allow lead rejection for manually assigned leads
 - `2e8c5e7`: fix: allow lead rejection without leadRouletteId requirement
+
+## Lead Pipeline Filter Persistence (2026-10-28)
+
+The lead Kanban persists its filter state in browser `localStorage`, scoped by organization and authenticated user. For administrators without a saved preference, the assigned-broker filter defaults to the authenticated administrator's own user. Clearing the filter is persisted so the administrator can continue viewing all leads. Brokers retain the existing default behavior. Storage is versioned and malformed values are ignored safely.
