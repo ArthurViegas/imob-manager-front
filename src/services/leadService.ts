@@ -51,7 +51,8 @@ export interface CreateLeadPayload {
   name: string
   phoneNumber: string
   email?: string
-  source: LeadSource
+  source?: LeadSource
+  leadOrigin?: string
   pipelineStageId: string
   notes?: string
   assignedBrokerId?: string
