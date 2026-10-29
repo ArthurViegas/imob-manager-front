@@ -376,7 +376,7 @@ const LeadsKanban: React.FC = () => {
     })
 
     stages.forEach((stage) => {
-      const responseFilter = responseFilters[stage.id] ?? 'withResponse'
+      const responseFilter = responseFilters[stage.id] ?? 'all'
       if (responseFilter === 'noResponse') {
         grouped[stage.id] = (grouped[stage.id] ?? []).filter((lead) => Boolean(lead.responseStatus && lead.responseStatus !== 'NONE'))
       } else if (responseFilter === 'withResponse') {
@@ -1424,7 +1424,7 @@ const LeadsKanban: React.FC = () => {
               availableTags={tags}
               onQuickTagsChange={handleQuickTagsChange}
               isAdmin={user?.profileType === ProfileType.ADMIN}
-              responseFilter={responseFilters[stage.id] ?? 'withResponse'}
+              responseFilter={responseFilters[stage.id] ?? 'all'}
               onResponseFilterChange={(value) => setResponseFilters((prev) => ({ ...prev, [stage.id]: value }))}
               onMarkResponse={handleMarkResponse}
               onReactivateResponse={handleReactivateResponse}
@@ -1488,7 +1488,7 @@ const LeadsKanban: React.FC = () => {
               availableTags={tags}
               onQuickTagsChange={handleQuickTagsChange}
               isAdmin={user?.profileType === ProfileType.ADMIN}
-              responseFilter={responseFilters[orphanStage.id] ?? 'withResponse'}
+              responseFilter={responseFilters[orphanStage.id] ?? 'all'}
               onResponseFilterChange={(value) => setResponseFilters((prev) => ({ ...prev, [orphanStage.id]: value }))}
               onMarkResponse={handleMarkResponse}
               onReactivateResponse={handleReactivateResponse}
