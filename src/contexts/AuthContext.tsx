@@ -12,6 +12,7 @@ interface AuthContextProps {
   login: (email: string, password: string) => Promise<void>
   logout: () => void
   updateUser: (user: User) => void
+  switchOrganization: (organizationId: string) => Promise<void>
 }
 
 export const AuthContext = createContext<AuthContextProps | undefined>(undefined)
@@ -87,8 +88,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     localStorage.setItem('user', JSON.stringify(updatedUser))
   }
 
+  const switchOrganization = async (organizationId: string) => {
+    const res: AuthResponse = await authService.switchOrganization(organizationId)
+    applyAuthResponse(res)
+  }
+
   return (
-    <AuthContext.Provider value={{ user, token, tenant, loading, authenticated, login, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, token, tenant, loading, authenticated, login, logout, updateUser, switchOrganization }}>
       {children}
     </AuthContext.Provider>
   )
