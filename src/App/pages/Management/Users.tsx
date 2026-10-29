@@ -176,6 +176,8 @@ const UsersManagement: React.FC = () => {
         filtered = filtered.filter((u) => u.profileType === ProfileType.ADMIN)
       } else if (roleFilter === 'broker') {
         filtered = filtered.filter((u) => u.profileType === ProfileType.BROKER)
+      } else if (roleFilter === 'regional_master') {
+        filtered = filtered.filter((u) => u.profileType === ProfileType.REGIONAL_MASTER)
       }
     }
 
@@ -247,7 +249,9 @@ const UsersManagement: React.FC = () => {
     },
   ]
 
-  const columns: ColumnsType<User> = authUser?.profileType === ProfileType.ADMIN
+  const isUserAdmin = authUser?.profileType === ProfileType.ADMIN || authUser?.profileType === ProfileType.REGIONAL_MASTER
+
+  const columns: ColumnsType<User> = isUserAdmin
     ? [
         ...baseColumns,
         {
@@ -333,6 +337,7 @@ const UsersManagement: React.FC = () => {
         >
           <Option value="admin">Gerente</Option>
           <Option value="broker">Corretor</Option>
+          <Option value="regional_master">Master Regional</Option>
         </Select>
 
         <Select
@@ -416,13 +421,14 @@ const UsersManagement: React.FC = () => {
             <Select placeholder="Selecione">
               <Select.Option value={ProfileType.ADMIN}>ADMIN</Select.Option>
               <Select.Option value={ProfileType.BROKER}>BROKER</Select.Option>
+              <Select.Option value={ProfileType.REGIONAL_MASTER}>REGIONAL_MASTER</Select.Option>
             </Select>
           </Form.Item>
         </Form>
         {!editingUser && <OrganizationRegistrationLinkCard />}
       </Modal>
 
-      {authUser?.profileType === ProfileType.ADMIN && (
+      {isUserAdmin && (
         <FloatingActionButton
           label="Convidar Usuário"
           onClick={handleOpenModal}

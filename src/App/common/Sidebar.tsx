@@ -62,10 +62,11 @@ const Sidebar: React.FC<SidebarProps> = ({ open, toggleDrawer, isMobile = false 
     };
   }, []);
 
-  const isAdmin = user?.profileType === ProfileType.ADMIN;
+  const isAdmin = user?.profileType === ProfileType.ADMIN || user?.profileType === ProfileType.REGIONAL_MASTER;
+  const isStrictAdmin = user?.profileType === ProfileType.ADMIN;
   const renderedGroups: string[] = [];
   const flatRoutes = flattenSidebarRoutes(appRoutes).filter(
-    (r) => !r.adminOnly || isAdmin,
+    (r) => (!r.adminOnly || isAdmin) && (!r.strictAdminOnly || isStrictAdmin),
   );
 
   return (
