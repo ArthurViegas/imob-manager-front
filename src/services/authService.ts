@@ -1,5 +1,7 @@
 import axios from 'axios'
 import type { AuthResponse } from '../types/auth'
+import type { AvailableOrganization } from '../types/region'
+import authenticatedApi from './api'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'https://localhost:7121/api',
@@ -124,6 +126,16 @@ export const registerWithOrganizationLink = async (payload: RegisterWithOrganiza
     }
     throw error
   }
+}
+
+export const getAvailableOrganizations = async (): Promise<AvailableOrganization[]> => {
+  const { data } = await authenticatedApi.get<AvailableOrganization[]>('/auth/available-organizations')
+  return data
+}
+
+export const switchOrganization = async (organizationId: string): Promise<AuthResponse> => {
+  const { data } = await authenticatedApi.post<AuthResponse>('/auth/switch-organization', { organizationId })
+  return data
 }
 
 export const getAuthHealth = async (): Promise<AuthHealthResponse> => {
