@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-10-26T12:00:00Z
-**Version**: 2.5.0
+**Last Updated**: 2026-10-29T12:00:00Z
+**Version**: 2.6.0
 **Status**: Active
-**Last Synced**: 2026-10-26T12:00:00Z
+**Last Synced**: 2026-10-29T12:00:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -192,14 +192,17 @@ Types (TypeScript interfaces)
 ```csharp
 public enum ProfileType
 {
-    ADMIN = 1,    // Full system access
-    BROKER = 2    // Limited access to own data
+    ADMIN = 1,            // Full system access
+    BROKER = 2,           // Limited access to own data
+    INTEGRATION = 3,      // Integration token identity (not a real user profile)
+    REGIONAL_MASTER = 4   // ADMIN-equivalent access, switchable across organizations in the same Region
 }
 ```
 
 **Access Rules:**
-- **ADMIN**: Full access to all resources
+- **ADMIN**: Full access to all resources within their own organization.
 - **BROKER**: Limited access to own operational data (e.g., own leads, sales, commissions, and payments). Customer records are retained for internal metrics and sale/commission relationships, but are not exposed as a standalone menu or broker-accessible CRUD resource.
+- **REGIONAL_MASTER**: ADMIN-equivalent access, but scoped to whichever organization is currently active in their JWT (`org_id`), not a fixed one. See "Regions & Regional Master" below for how the active organization is switched.
 
 ### Security Features
 
@@ -1542,7 +1545,7 @@ public enum PipelineType
 - `Name`: User full name
 - `Email`: Email address (used for login)
 - `Password`: SHA512 hashed password
-- `ProfileType`: ADMIN (1) or BROKER (2)
+- `ProfileType`: ADMIN (1), BROKER (2), INTEGRATION (3, token identity only), or REGIONAL_MASTER (4)
 - `Status`: Active/Inactive (controls login access)
 - `PhotoUrl`: Optional public R2 URL of the user's profile photo (nullable text column; see SQL `20261014_AddPhotoUrlToUser.sql`)
 - `CreatedAt`, `UpdatedAt`: Audit timestamps
@@ -1551,8 +1554,10 @@ public enum PipelineType
 ```csharp
 public enum ProfileType
 {
-    ADMIN = 1,    // Full system access
-    BROKER = 2    // Limited access to own data
+    ADMIN = 1,
+    BROKER = 2,
+    INTEGRATION = 3,
+    REGIONAL_MASTER = 4
 }
 ```
 
@@ -2427,3 +2432,17 @@ The lead Kanban persists its filter state in browser `localStorage`, scoped by o
 ## Lead Roulette Identifier (2026-10-28)
 
 Added `LeadRoulette.Identifier`, a stable, machine-friendly identifier auto-derived from `Name` via `StringUtil.ToIdentifier` (strip accents, uppercase, collapse non-alphanumeric runs into a single underscore — e.g. "Teste Gabriel" → `TESTE_GABRIEL`). Computed on `CreateAsync`/`RenameAsync`, validated for per-organization uniqueness (`LEAD_ROULETTE_IDENTIFIER_ALREADY_EXISTS`), and included in `LeadRouletteDTO`. `ResolveByIdentifierAsync` now matches, in order, GUID → `Identifier` → normalized `Name`, so a webhook can send `TESTE_GABRIEL`, `Teste Gabriel`, or the GUID interchangeably. An identifier that does not resolve still falls back to the organization's default roulette — consistent with existing name-based resolution — with no error and no WhatsApp notification. The roulette management screen (`LeadDistribution.tsx`) displays the identifier under the roulette name with a copy-to-clipboard action. Existing rows are backfilled by `SQL/20261028_AddLeadRouletteIdentifier.sql` using an equivalent pure-SQL normalization (no extension dependency).
+
+## Regions & Regional Master Organization Switch (2026-10-29)
+
+**Spec**: `specs/active/users/2026-10-29-regional-master-organization-switch.md`
+
+Introduces a `Region` grouping of organizations (e.g. "Vale dos Sinos") and a new `ProfileType.REGIONAL_MASTER = 4` profile. A `REGIONAL_MASTER` has ADMIN-equivalent access, but to whichever organization is currently active in their JWT, not a fixed one — they can switch their active organization to any other organization sharing the region of their **home** organization (`User.OrganizationId`), directly from the TopBar, without logging out. The system still operates on exactly one active organization at a time; no EF Core global query filter changes — every existing `OrganizationId == tenantContext.OrganizationId` filter is untouched, only the organization bound to `org_id` in the active JWT changes.
+
+- **Entities**: New `Region` (`Name`, `Slug` unique, `Status`). `Organization.RegionId` (nullable FK, `SetNull` on delete). Migration: `SQL/20261029_AddRegionsAndOrganizationRegion.sql` (no backfill — `RegionId` starts null everywhere).
+- **Joining a region** (`ADMIN`-only, scoped to the caller's own organization): `GET /api/regions` (list all active regions), `GET /api/regions/current` (the caller's organization's region, if any), `POST /api/regions` (create a region with a `StringUtil.NormalizeName`-derived slug and link the caller's organization to it; rejects duplicate names via `REGION_NAME_ALREADY_EXISTS`), `POST /api/regions/join` (link to an existing region by id; rejects missing/inactive regions via `REGION_NOT_FOUND`). An organization belongs to at most one region at a time; joining a different region replaces the link. Frontend: `/administracao/regiao` (`RegionSettings.tsx`), gated by the new `strictAdminOnly` route flag (visible to `ADMIN` only, not `REGIONAL_MASTER` — region linking is a structural decision for each organization's own admin, not something a visiting regional master should change).
+- **Granting the profile**: `REGIONAL_MASTER` is selectable in the Users management screen (`Users.tsx`) exactly like `ADMIN`/`BROKER` today, by an `ADMIN` of the organization (same existing user CRUD flow, no new UI pattern).
+- **Switching organization**: `GET /api/auth/available-organizations` lists every active organization sharing the region of the current user's **home** organization (always re-derived from `User.OrganizationId` in the DB, never from the active token, so a `REGIONAL_MASTER` can always switch back home even after switching away); returns an empty list (or a single self-entry when unlinked) for non-`REGIONAL_MASTER` users. `POST /api/auth/switch-organization` (`SwitchOrganizationDTO { organizationId }`) validates, in order: user active, home organization active, `ProfileType == REGIONAL_MASTER`, target organization active, and (unless switching back to the home organization) target organization's `RegionId` matches the home organization's `RegionId` — any failure throws `ForbiddenException` (403), never a 500 or a silently-issued token. On success it re-issues a JWT via the same `GenerateJwtToken` used by login, keeping `sub`/`email`/`given_name`/`profile_type` from the original user and only replacing `org_id`/`org_slug`/`org_name`, returned as the same `TokensDTO { User, Token, Tenant }` shape as `POST /api/auth` login.
+- **Authorization audit**: Every controller `[Authorize(ProfileType.ADMIN)]` and `[Authorize(ProfileType.ADMIN, ProfileType.BROKER)]` attribute (except `RegionsController`'s `Create`/`Join`/`List`, which stay `ADMIN`-only) now also accepts `ProfileType.REGIONAL_MASTER`, so a regional master operating in another organization retains the same access an admin/broker of that organization would have — leads, sales, commissions, roulettes, pipelines, tags, WhatsApp instances, dashboards, integration tokens/logs, and user management.
+- **Frontend**: `AuthContext` gains `switchOrganization(organizationId)`, which calls the switch endpoint and reuses the existing `applyAuthResponse` login-response handler as-is (same `localStorage`/state persistence as a fresh login). `TopBar.tsx`'s organization name/slug display becomes a clickable control only when `user.profileType === REGIONAL_MASTER` and more than one organization is available; it opens a menu listing every organization in the region (current one checked/bold), and on selection switches and reloads the page so every organization-scoped page re-fetches cleanly. Non-`REGIONAL_MASTER` users see the exact same static display as before (zero behavior change). `Sidebar.tsx`'s `adminOnly` gate now also admits `REGIONAL_MASTER` (new `isAdmin = ADMIN || REGIONAL_MASTER`); the new `strictAdminOnly` flag is `ADMIN`-only and used solely by the `/administracao/regiao` route. `RoleBadge` and `getProfileLabel` (`TopBar.tsx`) display "MASTER REGIONAL"/"Master Regional" for the new profile.
+- **Out of scope for this iteration**: aggregated/cross-organization dashboards (switch is one-organization-at-a-time only), multi-region membership, and self-service public organization signup.
