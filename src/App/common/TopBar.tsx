@@ -1,9 +1,10 @@
-import { AppBar, Toolbar, Typography, IconButton, Menu, MenuItem, Box, Divider, Popover, Tooltip } from "@mui/material";
-import { useState } from 'react';
+import { AppBar, Toolbar, Typography, IconButton, Menu, MenuItem, Box, Divider, Popover, Tooltip, ListItemIcon } from "@mui/material";
+import { useEffect, useState } from 'react';
 import { darkColorConfigs, lightColorConfigs } from "../../configs/colorConfigs";
 import sizeConfigs from "../../configs/sizeConfigs";
 import MenuIcon from '@mui/icons-material/Menu';
 import ContentCopy from '@mui/icons-material/ContentCopy';
+import CheckIcon from '@mui/icons-material/Check';
 import { Moon, Sun } from '@phosphor-icons/react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from "../../contexts/AuthContext";
@@ -12,6 +13,8 @@ import { useThemeMode } from "../../contexts/ThemeContext";
 import { useUiFeedback } from "../../hooks/useUiFeedback";
 import { useHeaderControls } from "../../contexts/HeaderControlsContext";
 import { Avatar } from '../components/management';
+import { getAvailableOrganizations } from '../../services/authService';
+import type { AvailableOrganization } from '../../types/region';
 
 interface AppBarProps {
   open: boolean;
@@ -21,16 +24,62 @@ interface AppBarProps {
 }
 
 const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile = false }) => {
-  const { logout, user, tenant, token } = useAuth();
+  const { logout, user, tenant, token, switchOrganization } = useAuth();
   const [auth] = useState(true);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [tenantAnchor, setTenantAnchor] = useState<null | HTMLElement>(null);
+  const [orgMenuAnchor, setOrgMenuAnchor] = useState<null | HTMLElement>(null);
+  const [availableOrganizations, setAvailableOrganizations] = useState<AvailableOrganization[]>([]);
+  const [isSwitchingOrganization, setIsSwitchingOrganization] = useState(false);
   const { mode, toggleTheme } = useThemeMode();
   const colors = mode === "dark" ? darkColorConfigs : lightColorConfigs;
   const navigate = useNavigate();
   const ui = useUiFeedback();
   const isDev = import.meta.env.DEV;
   const { controls } = useHeaderControls();
+
+  const isRegionalMaster = user?.profileType === ProfileType.REGIONAL_MASTER;
+
+  useEffect(() => {
+    if (!isRegionalMaster) {
+      setAvailableOrganizations([]);
+      return;
+    }
+    let isMounted = true;
+    getAvailableOrganizations()
+      .then((orgs) => {
+        if (isMounted) setAvailableOrganizations(orgs);
+      })
+      .catch(() => {
+        if (isMounted) setAvailableOrganizations([]);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [isRegionalMaster]);
+
+  const canSwitchOrganization = isRegionalMaster && availableOrganizations.length > 1;
+
+  const handleOrgMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
+    setOrgMenuAnchor(event.currentTarget);
+  };
+
+  const handleOrgMenuClose = () => {
+    setOrgMenuAnchor(null);
+  };
+
+  const handleSwitchOrganization = async (organizationId: string) => {
+    handleOrgMenuClose();
+    if (organizationId === tenant?.organizationId) return;
+    setIsSwitchingOrganization(true);
+    try {
+      await switchOrganization(organizationId);
+      window.location.reload();
+    } catch {
+      ui.error('Não foi possível trocar de organização.');
+      setIsSwitchingOrganization(false);
+    }
+  };
 
   const handleLogout = () => {
     logout();
@@ -63,6 +112,8 @@ const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile
         return 'Administrador'
       case ProfileType.BROKER:
         return 'Corretor'
+      case ProfileType.REGIONAL_MASTER:
+        return 'Master Regional'
       default:
         return 'Usuário'
     }
@@ -136,8 +187,9 @@ const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile
             <>
               <Box
                 component="button"
-                onClick={(e: React.MouseEvent<HTMLElement>) => setTenantAnchor(e.currentTarget)}
-                aria-label={`Organização: ${tenant.organizationName}`}
+                onClick={canSwitchOrganization ? handleOrgMenuOpen : (e: React.MouseEvent<HTMLElement>) => setTenantAnchor(e.currentTarget)}
+                aria-label={`Organização: ${tenant.organizationName}${canSwitchOrganization ? ' (clique para trocar)' : ''}`}
+                disabled={isSwitchingOrganization}
                 sx={{
                   display: 'flex',
                   alignItems: 'center',
@@ -162,32 +214,45 @@ const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile
                     .join('')}
                 </Typography>
               </Box>
-              <Popover
-                open={Boolean(tenantAnchor)}
-                anchorEl={tenantAnchor}
-                onClose={() => setTenantAnchor(null)}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-              >
-                <Box sx={{ p: 2, maxWidth: 260 }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 600, lineHeight: 1.2 }}>
-                    {tenant.organizationName}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                    {tenant.organizationSlug}
-                  </Typography>
-                </Box>
-              </Popover>
+              {!canSwitchOrganization && (
+                <Popover
+                  open={Boolean(tenantAnchor)}
+                  anchorEl={tenantAnchor}
+                  onClose={() => setTenantAnchor(null)}
+                  anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                  transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                >
+                  <Box sx={{ p: 2, maxWidth: 260 }}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 600, lineHeight: 1.2 }}>
+                      {tenant.organizationName}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                      {tenant.organizationSlug}
+                    </Typography>
+                  </Box>
+                </Popover>
+              )}
             </>
           ) : tenant && (
-            <Box sx={{
-              textAlign: 'right',
-              mr: 1,
-              maxWidth: 220,
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis'
-            }}>
+            <Box
+              component={canSwitchOrganization ? 'button' : 'div'}
+              onClick={canSwitchOrganization ? handleOrgMenuOpen : undefined}
+              aria-label={canSwitchOrganization ? `Organização: ${tenant.organizationName} (clique para trocar)` : undefined}
+              disabled={canSwitchOrganization ? isSwitchingOrganization : undefined}
+              sx={{
+                textAlign: 'right',
+                mr: 1,
+                maxWidth: 220,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                background: 'transparent',
+                border: 'none',
+                color: 'inherit',
+                fontFamily: 'inherit',
+                cursor: canSwitchOrganization ? 'pointer' : 'default',
+              }}
+            >
               <Typography variant="subtitle2" sx={{ fontWeight: 600, lineHeight: 1.2 }}>
                 {tenant.organizationName}
               </Typography>
@@ -195,6 +260,38 @@ const Topbar: React.FC<AppBarProps> = ({ open, toggleDrawer, pageTitle, isMobile
                 {tenant.organizationSlug}
               </Typography>
             </Box>
+          )}
+          {canSwitchOrganization && (
+            <Menu
+              anchorEl={orgMenuAnchor}
+              open={Boolean(orgMenuAnchor)}
+              onClose={handleOrgMenuClose}
+              anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+              transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+            >
+              <MenuItem disabled sx={{ opacity: '1 !important' }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                  Trocar organização
+                </Typography>
+              </MenuItem>
+              <Divider />
+              {availableOrganizations.map((org) => (
+                <MenuItem
+                  key={org.id}
+                  selected={org.isCurrent}
+                  onClick={() => handleSwitchOrganization(org.id)}
+                >
+                  {org.isCurrent && (
+                    <ListItemIcon>
+                      <CheckIcon fontSize="small" />
+                    </ListItemIcon>
+                  )}
+                  <Typography variant="body2" sx={{ fontWeight: org.isCurrent ? 600 : 400 }}>
+                    {org.name}
+                  </Typography>
+                </MenuItem>
+              ))}
+            </Menu>
           )}
           {/* Theme toggle */}
           <Tooltip title={mode === "dark" ? "Ativar modo claro" : "Ativar modo escuro"} placement="bottom">
