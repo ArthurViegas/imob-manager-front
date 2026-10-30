@@ -29,9 +29,8 @@ import {
 import { useBrokerDashboard } from '../../../hooks/useBrokerDashboard'
 import { useFunnelRelationshipAnalytics } from '../../../hooks/useFunnelRelationshipAnalytics'
 import { formatBRL, formatPercent } from '../../common/helpers'
-import { useHeaderControls } from '../../../contexts/HeaderControlsContext'
+import { useSetHeaderControls } from '../../../contexts/HeaderControlsContext'
 import { useThemeMode } from '../../../contexts/ThemeContext'
-import { useBreakpoint } from '../../../hooks/useBreakpoint'
 
 dayjs.locale('pt-br')
 
@@ -63,9 +62,8 @@ const BrokerDashboardV1: React.FC = () => {
   const [filters, setFilters] = useState(createDefaultAnalyticsDashboardFilters)
   const { data, loading, error, refresh } = useBrokerDashboard(filters)
   const { data: funnelRelationships, loading: funnelRelationshipsLoading, refresh: refreshFunnelRelationships } = useFunnelRelationshipAnalytics(filters)
-  const { setControls } = useHeaderControls()
+  const setControls = useSetHeaderControls()
   const { mode } = useThemeMode()
-  const { isMobile } = useBreakpoint()
   const navigate = useNavigate()
   const isDark = mode === 'dark'
 
@@ -261,6 +259,7 @@ const BrokerDashboardV1: React.FC = () => {
               stageColors={BROKER_FUNNEL_STAGE_COLORS}
               showSummary
               funnelSummary={funnelSummary}
+              cacheUpdatedAt={data?.leadFunnelCache?.updatedAt}
             />
           </DashboardSection>
         </Col>

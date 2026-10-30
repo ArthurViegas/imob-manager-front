@@ -1,6 +1,6 @@
 import React from 'react'
 import { theme, Button } from 'antd'
-import { TrendUp, TrendDown, ChartLine, CurrencyDollar, Target, Clock, ArrowRight } from '@phosphor-icons/react'
+import { ChartLine, CurrencyDollar, Target, Clock, ArrowRight } from '@phosphor-icons/react'
 import { formatBRL, formatPercent } from '../../common/helpers'
 
 export interface CommercialPerformanceProps {

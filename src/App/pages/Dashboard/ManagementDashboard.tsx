@@ -26,9 +26,7 @@ import {
 import { useManagementDashboard } from '../../../hooks/useManagementDashboard'
 import { useFunnelRelationshipAnalytics } from '../../../hooks/useFunnelRelationshipAnalytics'
 import { formatBRL, formatPercent } from '../../common/helpers'
-import type { BrokerRanking, CategoryDistribution } from '../../../services/dashboardService'
-import { useHeaderControls } from '../../../contexts/HeaderControlsContext'
-import { useBreakpoint } from '../../../hooks/useBreakpoint'
+import { useSetHeaderControls } from '../../../contexts/HeaderControlsContext'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
 import { getBrokers } from '../../../services/userService'
@@ -67,8 +65,7 @@ const ManagementDashboard: React.FC = () => {
   const [brokerOptionsLoading, setBrokerOptionsLoading] = useState(false)
   const { data, loading, error, refresh } = useManagementDashboard(filters)
   const { data: funnelRelationships, loading: funnelRelationshipsLoading, refresh: refreshFunnelRelationships } = useFunnelRelationshipAnalytics(filters)
-  const { setControls } = useHeaderControls()
-  const { isMobile } = useBreakpoint()
+  const setControls = useSetHeaderControls()
 
   const refreshAll = useCallback(() => {
     refresh()
@@ -242,7 +239,13 @@ const ManagementDashboard: React.FC = () => {
             isEmpty={!loading && !corporateFunnel?.length}
             emptyText="Nenhum dado de funil disponível."
           >
-            <DashboardFunnel stages={corporateFunnel ?? []} stageColors={CORPORATE_FUNNEL_STAGE_COLORS} showSummary funnelSummary={data?.funnelSummary} />
+            <DashboardFunnel
+              stages={corporateFunnel ?? []}
+              stageColors={CORPORATE_FUNNEL_STAGE_COLORS}
+              showSummary
+              funnelSummary={data?.funnelSummary}
+              cacheUpdatedAt={data?.corporateFunnelCache?.updatedAt}
+            />
           </DashboardSection>
         </Col>
         <Col xs={24} md={10}>

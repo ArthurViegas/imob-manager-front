@@ -1,8 +1,11 @@
 import React, { useMemo } from 'react'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Area, AreaChart, Label } from 'recharts'
+import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Area, AreaChart, LabelList } from 'recharts'
 import { theme, Button, Select } from 'antd'
 import type { TrendData } from '../../../services/dashboardService'
 import { ArrowRight } from '@phosphor-icons/react'
+
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value)
 
 export interface DashboardTrendChartProps {
   data: TrendData[]
@@ -34,13 +37,14 @@ const DashboardTrendChart: React.FC<DashboardTrendChartProps> = ({
   const accent = color ?? token.colorPrimary
 
   const chartData = useMemo(
-    () => data.map((point) => ({ label: point.label || point.period, value: point.value })),
+    () => data.map((point) => ({
+      label: point.label || point.period,
+      value: isFiniteNumber(point.value) ? point.value : null,
+    })),
     [data]
   )
 
   const formatValue = valueFormatter ?? ((value: number) => `${value}`)
-  const safeValue = (value: unknown): value is number =>
-    typeof value === 'number' && Number.isFinite(value)
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -73,7 +77,7 @@ const DashboardTrendChart: React.FC<DashboardTrendChartProps> = ({
           <YAxis
             width={80}
             tick={{ fontSize: 11, fill: token.colorTextSecondary }}
-            tickFormatter={(val: number) => (val != null ? formatValue(val) : '')}
+            tickFormatter={(value: unknown) => (isFiniteNumber(value) ? formatValue(value) : '')}
           />
           <Tooltip
             content={({ active, payload, label }) => {
@@ -89,7 +93,9 @@ const DashboardTrendChart: React.FC<DashboardTrendChartProps> = ({
                     }}
                   >
                     <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>{label}</div>
-                    <div style={{ fontSize: 12 }}>{formatValue(payload[0].value)}</div>
+                    <div style={{ fontSize: 12 }}>
+                      {isFiniteNumber(payload[0].value) ? formatValue(payload[0].value) : '--'}
+                    </div>
                   </div>
                 )
               }
@@ -104,26 +110,18 @@ const DashboardTrendChart: React.FC<DashboardTrendChartProps> = ({
             fill={`url(#colorGradient-${accent.replace('#', '')})`}
             dot={{ fill: accent, strokeWidth: 2, r: 3 }}
             activeDot={{ r: 5 }}
+            connectNulls
           >
-                {showLabels && chartData.filter((entry) => safeValue(entry.value)).map((entry, index) => (
-                  <Label
-                key={`label-${index}`}
+            {showLabels && (
+              <LabelList
+                dataKey="value"
                 position="top"
-                value={formatValue(entry.value)}
-                content={({ x, y, value }) => (
-                  <text
-                    x={x as number}
-                    y={typeof y === 'number' && Number.isFinite(y) ? y - 8 : 0}
-                    textAnchor="middle"
-                    fontSize={11}
-                    fontWeight={600}
-                    fill={token.colorText}
-                  >
-                    {value}
-                  </text>
+                formatter={(value: React.ReactNode) => (
+                  isFiniteNumber(value) ? formatValue(value) : ''
                 )}
+                style={{ fontSize: 11, fontWeight: 600, fill: token.colorText }}
               />
-            ))}
+            )}
           </Area>
         </AreaChart>
       </ResponsiveContainer>
