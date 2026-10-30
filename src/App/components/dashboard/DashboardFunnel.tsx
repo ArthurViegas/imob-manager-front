@@ -13,12 +13,16 @@ export interface DashboardFunnelProps {
   height?: number
   showSummary?: boolean
   funnelSummary?: FunnelSummary
+  cacheUpdatedAt?: string
 }
 
-// Trapezoid funnel visualization with legend on left and funnel on right.
-// Each stage is narrower than the previous (true funnel shape).
-// Optional summary cards at bottom for overall conversion, average time, total sales.
-const normalizeStageLabel = (label: string): string => {
+// Inverted pyramid visualization with cumulative milestone totals. The width
+// follows the configured stage position, not the value, so the visual language
+// remains stable even when cumulative totals do not decrease perfectly.
+const normalizeStageLabel = (label: string, requiredStageTypeCode?: string): string => {
+  if (requiredStageTypeCode === 'LEAD_ENTRY') return 'Novo Lead'
+  if (requiredStageTypeCode === 'LEAD_ACCEPTED') return 'Lead Aceito'
+
   const spacedLabel = label
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/[_-]+/g, ' ')
@@ -26,14 +30,22 @@ const normalizeStageLabel = (label: string): string => {
   return toTitleCase(spacedLabel)
 }
 
-const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, stageColors, height = 200, showSummary = false, funnelSummary }) => {
+const DashboardFunnel: React.FC<DashboardFunnelProps> = ({
+  stages,
+  stageLabels,
+  stageColors,
+  height = 200,
+  showSummary = false,
+  funnelSummary,
+  cacheUpdatedAt,
+}) => {
   const { token } = theme.useToken()
   const { mode } = useThemeMode()
   const isDark = mode === 'dark'
   const { isMobile } = useBreakpoint()
 
   const funnelLevels = stages.map((stage, index) => ({
-    label: normalizeStageLabel(stageLabels?.[stage.stage] ?? stage.stage),
+    label: normalizeStageLabel(stageLabels?.[stage.stage] ?? stage.stage, stage.requiredStageTypeCode),
     count: stage.count,
     noResponseCount: stage.noResponseCount ?? 0,
     stoppedRespondingCount: stage.stoppedRespondingCount ?? 0,
@@ -56,6 +68,14 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {cacheUpdatedAt && (
+        <div style={{ color: token.colorTextSecondary, fontSize: 11 }}>
+          Dados dos totais atualizados às {new Date(cacheUpdatedAt).toLocaleTimeString('pt-BR', {
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+        </div>
+      )}
       {/* Funnel body with legend and visualization */}
       <div
         style={{
@@ -107,7 +127,8 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
           ))}
         </div>
 
-        {/* Trapezoid Funnel */}
+        {/* Inverted pyramid: each bar is a cumulative total, with width based
+            on its position rather than on the count. */}
         <div
           style={{
             width: '100%',
@@ -122,7 +143,6 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
           }}
         >
           {funnelLevels.map((level, index) => {
-            // Calculate width: wider at bottom, narrower at top
             const progress = index / Math.max(funnelLevels.length - 1, 1)
             const width = isMobile
               ? `${100 - (100 - (minFunnelWidth / maxFunnelWidth) * 100) * progress}%`
@@ -207,6 +227,20 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
                       title={`${level.stoppedRespondingCount} pararam de responder`}
                     >
                       {level.stoppedRespondingCount}
+                    </div>
+                  )}
+                  {level.count === 0 && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: '100%',
+                        fontSize: 16,
+                        fontWeight: 700,
+                      }}
+                    >
+                      0
                     </div>
                   )}
                 </div>

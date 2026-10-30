@@ -147,6 +147,11 @@ export interface FunnelSummary {
   completedSalesCount: number
 }
 
+export interface FunnelCacheMetadata {
+  updatedAt: string
+  incremental: boolean
+}
+
 export interface CategoryDistribution {
   category: string
   count: number
@@ -163,6 +168,7 @@ export interface ManagementDashboard {
   kpIs: DashboardKPI
   pipeline: DashboardPipeline
   corporateFunnel: FunnelStage[]
+  corporateFunnelCache?: FunnelCacheMetadata
   funnelSummary: FunnelSummary
   leadSourceDistribution: CategoryDistribution[]
   brokerRanking: BrokerRanking[]
@@ -187,10 +193,12 @@ const buildManagementQueryString = (params: ManagementDashboardFilters = {}) => 
 }
 
 export const getManagementDashboard = async (
-  params: ManagementDashboardFilters = {}
+  params: ManagementDashboardFilters = {},
+  forceRefresh = false,
 ): Promise<ManagementDashboard> => {
   const qs = buildManagementQueryString(params)
-  const { data } = await api.get<ManagementDashboard>(`/dashboard/management?${qs}`)
+  const suffix = forceRefresh ? `${qs ? '&' : ''}forceRefresh=true` : ''
+  const { data } = await api.get<ManagementDashboard>(`/dashboard/management?${qs}${suffix}`)
   return data
 }
 
@@ -239,6 +247,7 @@ export interface RecentSale {
 export interface BrokerDashboard {
   kpIs: BrokerKPI
   leadFunnel: FunnelStage[]
+  leadFunnelCache?: FunnelCacheMetadata
   funnelSummary: FunnelSummary
   performance: BrokerPerformance
   leadSourceDistribution: CategoryDistribution[]
@@ -248,10 +257,12 @@ export interface BrokerDashboard {
 }
 
 export const getBrokerDashboard = async (
-  params: ManagementDashboardFilters = {}
+  params: ManagementDashboardFilters = {},
+  forceRefresh = false,
 ): Promise<BrokerDashboard> => {
   const qs = buildManagementQueryString(params)
-  const { data } = await api.get<BrokerDashboard>(`/dashboard/broker?${qs}`)
+  const suffix = forceRefresh ? `${qs ? '&' : ''}forceRefresh=true` : ''
+  const { data } = await api.get<BrokerDashboard>(`/dashboard/broker?${qs}${suffix}`)
   return data
 }
 
