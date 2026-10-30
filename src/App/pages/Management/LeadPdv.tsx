@@ -66,7 +66,7 @@ const LeadPdv: React.FC = () => {
       ])
       setLeads(leadData)
       setBusinessStatuses(businessStatusData)
-      setBrokers(brokerData.filter((broker) => broker.profileType === ProfileType.BROKER || broker.profileType === ProfileType.ADMIN))
+      setBrokers(brokerData.filter((broker) => broker.profileType === ProfileType.BROKER || (broker.profileType === ProfileType.ADMIN || broker.profileType === ProfileType.REGIONAL_MASTER)))
       setTags(tagData)
     } catch {
       ui.error('Erro ao carregar os leads em análise')

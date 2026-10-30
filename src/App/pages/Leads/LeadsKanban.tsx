@@ -183,7 +183,7 @@ const LeadsKanban: React.FC = () => {
     setBrokerFilter(
       stored && 'brokerFilter' in stored
         ? (stored.brokerFilter ?? null)
-        : user.profileType === ProfileType.ADMIN
+        : (user?.profileType === ProfileType.ADMIN || user?.profileType === ProfileType.REGIONAL_MASTER)
           ? user.id
           : null,
     )

@@ -131,9 +131,6 @@ const ManagementDashboard: React.FC = () => {
   const trends = data?.trends
   const brokerRanking = data?.brokerRanking ?? []
 
-  // Calculate leads accepted from funnel data (LEAD_ACCEPTED stage)
-  const leadsAccepted = corporateFunnel?.find((s) => s.requiredStageTypeCode === 'LEAD_ACCEPTED')?.count ?? 0
-
   // Transform lead source distribution for donut chart
   const leadSourceChartData = useMemo(() => {
     if (!leadSourceDistribution?.length) return []
@@ -162,9 +159,9 @@ const ManagementDashboard: React.FC = () => {
       <DashboardMetricGrid>
         <DashboardMetricCard
           title="Leads Recebidos"
-          value={kpis?.leadsThisMonth ?? 0}
+          value={kpis?.leadsReceivedThisMonth ?? kpis?.leadsThisMonth ?? 0}
           subtitle="Mês Atual"
-          secondaryMetric={`${kpis?.leadsToday ?? 0} hoje`}
+          secondaryMetric={`${kpis?.leadsReceivedToday ?? kpis?.leadsToday ?? 0} hoje`}
           icon={<UsersThree size={18} weight="bold" />}
           color="#60A5FA"
           sparklineData={sparklineData}
@@ -172,7 +169,7 @@ const ManagementDashboard: React.FC = () => {
         />
         <DashboardMetricCard
           title="Leads Aceitos"
-          value={leadsAccepted}
+          value={kpis?.leadsAccepted ?? 0}
           subtitle="Mês Atual"
           icon={<Target size={18} weight="bold" />}
           color="#4ADE80"

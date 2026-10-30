@@ -156,7 +156,7 @@ const CampaignDashboardPage: React.FC = () => {
         onPendingFiltersChange={setPendingFilters}
         integrationOptions={integrationOptions}
         brokerOptions={brokerOptions}
-        showBrokerFilter={user.profileType === ProfileType.ADMIN}
+        showBrokerFilter={(user?.profileType === ProfileType.ADMIN || user?.profileType === ProfileType.REGIONAL_MASTER)}
       />
 
       {data && (

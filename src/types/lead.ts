@@ -206,6 +206,6 @@ export const LEAD_STATUS_COLORS: Record<LeadStatus, string> = {
 export function canViewLeadContact(lead: Pick<Lead, 'acceptedAt' | 'assignedBrokerId' | 'contactInfoRestricted'>, user?: User | null): boolean {
   if (lead.contactInfoRestricted) return false
   if (!user) return false
-  if (user.profileType === ProfileType.ADMIN) return true
+  if ((user?.profileType === ProfileType.ADMIN || user?.profileType === ProfileType.REGIONAL_MASTER)) return true
   return !!lead.acceptedAt && !!lead.assignedBrokerId && lead.assignedBrokerId === user.id
 }

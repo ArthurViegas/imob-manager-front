@@ -228,14 +228,14 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
         }
       >
         {brokers
-          .filter((broker) => ((broker.profileType === ProfileType.BROKER || broker.profileType === ProfileType.ADMIN) && broker.status) || (!isCreate && broker.id === draftBrokerId))
+          .filter((broker) => ((broker.profileType === ProfileType.BROKER || (broker.profileType === ProfileType.ADMIN || broker.profileType === ProfileType.REGIONAL_MASTER)) && broker.status) || (!isCreate && broker.id === draftBrokerId))
           .map((broker) => (
             <Select.Option
               key={broker.id}
               value={broker.id}
-              label={`${broker.name} · ${broker.profileType === ProfileType.ADMIN ? 'Administrador' : 'Corretor'}`}
+              label={`${broker.name} · ${(broker.profileType === ProfileType.ADMIN || broker.profileType === ProfileType.REGIONAL_MASTER) ? 'Administrador' : 'Corretor'}`}
             >
-              {broker.name} · {broker.profileType === ProfileType.ADMIN ? 'Administrador' : 'Corretor'}
+              {broker.name} · {(broker.profileType === ProfileType.ADMIN || broker.profileType === ProfileType.REGIONAL_MASTER) ? 'Administrador' : 'Corretor'}
             </Select.Option>
           ))}
       </Select>
