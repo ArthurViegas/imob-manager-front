@@ -8,6 +8,7 @@ import {
   Target,
   ArrowsClockwise,
   Info,
+  ClockCounterClockwise,
 } from '@phosphor-icons/react'
 import {
   AnalyticsDashboardFilters,
@@ -173,6 +174,15 @@ const ManagementDashboard: React.FC = () => {
           subtitle="Mês Atual"
           icon={<Target size={18} weight="bold" />}
           color="#4ADE80"
+          sparklineData={sparklineData}
+          loading={loading}
+        />
+        <DashboardMetricCard
+          title="Leads Expirados"
+          value={kpis?.leadsExpired ?? 0}
+          subtitle="Mês Atual"
+          icon={<ClockCounterClockwise size={18} weight="bold" />}
+          color="#F59E0B"
           sparklineData={sparklineData}
           loading={loading}
         />

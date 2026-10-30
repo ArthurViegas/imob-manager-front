@@ -6,7 +6,7 @@ import { MagnifyingGlass, Funnel, Plus, Tag as TagIcon, DotsThreeVertical } from
 import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_OPTIONS, canViewLeadContact, type LeadResponseStatus } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
-import { getLeads, moveLeadToStage, generateSaleFromLead, updateLead, updateLeadResponseStatus, acceptLead, rejectLead, setLeadTags, discardLead, type GenerateSaleDTO, type UpdateLeadResponseStatusPayload, type MoveLeadToStageVisitPayload, type MoveLeadToStageClosingPayload, type MoveLeadToStageQualificationPayload, type LeadDiscardReason } from '../../../services/leadService'
+import { getLeads, getExpiredLeads, moveLeadToStage, generateSaleFromLead, updateLead, updateLeadResponseStatus, acceptLead, rejectLead, setLeadTags, discardLead, type GenerateSaleDTO, type UpdateLeadResponseStatusPayload, type MoveLeadToStageVisitPayload, type MoveLeadToStageClosingPayload, type MoveLeadToStageQualificationPayload, type LeadDiscardReason, type ExpiredLeadCard as ExpiredLeadCardData } from '../../../services/leadService'
 import type { RequiredStageType } from '../../../types/requiredStageType'
 import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
@@ -61,6 +61,10 @@ const LeadsKanban: React.FC = () => {
   const { token } = theme.useToken()
   const isDark = mode === 'dark'
   const [leads, setLeads] = useState<Lead[]>([])
+  const [expiredLeads, setExpiredLeads] = useState<ExpiredLeadCardData[]>([])
+  const [expiredPage, setExpiredPage] = useState(1)
+  const [expiredTotal, setExpiredTotal] = useState(0)
+  const [expiredLoading, setExpiredLoading] = useState(false)
   const [loading, setLoading] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [sourceFilter, setSourceFilter] = useState<LeadSource | null>(null)
@@ -188,7 +192,12 @@ const LeadsKanban: React.FC = () => {
           : null,
     )
     setEntryPeriod(stored?.entryPeriod)
-    setResponseFilters(stored?.responseFilters ?? {})
+    const restoredResponseFilters = stored?.responseFilters ?? {}
+    setResponseFilters(
+      Object.fromEntries(
+        Object.entries(restoredResponseFilters).filter(([, value]) => value !== 'expired'),
+      ),
+    )
     setVisitFilter(stored?.visitFilter ?? 'all')
     setClosingFilter(stored?.closingFilter ?? 'all')
     setQualificationFilter(stored?.qualificationFilter ?? 'all')
@@ -377,6 +386,10 @@ const LeadsKanban: React.FC = () => {
 
     stages.forEach((stage) => {
       const responseFilter = responseFilters[stage.id] ?? 'all'
+      if (stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry) {
+        return
+      }
+
       if (responseFilter === 'noResponse') {
         grouped[stage.id] = (grouped[stage.id] ?? []).filter((lead) => Boolean(lead.responseStatus && lead.responseStatus !== 'NONE'))
       } else if (responseFilter === 'withResponse') {
@@ -426,6 +439,40 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
+  const loadExpiredLeads = async (
+    period: EntryPeriodFilter | undefined = entryPeriod,
+    page = expiredPage,
+  ) => {
+    setExpiredLoading(true)
+    try {
+      const result = await getExpiredLeads(page, 20, period)
+      setExpiredLeads(result.items)
+      setExpiredTotal(result.totalItems)
+    } catch {
+      ui.error('Erro ao carregar leads expirados')
+    } finally {
+      setExpiredLoading(false)
+    }
+  }
+
+  const handleResponseFilterChange = (stageId: string, value: ResponseFilter) => {
+    setResponseFilters((previous) => ({ ...previous, [stageId]: value }))
+
+    if (value === 'expired') {
+      setExpiredPage(1)
+      void loadExpiredLeads(entryPeriod, 1)
+    } else if (responseFilters[stageId] === 'expired') {
+      setExpiredLeads([])
+      setExpiredTotal(0)
+      setExpiredPage(1)
+    }
+  }
+
+  const handleExpiredPageChange = (page: number) => {
+    setExpiredPage(page)
+    void loadExpiredLeads(entryPeriod, page)
+  }
+
   const handleEntryPeriodChange = (dates: [Dayjs | null, Dayjs | null] | null) => {
     if (dates?.[0] && dates[1]) {
       const period = {
@@ -434,11 +481,19 @@ const LeadsKanban: React.FC = () => {
       }
       setEntryPeriod(period)
       void loadLeads(period)
+      if (responseFilters[stages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id ?? ''] === 'expired') {
+        setExpiredPage(1)
+        void loadExpiredLeads(period, 1)
+      }
       return
     }
 
     setEntryPeriod(undefined)
     void loadLeads({})
+    if (responseFilters[stages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id ?? ''] === 'expired') {
+      setExpiredPage(1)
+      void loadExpiredLeads({}, 1)
+    }
   }
 
   const handleClearFilters = () => {
@@ -446,6 +501,9 @@ const LeadsKanban: React.FC = () => {
     setSourceFilter(null)
     setBrokerFilter(null)
     setEntryPeriod(undefined)
+    setExpiredLeads([])
+    setExpiredTotal(0)
+    setExpiredPage(1)
     void loadLeads({})
   }
 
@@ -1425,7 +1483,24 @@ const LeadsKanban: React.FC = () => {
               onQuickTagsChange={handleQuickTagsChange}
               isAdmin={user?.profileType === ProfileType.ADMIN}
               responseFilter={responseFilters[stage.id] ?? 'all'}
-              onResponseFilterChange={(value) => setResponseFilters((prev) => ({ ...prev, [stage.id]: value }))}
+              onResponseFilterChange={(value) => handleResponseFilterChange(stage.id, value)}
+              expiredLeads={
+                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
+                  ? expiredLeads
+                  : undefined
+              }
+              expiredLeadCount={
+                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
+                  ? expiredTotal
+                  : undefined
+              }
+              showExpiredFilter={
+                user?.profileType === ProfileType.BROKER &&
+                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
+              }
+              expiredLoading={expiredLoading}
+              expiredPage={expiredPage}
+              onExpiredPageChange={handleExpiredPageChange}
               onMarkResponse={handleMarkResponse}
               onReactivateResponse={handleReactivateResponse}
               onAbandonLead={setAbandonModalLead}
@@ -1489,7 +1564,7 @@ const LeadsKanban: React.FC = () => {
               onQuickTagsChange={handleQuickTagsChange}
               isAdmin={user?.profileType === ProfileType.ADMIN}
               responseFilter={responseFilters[orphanStage.id] ?? 'all'}
-              onResponseFilterChange={(value) => setResponseFilters((prev) => ({ ...prev, [orphanStage.id]: value }))}
+              onResponseFilterChange={(value) => handleResponseFilterChange(orphanStage.id, value)}
               onMarkResponse={handleMarkResponse}
               onReactivateResponse={handleReactivateResponse}
               onAbandonLead={setAbandonModalLead}

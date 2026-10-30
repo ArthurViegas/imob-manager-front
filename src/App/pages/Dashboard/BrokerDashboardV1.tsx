@@ -10,6 +10,7 @@ import {
   TrendUp,
   ArrowRight,
   Info,
+  ClockCounterClockwise,
 } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
@@ -179,6 +180,15 @@ const BrokerDashboardV1: React.FC = () => {
           secondaryMetric={kpis ? formatPercent(kpis.acceptanceRate, 1) : '0%'}
           icon={<Target size={18} weight="bold" />}
           color="#4ADE80"
+          sparklineData={sparklineData}
+          loading={loading}
+        />
+        <DashboardMetricCard
+          title="Leads Expirados"
+          value={kpis?.leadsExpired ?? 0}
+          subtitle="Mês Atual"
+          icon={<ClockCounterClockwise size={18} weight="bold" />}
+          color="#F59E0B"
           sparklineData={sparklineData}
           loading={loading}
         />

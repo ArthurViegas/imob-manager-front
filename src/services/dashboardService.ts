@@ -79,6 +79,10 @@ export const getBrokerOverview = async (params: DashboardFilters = {}): Promise<
 export interface DashboardKPI {
   leadsToday: number
   leadsThisMonth: number
+  leadsReceivedToday: number
+  leadsReceivedThisMonth: number
+  leadsAccepted: number
+  leadsExpired: number
   salesThisMonth: number
   vgvThisMonth: number
   commissionGenerated: number
@@ -195,6 +199,7 @@ export interface BrokerKPI {
   leadsReceivedThisMonth: number
   leadsReceivedToday: number
   leadsAccepted: number
+  leadsExpired: number
   acceptanceRate: number
   salesThisMonth: number
   monthlyGoalPercentage: number
