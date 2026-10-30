@@ -8,8 +8,6 @@
 import React from 'react'
 import { Card, Empty, Skeleton, theme } from 'antd'
 import {
-  LineChart,
-  Line,
   BarChart,
   Bar,
   XAxis,

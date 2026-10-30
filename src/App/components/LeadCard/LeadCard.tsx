@@ -1,9 +1,9 @@
 import React, { memo, useEffect, useMemo, useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Phone, Envelope, Calendar, User, Lock, Check, X, Tag as TagIcon, Copy } from '@phosphor-icons/react'
+import { Phone, Envelope, Calendar, User, Lock, Check, X, Tag as TagIcon, Copy, DotsThreeVertical } from '@phosphor-icons/react'
 import { Lead, LeadSource, LeadStatus, getLeadSourceLabel } from '../../../types/lead'
-import { Spin, theme } from 'antd'
+import { Dropdown, Spin, theme } from 'antd'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
@@ -11,7 +11,10 @@ import 'dayjs/locale/pt-br'
 import LeadAcceptanceCountdown from '../LeadCountdown/LeadAcceptanceCountdown'
 import { formatPhoneNumber } from '../../common/helpers'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
+import { getLeadOriginLabel } from '../../../constants/leadConstants'
 import LeadTagsDisplay from '../LeadTags/LeadTagsDisplay'
+import LeadTagsQuickMenu from '../LeadTags/LeadTagsQuickMenu'
+import type { Tag } from '../../../types/tag'
 
 dayjs.extend(relativeTime)
 dayjs.locale('pt-br')
@@ -32,9 +35,15 @@ interface LeadCardProps {
   isRejectingLead?: boolean
   isAwaitingAcceptance?: boolean
   onEditTags?: (lead: Lead) => void
+  availableTags?: Tag[]
+  onQuickTagsChange?: (lead: Lead, tagIds: string[]) => void
+  onMarkResponse?: (lead: Lead) => void
+  onReactivateResponse?: (lead: Lead) => void
+  onAbandonLead?: (lead: Lead) => void
+  responseUpdating?: boolean
 }
 
-const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags }) => {
+const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags, availableTags = [], onQuickTagsChange, onMarkResponse, onReactivateResponse, onAbandonLead, responseUpdating = false }) => {
   const { token } = theme.useToken()
   const ui = useUiFeedback()
   const contactRestricted = lead.contactInfoRestricted === true
@@ -83,6 +92,20 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
   }
 
   const isConverted = lead.status === LeadStatus.InSalesProcess || lead.saleId !== null
+  const currentStageCode = lead.pipelineStage?.requiredStageType?.code
+  const responseStatusLabel = (
+    currentStageCode === REQUIRED_STAGE_CODES.LeadAccepted ||
+    currentStageCode === REQUIRED_STAGE_CODES.LeadEntry ||
+    currentStageCode === REQUIRED_STAGE_CODES.LeadNoResponse
+  )
+    ? 'Sem resposta'
+    : 'Parou de responder'
+  const responseActionAllowed =
+    currentStageCode !== REQUIRED_STAGE_CODES.LeadEntry &&
+    currentStageCode !== REQUIRED_STAGE_CODES.LeadNoResponse &&
+    (lead.status !== LeadStatus.AwaitingAcceptance || Boolean(lead.acceptedAt))
+  const canAbandonLead =
+    currentStageCode === REQUIRED_STAGE_CODES.LeadAccepted && !lead.saleId
   // Check if lead is in the COMPANY_SIGNED stage using the semantic flag from the backend
   const canGenerateSale = lead.pipelineStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.CompanySigned && !lead.saleId
   const isGeneratingSale = generatingSaleId === lead.id
@@ -290,7 +313,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
       onClick={() => onClick?.(lead)}
       className="lead-card"
     >
-      {(lead.tags && lead.tags.length > 0) || onEditTags ? (
+      {(lead.tags && lead.tags.length > 0) || onEditTags || onMarkResponse || onReactivateResponse ? (
         <div
           style={{
             display: 'flex',
@@ -300,8 +323,21 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
             marginBottom: '10px',
           }}
         >
-          <LeadTagsDisplay tags={lead.tags ?? []} />
-          {onEditTags && (
+          {onQuickTagsChange ? (
+            <LeadTagsQuickMenu
+              tags={availableTags}
+              selectedTagIds={lead.tags?.map((tag) => tag.id) ?? []}
+              onChange={(tagIds) => onQuickTagsChange(lead, tagIds)}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, width: '100%' }}>
+                <LeadTagsDisplay tags={lead.tags ?? []} />
+                <TagIcon size={16} weight="regular" style={{ flexShrink: 0 }} />
+              </div>
+            </LeadTagsQuickMenu>
+          ) : (
+            <LeadTagsDisplay tags={lead.tags ?? []} />
+          )}
+          {onEditTags && !onQuickTagsChange && (
             <button
               type="button"
               style={{ ...buttonStyle, flexShrink: 0 }}
@@ -315,6 +351,45 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
             >
               <TagIcon size={16} weight="regular" />
             </button>
+          )}
+          {(onMarkResponse && responseActionAllowed
+            || onReactivateResponse && (lead.responseStatus === 'STOPPED_RESPONDING' || lead.responseStatus === 'NO_RESPONSE')
+            || canAbandonLead) && (
+            <Dropdown
+              trigger={['click']}
+              placement="bottomRight"
+              menu={{
+                items: [
+                  ...(lead.responseStatus === 'STOPPED_RESPONDING' || lead.responseStatus === 'NO_RESPONSE'
+                    ? [{ key: 'reactivate', label: 'Reativar lead', disabled: responseUpdating }]
+                    : [{ key: 'response', label: responseStatusLabel, disabled: responseUpdating }]),
+                  ...(canAbandonLead
+                    ? [{ type: 'divider' as const }, { key: 'abandon', label: 'Abandonar lead', danger: true }]
+                    : []),
+                ],
+                onClick: (info) => {
+                  info.domEvent.stopPropagation()
+                  if (info.key === 'reactivate') {
+                    onReactivateResponse?.(lead)
+                  } else if (info.key === 'abandon') {
+                    onAbandonLead?.(lead)
+                  } else {
+                    onMarkResponse?.(lead)
+                  }
+                },
+              }}
+          >
+            <button
+              type="button"
+              style={{ ...buttonStyle, minWidth: 40, minHeight: 40, flexShrink: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              aria-label="Ações de resposta do lead"
+              title="Ações de resposta do lead"
+            >
+              <DotsThreeVertical size={18} weight="bold" />
+            </button>
+          </Dropdown>
           )}
         </div>
       ) : null}
@@ -365,7 +440,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
 
         <div style={{ ...metaRowStyle, marginTop: '4px', gap: '6px', flexWrap: 'wrap' }}>
           <span style={sourceBadgeStyle}>
-            {getLeadSourceLabel(lead)}
+            {getLeadOriginLabel(lead.leadOrigin) ?? getLeadSourceLabel(lead)}
           </span>
           {lead.leadRouletteName && (
             <span style={{
@@ -388,7 +463,11 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
           </div>
           {shouldShowCountdown && lead.expiresAt && (
             <div style={countdownWrapperStyle}>
-              <LeadAcceptanceCountdown expiresAt={lead.expiresAt} onExpiredChange={setCountdownExpired} />
+              <LeadAcceptanceCountdown
+                expiresAt={lead.expiresAt}
+                timerStartsAt={lead.acceptanceTimerStartsAt}
+                onExpiredChange={setCountdownExpired}
+              />
             </div>
           )}
         </div>

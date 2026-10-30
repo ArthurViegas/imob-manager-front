@@ -3,10 +3,10 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { Input, Select, Button, Modal, Spin, theme, Segmented, DatePicker, Dropdown, Tooltip, type MenuProps } from 'antd'
 import { MagnifyingGlass, Funnel, Plus, Tag as TagIcon, DotsThreeVertical } from '@phosphor-icons/react'
-import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_OPTIONS, canViewLeadContact } from '../../../types/lead'
+import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_OPTIONS, canViewLeadContact, type LeadResponseStatus } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
-import { getLeads, moveLeadToStage, generateSaleFromLead, updateLead, acceptLead, rejectLead, setLeadTags, type GenerateSaleDTO, type MoveLeadToStageNoResponsePayload, type MoveLeadToStageVisitPayload, type MoveLeadToStageClosingPayload, type MoveLeadToStageQualificationPayload } from '../../../services/leadService'
+import { getLeads, getExpiredLeads, moveLeadToStage, generateSaleFromLead, updateLead, updateLeadResponseStatus, acceptLead, rejectLead, setLeadTags, discardLead, type GenerateSaleDTO, type UpdateLeadResponseStatusPayload, type MoveLeadToStageVisitPayload, type MoveLeadToStageClosingPayload, type MoveLeadToStageQualificationPayload, type LeadDiscardReason, type ExpiredLeadCard as ExpiredLeadCardData } from '../../../services/leadService'
 import type { RequiredStageType } from '../../../types/requiredStageType'
 import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
@@ -17,12 +17,13 @@ import { getTags, createTag, updateTag, deleteTag } from '../../../services/tagS
 import type { Tag as TagModel } from '../../../types/tag'
 import { ProfileType, type User } from '../../../types/auth'
 import type { EntryPeriodFilter } from '../../../types/dateFilter'
-import KanbanColumn from '../../components/KanbanColumn/KanbanColumn'
+import KanbanColumn, { type ResponseFilter } from '../../components/KanbanColumn/KanbanColumn'
 import LeadCard from '../../components/LeadCard/LeadCard'
 import LeadFormModal from '../../components/modais/LeadFormModal'
 import LeadVisitModal, { type LeadVisitModalMode } from '../../components/modais/LeadVisitModal'
 import LeadQualificationModal from '../../components/modais/LeadQualificationModal'
 import LeadNoResponseModal from '../../components/modais/LeadNoResponseModal'
+import LeadAbandonModal from '../../components/modais/LeadAbandonModal'
 import LeadConversionModal from '../../components/modais/LeadConversionModal'
 import PipelineStageFormModal from '../../components/modais/PipelineStageFormModal'
 import LeadTagsModal from '../../components/modais/LeadTagsModal'
@@ -35,14 +36,37 @@ import { useBreakpoint } from '../../../hooks/useBreakpoint'
 import { downloadLeadsReport } from '../../../services/reportExportService'
 import KanbanToolbar from '../../components/KanbanToolbar/KanbanToolbar'
 
+const LEAD_KANBAN_FILTERS_VERSION = 1
+
+type PersistedLeadKanbanFilters = {
+  version: number
+  searchTerm: string
+  sourceFilter: LeadSource | null
+  brokerFilter: string | null
+  entryPeriod?: EntryPeriodFilter
+  responseFilters: Record<string, ResponseFilter>
+  visitFilter: 'all' | 'scheduled' | 'done'
+  closingFilter: 'all' | 'scheduled' | 'done'
+  qualificationFilter: 'all' | 'qualified' | 'notQualified'
+}
+
+const getLeadKanbanFiltersKey = (organizationId: string, userId: string) =>
+  `imob-manager:leads-kanban-filters:${organizationId}:${userId}`
+
 const LeadsKanban: React.FC = () => {
   const ui = useUiFeedback()
-  const { user } = useAuth()
+  const { user, tenant } = useAuth()
   const { mode } = useThemeMode()
   const { isMobile } = useBreakpoint()
   const { token } = theme.useToken()
   const isDark = mode === 'dark'
+  const isAdminEquivalent =
+    user?.profileType === ProfileType.ADMIN || user?.profileType === ProfileType.REGIONAL_MASTER
   const [leads, setLeads] = useState<Lead[]>([])
+  const [expiredLeads, setExpiredLeads] = useState<ExpiredLeadCardData[]>([])
+  const [expiredPage, setExpiredPage] = useState(1)
+  const [expiredTotal, setExpiredTotal] = useState(0)
+  const [expiredLoading, setExpiredLoading] = useState(false)
   const [loading, setLoading] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [sourceFilter, setSourceFilter] = useState<LeadSource | null>(null)
@@ -78,6 +102,12 @@ const LeadsKanban: React.FC = () => {
   const [savingLeadTags, setSavingLeadTags] = useState(false)
   const [tagManagementModalOpen, setTagManagementModalOpen] = useState(false)
   const [savingTag, setSavingTag] = useState(false)
+  const quickTagTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
+  const quickTagSnapshotsRef = useRef<Record<string, Lead['tags']>>({})
+
+  useEffect(() => () => {
+    Object.values(quickTagTimersRef.current).forEach(clearTimeout)
+  }, [])
   const [visitModalOpen, setVisitModalOpen] = useState(false)
   const [visitModalMode, setVisitModalMode] = useState<LeadVisitModalMode>('entry')
   const [visitModalLead, setVisitModalLead] = useState<Lead | null>(null)
@@ -94,10 +124,19 @@ const LeadsKanban: React.FC = () => {
   const [noResponseModalOpen, setNoResponseModalOpen] = useState(false)
   const [noResponseModalLead, setNoResponseModalLead] = useState<Lead | null>(null)
   const [savingNoResponse, setSavingNoResponse] = useState(false)
+  const [responseUpdatingLeadId, setResponseUpdatingLeadId] = useState<string | null>(null)
+  const [abandonModalLead, setAbandonModalLead] = useState<Lead | null>(null)
+  const [abandonSubmitting, setAbandonSubmitting] = useState(false)
+  const [noResponseStatus, setNoResponseStatus] = useState<Exclude<LeadResponseStatus, 'NONE'>>('NO_RESPONSE')
+  const [responseFilters, setResponseFilters] = useState<Record<string, ResponseFilter>>({})
   // Internal filters of activity columns: all | scheduled (pending) | done
   const [visitFilter, setVisitFilter] = useState<'all' | 'scheduled' | 'done'>('all')
   const [closingFilter, setClosingFilter] = useState<'all' | 'scheduled' | 'done'>('all')
   const [qualificationFilter, setQualificationFilter] = useState<'all' | 'qualified' | 'notQualified'>('all')
+  const filterScope = user && (tenant?.organizationId ?? user.organizationId)
+    ? `${tenant?.organizationId ?? user.organizationId}:${user.id}`
+    : null
+  const [restoredFilterScope, setRestoredFilterScope] = useState<string | null>(null)
 
   const hasActiveFilters =
     searchTerm.length > 0 || sourceFilter !== null || brokerFilter !== null || entryPeriod !== undefined
@@ -118,6 +157,95 @@ const LeadsKanban: React.FC = () => {
   leadsRef.current = leads
   const entryPeriodRef = useRef<EntryPeriodFilter | undefined>(entryPeriod)
   entryPeriodRef.current = entryPeriod
+
+  useEffect(() => {
+    if (!filterScope || !user) return
+
+    const organizationId = tenant?.organizationId ?? user.organizationId
+    if (!organizationId) return
+
+    const storageKey = getLeadKanbanFiltersKey(organizationId, user.id)
+    let stored: Partial<PersistedLeadKanbanFilters> | null = null
+
+    try {
+      const raw = localStorage.getItem(storageKey)
+      if (raw) {
+        const parsed: unknown = JSON.parse(raw)
+        if (
+          parsed &&
+          typeof parsed === 'object' &&
+          'version' in parsed &&
+          (parsed as { version?: unknown }).version === LEAD_KANBAN_FILTERS_VERSION
+        ) {
+          stored = parsed as Partial<PersistedLeadKanbanFilters>
+        }
+      }
+    } catch {
+      localStorage.removeItem(storageKey)
+    }
+
+    setSearchTerm(typeof stored?.searchTerm === 'string' ? stored.searchTerm : '')
+    setSourceFilter(stored?.sourceFilter ?? null)
+    setBrokerFilter(
+      stored && 'brokerFilter' in stored
+        ? (stored.brokerFilter ?? null)
+        : isAdminEquivalent
+          ? user.id
+          : null,
+    )
+    setEntryPeriod(stored?.entryPeriod)
+    const restoredResponseFilters = stored?.responseFilters ?? {}
+    setResponseFilters(
+      Object.fromEntries(
+        Object.entries(restoredResponseFilters).filter(([, value]) => value !== 'expired'),
+      ),
+    )
+    setVisitFilter(stored?.visitFilter ?? 'all')
+    setClosingFilter(stored?.closingFilter ?? 'all')
+    setQualificationFilter(stored?.qualificationFilter ?? 'all')
+    setRestoredFilterScope(filterScope)
+  }, [filterScope, isAdminEquivalent, tenant?.organizationId, user])
+
+  useEffect(() => {
+    if (!filterScope || restoredFilterScope !== filterScope || !user) return
+
+    const organizationId = tenant?.organizationId ?? user.organizationId
+    if (!organizationId) return
+
+    const persisted: PersistedLeadKanbanFilters = {
+      version: LEAD_KANBAN_FILTERS_VERSION,
+      searchTerm,
+      sourceFilter,
+      brokerFilter,
+      entryPeriod,
+      responseFilters,
+      visitFilter,
+      closingFilter,
+      qualificationFilter,
+    }
+
+    try {
+      localStorage.setItem(
+        getLeadKanbanFiltersKey(organizationId, user.id),
+        JSON.stringify(persisted),
+      )
+    } catch {
+      // Storage can be unavailable or full; filtering still works in memory.
+    }
+  }, [
+    brokerFilter,
+    closingFilter,
+    entryPeriod,
+    filterScope,
+    qualificationFilter,
+    restoredFilterScope,
+    responseFilters,
+    searchTerm,
+    sourceFilter,
+    tenant?.organizationId,
+    user,
+    visitFilter,
+  ])
 
   const filteredLeads = useMemo(() => {
     return leads.filter((lead) => {
@@ -258,6 +386,19 @@ const LeadsKanban: React.FC = () => {
       grouped[stageId].sort(byStageEntryDesc)
     })
 
+    stages.forEach((stage) => {
+      const responseFilter = responseFilters[stage.id] ?? 'all'
+      if (stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry) {
+        return
+      }
+
+      if (responseFilter === 'noResponse') {
+        grouped[stage.id] = (grouped[stage.id] ?? []).filter((lead) => Boolean(lead.responseStatus && lead.responseStatus !== 'NONE'))
+      } else if (responseFilter === 'withResponse') {
+        grouped[stage.id] = (grouped[stage.id] ?? []).filter((lead) => !lead.responseStatus || lead.responseStatus === 'NONE')
+      }
+    })
+
     if (visitFilter !== 'all' || closingFilter !== 'all' || qualificationFilter !== 'all') {
       stages.forEach((stage) => {
         const code = stage.requiredStageType?.code
@@ -286,7 +427,7 @@ const LeadsKanban: React.FC = () => {
     }
 
     return grouped
-  }, [filteredLeads, stages, orphanStage, visitFilter, closingFilter, qualificationFilter])
+  }, [filteredLeads, stages, orphanStage, visitFilter, closingFilter, qualificationFilter, responseFilters])
 
   const loadLeads = async (period: EntryPeriodFilter | undefined = entryPeriod) => {
     setLoading(true)
@@ -300,6 +441,40 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
+  const loadExpiredLeads = async (
+    period: EntryPeriodFilter | undefined = entryPeriod,
+    page = expiredPage,
+  ) => {
+    setExpiredLoading(true)
+    try {
+      const result = await getExpiredLeads(page, 20, period)
+      setExpiredLeads(result.items)
+      setExpiredTotal(result.totalItems)
+    } catch {
+      ui.error('Erro ao carregar leads expirados')
+    } finally {
+      setExpiredLoading(false)
+    }
+  }
+
+  const handleResponseFilterChange = (stageId: string, value: ResponseFilter) => {
+    setResponseFilters((previous) => ({ ...previous, [stageId]: value }))
+
+    if (value === 'expired') {
+      setExpiredPage(1)
+      void loadExpiredLeads(entryPeriod, 1)
+    } else if (responseFilters[stageId] === 'expired') {
+      setExpiredLeads([])
+      setExpiredTotal(0)
+      setExpiredPage(1)
+    }
+  }
+
+  const handleExpiredPageChange = (page: number) => {
+    setExpiredPage(page)
+    void loadExpiredLeads(entryPeriod, page)
+  }
+
   const handleEntryPeriodChange = (dates: [Dayjs | null, Dayjs | null] | null) => {
     if (dates?.[0] && dates[1]) {
       const period = {
@@ -308,11 +483,19 @@ const LeadsKanban: React.FC = () => {
       }
       setEntryPeriod(period)
       void loadLeads(period)
+      if (responseFilters[stages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id ?? ''] === 'expired') {
+        setExpiredPage(1)
+        void loadExpiredLeads(period, 1)
+      }
       return
     }
 
     setEntryPeriod(undefined)
     void loadLeads({})
+    if (responseFilters[stages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id ?? ''] === 'expired') {
+      setExpiredPage(1)
+      void loadExpiredLeads({}, 1)
+    }
   }
 
   const handleClearFilters = () => {
@@ -320,6 +503,9 @@ const LeadsKanban: React.FC = () => {
     setSourceFilter(null)
     setBrokerFilter(null)
     setEntryPeriod(undefined)
+    setExpiredLeads([])
+    setExpiredTotal(0)
+    setExpiredPage(1)
     void loadLeads({})
   }
 
@@ -499,7 +685,7 @@ const LeadsKanban: React.FC = () => {
     }
 
     // Prevent dragging assigned leads that haven't been accepted yet (unless admin)
-    const isAdmin = user?.profileType === ProfileType.ADMIN
+    const isAdmin = isAdminEquivalent
     if (
       !isAdmin &&
       activeLead.assignedBrokerId &&
@@ -523,12 +709,13 @@ const LeadsKanban: React.FC = () => {
       return
     }
 
-    // Entry-stage lock: leads in the LEAD_ENTRY stage can only move to the
-    // LEAD_ACCEPTED stage (they must be accepted first) - applies to every
-    // profile, including ADMIN.
+    // Entry-stage lock applies only to leads that have not been accepted.
+    // Manually created leads assigned to a broker are already accepted and
+    // may be moved normally even if their selected initial stage is LEAD_ENTRY.
     const currentStage = stages.find((s) => s.id === currentStageId)
     if (
       currentStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry &&
+      !activeLead.acceptedAt &&
       targetStage.requiredStageType?.code !== REQUIRED_STAGE_CODES.LeadAccepted
     ) {
       ui.error('Este lead precisa ser aceito antes de ser movido para outra etapa')
@@ -537,25 +724,14 @@ const LeadsKanban: React.FC = () => {
 
     // Analysis-stage gate: a lead cannot advance to a column positioned after
     // the LEAD_IN_ANALYSIS column without having entered it first
-    // (sentToAnalysisAt stamped). No-response and stopped-responding are
-    // early exits and do not require analysis first.
+    // (sentToAnalysisAt stamped).
     const analysisStage = stages.find((s) => s.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadInAnalysis)
     if (
-      targetStage.requiredStageType?.code !== REQUIRED_STAGE_CODES.LeadNoResponse &&
-      targetStage.requiredStageType?.code !== REQUIRED_STAGE_CODES.LeadStoppedResponding &&
       analysisStage &&
       targetStage.order > analysisStage.order &&
       !activeLead.sentToAnalysisAt
     ) {
       ui.error('Este lead precisa passar pela etapa de análise antes de ser movido para esta etapa')
-      return
-    }
-
-    // Entering LEAD_NO_RESPONSE requires recording the contact attempt first.
-    if (targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadNoResponse) {
-      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
-      setNoResponseModalLead(activeLead)
-      setNoResponseModalOpen(true)
       return
     }
 
@@ -785,40 +961,102 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
-  const handleNoResponseModalSubmit = async (payload: MoveLeadToStageNoResponsePayload) => {
-    if (!pendingStageChange) return
+  const handleMarkResponse = (lead: Lead) => {
+    const isNoResponseStage =
+      lead.pipelineStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadAccepted ||
+      lead.pipelineStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry ||
+      lead.pipelineStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadNoResponse
 
-    const previousLeads = [...leads]
-    const targetStage = stages.find((stage) => stage.id === pendingStageChange.targetStageId)
-    if (!targetStage) return
+    if (isNoResponseStage) {
+      setNoResponseStatus('NO_RESPONSE')
+      setNoResponseModalLead(lead)
+      setNoResponseModalOpen(true)
+      return
+    }
 
-    setSavingNoResponse(true)
-    setLeads((prev) =>
-      prev.map((lead) =>
-        lead.id === pendingStageChange.leadId
-          ? {
-              ...lead,
-              ...payload,
-              pipelineStageId: targetStage.id,
-              pipelineStage: targetStage,
-              stageEnteredAt: new Date().toISOString(),
-            }
-          : lead
-      )
-    )
+    ui.confirm({
+      title: 'Marcar lead como "Parou de responder"?',
+      content: `O lead permanecerá na etapa atual, mas será ocultado da visão padrão do Kanban.`,
+      okText: 'Confirmar',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        setNoResponseStatus('STOPPED_RESPONDING')
+        setSavingNoResponse(true)
+        setResponseUpdatingLeadId(lead.id)
+        try {
+          const updated = await updateLeadResponseStatus(lead.id, {
+            status: 'STOPPED_RESPONDING',
+          })
+          setLeads((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+          ui.success('Lead marcado como parou de responder')
+        } catch {
+          ui.error('Erro ao atualizar o status de resposta')
+          throw new Error('Não foi possível atualizar o status de resposta.')
+        } finally {
+          setSavingNoResponse(false)
+          setResponseUpdatingLeadId(null)
+        }
+      },
+    })
+  }
 
+  const handleReactivateResponse = (lead: Lead) => {
+    ui.confirm({
+      title: 'Reativar este lead?',
+      content: 'O lead permanecerá na etapa atual e apenas o marcador de resposta será removido.',
+      okText: 'Reativar',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        setResponseUpdatingLeadId(lead.id)
+        try {
+          const updated = await updateLeadResponseStatus(lead.id, { status: 'NONE' })
+          setLeads((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+          ui.success('Lead reativado com sucesso')
+        } catch {
+          ui.error('Não foi possível reativar o lead')
+        } finally {
+          setResponseUpdatingLeadId(null)
+        }
+      },
+    })
+  }
+
+  const handleAbandonSubmit = async (reason: LeadDiscardReason, notes: string) => {
+    if (!abandonModalLead) return
+    setAbandonSubmitting(true)
     try {
-      const updated = await moveLeadToStage(pendingStageChange.leadId, pendingStageChange.targetStageId, payload)
+      await discardLead(abandonModalLead.id, { reason, notes })
+      setLeads((prev) => prev.filter((lead) => lead.id !== abandonModalLead.id))
+      setAbandonModalLead(null)
+      ui.success('Lead enviado para a fila administrativa')
+    } catch {
+      ui.error('Não foi possível abandonar o lead')
+    } finally {
+      setAbandonSubmitting(false)
+    }
+  }
+
+  const handleNoResponseModalSubmit = async (payload: Omit<UpdateLeadResponseStatusPayload, 'status'>) => {
+    if (!noResponseModalLead) return
+    const leadId = noResponseModalLead.id
+    const previousLeads = [...leads]
+    setSavingNoResponse(true)
+    setResponseUpdatingLeadId(leadId)
+    try {
+      const updated = await updateLeadResponseStatus(leadId, {
+        ...payload,
+        status: noResponseStatus,
+      })
       setLeads((prev) => prev.map((lead) => (lead.id === updated.id ? updated : lead)))
-      ui.success('Lead movido com sucesso')
+      ui.success('Status de resposta atualizado')
       setNoResponseModalOpen(false)
       setNoResponseModalLead(null)
-      setPendingStageChange(null)
     } catch {
       setLeads(previousLeads)
-      ui.error('Erro ao registrar a tentativa de contato')
+      ui.error('Erro ao atualizar o status de resposta')
     } finally {
       setSavingNoResponse(false)
+      setResponseUpdatingLeadId(null)
     }
   }
 
@@ -858,6 +1096,43 @@ const LeadsKanban: React.FC = () => {
   const handleEditTags = (lead: Lead) => {
     setLeadForTags(lead)
     setTagsModalOpen(true)
+  }
+
+  const handleQuickTagsChange = (lead: Lead, tagIds: string[]) => {
+    if (!(lead.id in quickTagSnapshotsRef.current)) {
+      quickTagSnapshotsRef.current[lead.id] = lead.tags
+    }
+
+    const nextTags = tagIds
+      .map((tagId) => tags.find((tag) => tag.id === tagId))
+      .filter((tag): tag is TagModel => Boolean(tag))
+
+    setLeads((previousLeads) => previousLeads.map((item) => (
+      item.id === lead.id ? { ...item, tags: nextTags } : item
+    )))
+
+    const existingTimer = quickTagTimersRef.current[lead.id]
+    if (existingTimer) {
+      clearTimeout(existingTimer)
+    }
+
+    quickTagTimersRef.current[lead.id] = setTimeout(async () => {
+      try {
+        const updatedLead = await setLeadTags(lead.id, tagIds)
+        setLeads((previousLeads) => previousLeads.map((item) => (
+          item.id === updatedLead.id ? updatedLead : item
+        )))
+      } catch {
+        const previousTags = quickTagSnapshotsRef.current[lead.id]
+        setLeads((previousLeads) => previousLeads.map((item) => (
+          item.id === lead.id ? { ...item, tags: previousTags } : item
+        )))
+        ui.error('Erro ao atualizar as tags do lead')
+      } finally {
+        delete quickTagTimersRef.current[lead.id]
+        delete quickTagSnapshotsRef.current[lead.id]
+      }
+    }, 1200)
   }
 
   const handleSubmitLeadTags = async (tagIds: string[]) => {
@@ -934,7 +1209,7 @@ const LeadsKanban: React.FC = () => {
       label: 'Novo Lead',
       icon: <Plus size={16} weight="bold" />,
     },
-    ...(user?.profileType === ProfileType.ADMIN
+    ...(isAdminEquivalent
       ? [
           { type: 'divider' as const },
           {
@@ -1124,7 +1399,7 @@ const LeadsKanban: React.FC = () => {
                 ))}
               </Select>
 
-              {user?.profileType === ProfileType.ADMIN && (
+              {isAdminEquivalent && (
                 <Select
                   size={isMobile ? 'large' : 'middle'}
                   placeholder="Filtrar por Corretor"
@@ -1197,16 +1472,41 @@ const LeadsKanban: React.FC = () => {
               acceptingLeadId={acceptingLeadId}
               onRejectLead={handleRejectLead}
               rejectingLeadId={rejectingLeadId}
-              onRenameStage={user?.profileType === ProfileType.ADMIN ? handleRenameStage : undefined}
-              onDeleteStage={user?.profileType === ProfileType.ADMIN ? handleDeleteStage : undefined}
-              onMoveStageLeft={user?.profileType === ProfileType.ADMIN ? (s) => handleMoveStage(s, -1) : undefined}
-              onMoveStageRight={user?.profileType === ProfileType.ADMIN ? (s) => handleMoveStage(s, 1) : undefined}
+              onRenameStage={isAdminEquivalent ? handleRenameStage : undefined}
+              onDeleteStage={isAdminEquivalent ? handleDeleteStage : undefined}
+              onMoveStageLeft={isAdminEquivalent ? (s) => handleMoveStage(s, -1) : undefined}
+              onMoveStageRight={isAdminEquivalent ? (s) => handleMoveStage(s, 1) : undefined}
               canMoveLeft={index > 0}
               canMoveRight={index < stages.length - 1}
-              canManageStages={user?.profileType === ProfileType.ADMIN}
+              canManageStages={isAdminEquivalent}
               onExport={handleExport}
               onEditTags={handleEditTags}
-              isAdmin={user?.profileType === ProfileType.ADMIN}
+              availableTags={tags}
+              onQuickTagsChange={handleQuickTagsChange}
+              isAdmin={isAdminEquivalent}
+              responseFilter={responseFilters[stage.id] ?? 'all'}
+              onResponseFilterChange={(value) => handleResponseFilterChange(stage.id, value)}
+              expiredLeads={
+                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
+                  ? expiredLeads
+                  : undefined
+              }
+              expiredLeadCount={
+                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
+                  ? expiredTotal
+                  : undefined
+              }
+              showExpiredFilter={
+                user?.profileType === ProfileType.BROKER &&
+                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
+              }
+              expiredLoading={expiredLoading}
+              expiredPage={expiredPage}
+              onExpiredPageChange={handleExpiredPageChange}
+              onMarkResponse={handleMarkResponse}
+              onReactivateResponse={handleReactivateResponse}
+              onAbandonLead={setAbandonModalLead}
+              responseUpdatingLeadId={responseUpdatingLeadId}
               headerExtra={
                 stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit ? (
                   <Segmented
@@ -1262,7 +1562,15 @@ const LeadsKanban: React.FC = () => {
               currentUserId={user?.id}
               canManageStages={false}
               onEditTags={handleEditTags}
-              isAdmin={user?.profileType === ProfileType.ADMIN}
+              availableTags={tags}
+              onQuickTagsChange={handleQuickTagsChange}
+              isAdmin={isAdminEquivalent}
+              responseFilter={responseFilters[orphanStage.id] ?? 'all'}
+              onResponseFilterChange={(value) => handleResponseFilterChange(orphanStage.id, value)}
+              onMarkResponse={handleMarkResponse}
+              onReactivateResponse={handleReactivateResponse}
+              onAbandonLead={setAbandonModalLead}
+              responseUpdatingLeadId={responseUpdatingLeadId}
             />
           )}
 
@@ -1432,14 +1740,24 @@ const LeadsKanban: React.FC = () => {
       <LeadNoResponseModal
         open={noResponseModalOpen}
         lead={noResponseModalLead}
+        responseStatus={noResponseStatus}
         submitting={savingNoResponse}
         onCancel={() => {
           if (savingNoResponse) return
           setNoResponseModalOpen(false)
           setNoResponseModalLead(null)
-          setPendingStageChange(null)
         }}
         onSubmit={handleNoResponseModalSubmit}
+      />
+
+      <LeadAbandonModal
+        open={Boolean(abandonModalLead)}
+        lead={abandonModalLead}
+        submitting={abandonSubmitting}
+        onCancel={() => {
+          if (!abandonSubmitting) setAbandonModalLead(null)
+        }}
+        onSubmit={handleAbandonSubmit}
       />
 
       <LeadConversionModal
@@ -1472,7 +1790,7 @@ const LeadsKanban: React.FC = () => {
         lead={leadForTags}
         tags={tags}
         submitting={savingLeadTags}
-        canManageTags={user?.profileType === ProfileType.ADMIN}
+        canManageTags={isAdminEquivalent}
         onCancel={() => {
           setTagsModalOpen(false)
           setLeadForTags(null)

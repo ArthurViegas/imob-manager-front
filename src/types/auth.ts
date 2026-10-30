@@ -13,6 +13,7 @@ export interface User {
 export enum ProfileType {
   ADMIN = 1,
   BROKER = 2,
+  REGIONAL_MASTER = 4,
 }
 
 export interface TenantInfo {

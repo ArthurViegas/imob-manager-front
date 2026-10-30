@@ -5,7 +5,7 @@ import { Input, Select, Button, Modal, Descriptions, Tag, Spin, theme, Dropdown,
 import { MagnifyingGlass, Funnel, Plus, DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, User, Building, Calculator, FileText, Info } from '@phosphor-icons/react'
 import { Sale } from '../../../types/sale'
 import { PipelineStage } from '../../../types/pipelineStage'
-import { getSales, updateSaleStatus } from '../../../services/saleService'
+import { getSales, updateSaleStatus, updateSale } from '../../../services/saleService'
 import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
 import type { RequiredStageType } from '../../../types/requiredStageType'
@@ -13,6 +13,7 @@ import { findStageByName, SALE_STAGE_CONCLUIDO } from '../../../utils/pipelineSt
 import { stageFunctionMenuItems } from '../../../utils/pipelineStageMenu'
 import CommissionForm, { SaleContext } from '../../components/modais/CommissionForm'
 import SaleCard from '../../components/SaleCard/SaleCard'
+import SaleEditModal, { SaleEditValues } from '../../components/modais/SaleEditModal'
 import PipelineStageFormModal from '../../components/modais/PipelineStageFormModal'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useBreakpoint } from '../../../hooks/useBreakpoint'
@@ -96,6 +97,8 @@ const SalesKanban: React.FC = () => {
   const [stageModalOpen, setStageModalOpen] = useState(false)
   const [editingStage, setEditingStage] = useState<PipelineStage | null>(null)
   const [savingStage, setSavingStage] = useState(false)
+  const [editModalOpen, setEditModalOpen] = useState(false)
+  const [savingSale, setSavingSale] = useState(false)
 
   const hasActiveFilters =
     searchTerm !== '' || customerFilter !== '' || propertyFilter !== '' || brokerFilter !== '' ||
@@ -185,7 +188,10 @@ const SalesKanban: React.FC = () => {
     setLoading(true)
     try {
       const data = await getSales(period)
-      setSales(data)
+      const scopedData = user?.profileType === ProfileType.BROKER && user.id
+        ? data.filter((sale) => sale.brokerId === user.id)
+        : data
+      setSales(scopedData)
     } catch (error) {
       ui.error('Erro ao carregar vendas')
     } finally {
@@ -221,8 +227,11 @@ const SalesKanban: React.FC = () => {
   const refreshSalesSilently = async () => {
     try {
       const data = await getSales(entryPeriodRef.current)
+      const scopedData = user?.profileType === ProfileType.BROKER && user.id
+        ? data.filter((sale) => sale.brokerId === user.id)
+        : data
       const currentIds = new Set(salesRef.current.map((s) => s.id))
-      const newSales = data.filter((s) => !currentIds.has(s.id))
+      const newSales = scopedData.filter((s) => !currentIds.has(s.id))
 
       if (newSales.length > 0) {
         const customers = newSales.slice(0, 3).map((s) => s.customerName).join(', ')
@@ -234,7 +243,7 @@ const SalesKanban: React.FC = () => {
         })
       }
 
-      setSales(data)
+      setSales(scopedData)
     } catch (error) {
       console.error('Silent sales refresh failed', error)
     }
@@ -388,6 +397,27 @@ const SalesKanban: React.FC = () => {
     }
 
     await loadSales()
+  }
+
+  const handleOpenEditSale = () => {
+    if (!selectedSale) return
+    setEditModalOpen(true)
+  }
+
+  const handleSaveSale = async (values: SaleEditValues) => {
+    if (!selectedSale) return
+    setSavingSale(true)
+    try {
+      const updated = await updateSale(selectedSale.id, values)
+      setSales((prev) => prev.map((sale) => (sale.id === updated.id ? updated : sale)))
+      setSelectedSale(updated)
+      setEditModalOpen(false)
+      ui.success('Venda atualizada com sucesso')
+    } catch (error) {
+      ui.error('Erro ao atualizar venda')
+    } finally {
+      setSavingSale(false)
+    }
   }
 
   const handleOpenCreateStage = () => {
@@ -862,6 +892,14 @@ const SalesKanban: React.FC = () => {
         open={detailsModalOpen}
         onCancel={() => setDetailsModalOpen(false)}
         footer={[
+          <Button
+            key="edit"
+            type="primary"
+            icon={<PencilSimple size={16} />}
+            onClick={handleOpenEditSale}
+          >
+            Editar
+          </Button>,
           <Button key="cancel" onClick={() => setDetailsModalOpen(false)}>
             Fechar
           </Button>,
@@ -1137,6 +1175,14 @@ const SalesKanban: React.FC = () => {
           </>
         )}
       </Modal>
+
+      <SaleEditModal
+        open={editModalOpen}
+        sale={selectedSale}
+        submitting={savingSale}
+        onCancel={() => setEditModalOpen(false)}
+        onSubmit={handleSaveSale}
+      />
 
       <CommissionForm
         open={commissionModalOpen}

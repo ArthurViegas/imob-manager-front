@@ -16,7 +16,7 @@ const CampaignDashboardKPIGrid: React.FC<CampaignDashboardKPIGridProps> = ({ kpi
 
   return (
     <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-      <Col xs={24} sm={12} lg={6}>
+      <Col xs={24} sm={12} lg={{ flex: '1 1 0' }}>
         <DashboardMetricCard
           title="Campanhas"
           value={kpis?.totalCampaigns ?? 0}
@@ -25,7 +25,7 @@ const CampaignDashboardKPIGrid: React.FC<CampaignDashboardKPIGridProps> = ({ kpi
           loading={loading}
         />
       </Col>
-      <Col xs={24} sm={12} lg={6}>
+      <Col xs={24} sm={12} lg={{ flex: '1 1 0' }}>
         <DashboardMetricCard
           title="Conjuntos de Anúncios"
           value={kpis?.totalAdSets ?? 0}
@@ -34,7 +34,7 @@ const CampaignDashboardKPIGrid: React.FC<CampaignDashboardKPIGridProps> = ({ kpi
           loading={loading}
         />
       </Col>
-      <Col xs={24} sm={12} lg={6}>
+      <Col xs={24} sm={12} lg={{ flex: '1 1 0' }}>
         <DashboardMetricCard
           title="Anúncios"
           value={kpis?.totalAds ?? 0}
@@ -43,7 +43,7 @@ const CampaignDashboardKPIGrid: React.FC<CampaignDashboardKPIGridProps> = ({ kpi
           loading={loading}
         />
       </Col>
-      <Col xs={24} sm={12} lg={6}>
+      <Col xs={24} sm={12} lg={{ flex: '1 1 0' }}>
         <DashboardMetricCard
           title="Total de Leads"
           value={kpis?.totalLeads ?? 0}
@@ -52,27 +52,25 @@ const CampaignDashboardKPIGrid: React.FC<CampaignDashboardKPIGridProps> = ({ kpi
           loading={loading}
         />
       </Col>
-      <Col xs={24} sm={12} lg={6}>
+      <Col xs={24} sm={12} lg={{ flex: '1 1 0' }}>
         <DashboardMetricCard
           title="Convertidos"
           value={kpis?.convertedLeads ?? 0}
-          subtitle="Leads com venda gerada"
           icon={<CheckCircle size={20} />}
           color={token.colorSuccess}
           loading={loading}
         />
       </Col>
-      <Col xs={24} sm={12} lg={6}>
+      <Col xs={24} sm={12} lg={{ flex: '1 1 0' }}>
         <DashboardMetricCard
           title="Perdidos"
           value={kpis?.lostLeads ?? 0}
-          subtitle="Leads na coluna Perdido"
           icon={<XCircle size={20} />}
           color={token.colorError}
           loading={loading}
         />
       </Col>
-      <Col xs={24} sm={12} lg={6}>
+      <Col xs={24} sm={12} lg={{ flex: '1 1 0' }}>
         <DashboardMetricCard
           title="Taxa de Conversão"
           value={formatPercent(kpis?.conversionRate ?? 0)}

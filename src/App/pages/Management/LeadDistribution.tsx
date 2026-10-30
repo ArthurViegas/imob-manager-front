@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { Card, Typography, Form, InputNumber, Button, Space, Table, Switch, Input, Tag, Avatar, theme, Modal, Spin, Empty, Divider } from 'antd'
+import { Card, Typography, Form, InputNumber, Button, Space, Table, Switch, Input, Tag, Avatar, theme, Modal, Spin, Empty, Divider, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { Users, CheckCircle, XCircle, Clock, Info, Plus, PencilSimple, Trash } from '@phosphor-icons/react'
+import { Users, CheckCircle, XCircle, Clock, Info, Plus, PencilSimple, Trash, Copy } from '@phosphor-icons/react'
 import dayjs from 'dayjs'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
@@ -215,6 +215,16 @@ const LeadDistribution: React.FC = () => {
       ui.error('Erro ao salvar a configuração.')
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  // Copy the normalized identifier used by webhooks to select the roulette
+  const handleCopyIdentifier = async (identifier: string) => {
+    try {
+      await navigator.clipboard.writeText(identifier)
+      ui.success('Identificador copiado para a área de transferência.')
+    } catch (error) {
+      ui.error('Não foi possível copiar o identificador.')
     }
   }
 
@@ -486,9 +496,44 @@ const LeadDistribution: React.FC = () => {
                   >
                     {roulette.activeParticipantCount} ativo{roulette.activeParticipantCount !== 1 ? 's' : ''} • {roulette.acceptanceTimeoutMinutes}min
                   </Typography.Text>
+                  <Typography.Text
+                    code
+                    style={{
+                      fontSize: 10,
+                      color: selectedRouletteId === roulette.id ? 'rgba(255,255,255,0.75)' : metaColor,
+                      display: 'block',
+                      marginTop: 2,
+                    }}
+                  >
+                    {roulette.identifier}
+                  </Typography.Text>
                 </div>
                 {selectedRouletteId === roulette.id && (
                   <div style={{ display: 'flex', gap: 4 }}>
+                    <Tooltip
+                      title="Identificador usado no payload do webhook para direcionar leads a esta roleta. Se não for encontrado, o lead entra na roleta padrão."
+                      placement="left"
+                    >
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={<Info size={14} weight="bold" />}
+                        aria-label="Sobre o identificador da roleta"
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                    </Tooltip>
+                    <Tooltip title="Copiar identificador">
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={<Copy size={14} weight="bold" />}
+                        aria-label="Copiar identificador"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          void handleCopyIdentifier(roulette.identifier)
+                        }}
+                      />
+                    </Tooltip>
                     <Button
                       type="text"
                       size="small"

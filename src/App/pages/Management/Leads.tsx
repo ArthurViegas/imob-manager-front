@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { Button, Modal, Input, Tooltip, Space, Typography, Select, DatePicker, theme, Tag, Tabs } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { EditOutlined, ReloadOutlined, SearchOutlined, EyeOutlined } from '@ant-design/icons'
+import { EditOutlined, ReloadOutlined, SearchOutlined, EyeOutlined, UndoOutlined } from '@ant-design/icons'
 import { Plus } from '@phosphor-icons/react'
-import { getLeads, setLeadTags, getPendingDiscardedLeads, reactivateDiscardedLead, inactivateDiscardedLead } from '../../../services/leadService'
+import { getLeads, setLeadTags, getPendingDiscardedLeads, reactivateDiscardedLead, inactivateDiscardedLead, updateLeadResponseStatus } from '../../../services/leadService'
 import { getTags } from '../../../services/tagService'
 import type { Tag as TagModel } from '../../../types/tag'
 import { getBrokers } from '../../../services/userService'
@@ -43,7 +43,7 @@ const LeadsManagement: React.FC = () => {
   const { mode } = useThemeMode()
   const { token } = theme.useToken()
   const isDark = mode === 'dark'
-  const isAdmin = user?.profileType === ProfileType.ADMIN
+  const isAdmin = user?.profileType === ProfileType.ADMIN || user?.profileType === ProfileType.REGIONAL_MASTER
   const [leads, setLeads] = useState<Lead[]>([])
   const [loading, setLoading] = useState(false)
   const [editingLead, setEditingLead] = useState<Lead | null>(null)
@@ -62,10 +62,11 @@ const LeadsManagement: React.FC = () => {
   const [savingLeadTags, setSavingLeadTags] = useState(false)
   const [brokerFilter, setBrokerFilter] = useState<string[]>([])
   const [entryPeriod, setEntryPeriod] = useState<LeadDateFilter | undefined>()
+  const [pagination, setPagination] = useState({ current: 1, pageSize: 10 })
+  const [discardedPagination, setDiscardedPagination] = useState({ current: 1, pageSize: 10 })
   const [brokers, setBrokers] = useState<User[]>([])
   const [stages, setStages] = useState<PipelineStage[]>([])
   const [stagesLoading, setStagesLoading] = useState(false)
-  const [pageSize, setPageSize] = useState(10)
   const [activeView, setActiveView] = useState<'all' | 'discarded'>('all')
   const [discardedLeads, setDiscardedLeads] = useState<Lead[]>([])
   const [discardedLoading, setDiscardedLoading] = useState(false)
@@ -127,6 +128,24 @@ const LeadsManagement: React.FC = () => {
   const handleViewDetails = (lead: Lead) => {
     setSelectedLead(lead)
     setDetailsModalOpen(true)
+  }
+
+  const handleReactivateResponse = (lead: Lead) => {
+    ui.confirm({
+      title: 'Reativar este lead?',
+      content: 'O lead permanecerá na etapa atual e apenas o marcador de resposta será removido.',
+      okText: 'Reativar',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        try {
+          const updatedLead = await updateLeadResponseStatus(lead.id, { status: 'NONE' })
+          setLeads((current) => current.map((item) => item.id === updatedLead.id ? updatedLead : item))
+          ui.success('Lead reativado com sucesso')
+        } catch {
+          ui.error('Não foi possível reativar o lead')
+        }
+      },
+    })
   }
 
   const handleEdit = (lead: Lead) => {
@@ -490,6 +509,19 @@ const LeadsManagement: React.FC = () => {
               />
             </Tooltip>
           )}
+          {(record.responseStatus === 'STOPPED_RESPONDING' || record.responseStatus === 'NO_RESPONSE') && (
+            <Tooltip title="Reativar lead">
+              <Button
+                type="text"
+                icon={<UndoOutlined />}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handleReactivateResponse(record)
+                }}
+                style={{ color: isDark ? 'var(--app-base-text)' : undefined }}
+              />
+            </Tooltip>
+          )}
         </Space>
       ),
     },
@@ -681,10 +713,13 @@ const LeadsManagement: React.FC = () => {
           dataSource={filteredLeads}
           loading={loading}
           pagination={{
-            pageSize,
+            current: pagination.current,
+            pageSize: pagination.pageSize,
             showSizeChanger: true,
             pageSizeOptions: ['10', '20', '50'],
-            onShowSizeChange: (current, size) => setPageSize(size),
+            onChange: (current, size) => {
+              setPagination({ current, pageSize: size })
+            },
           }}
           onRow={(record: Lead) => {
             console.log('onRow chamado para lead:', record.id)
@@ -706,7 +741,13 @@ const LeadsManagement: React.FC = () => {
           dataSource={discardedLeads}
           loading={discardedLoading}
           locale={{ emptyText: 'Nenhum lead descartado pendente' }}
-          pagination={{ pageSize: 10, showSizeChanger: true }}
+          pagination={{
+            current: discardedPagination.current,
+            pageSize: discardedPagination.pageSize,
+            showSizeChanger: true,
+            pageSizeOptions: ['10', '20', '50'],
+            onChange: (current, pageSize) => setDiscardedPagination({ current, pageSize }),
+          }}
         />
       )}
 

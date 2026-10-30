@@ -31,6 +31,7 @@ const UsersManagement: React.FC = () => {
   const [roleFilter, setRoleFilter] = useState<string>('')
   const [sortValue, setSortValue] = useState<string>('')
   const [photo, setPhoto] = useState<File | null>(null)
+  const [pagination, setPagination] = useState({ current: 1, pageSize: 10 })
 
   const handleEdit = (user: User) => {
     setPhoto(null)
@@ -175,6 +176,8 @@ const UsersManagement: React.FC = () => {
         filtered = filtered.filter((u) => u.profileType === ProfileType.ADMIN)
       } else if (roleFilter === 'broker') {
         filtered = filtered.filter((u) => u.profileType === ProfileType.BROKER)
+      } else if (roleFilter === 'regional_master') {
+        filtered = filtered.filter((u) => u.profileType === ProfileType.REGIONAL_MASTER)
       }
     }
 
@@ -246,7 +249,9 @@ const UsersManagement: React.FC = () => {
     },
   ]
 
-  const columns: ColumnsType<User> = authUser?.profileType === ProfileType.ADMIN
+  const isUserAdmin = authUser?.profileType === ProfileType.ADMIN || authUser?.profileType === ProfileType.REGIONAL_MASTER
+
+  const columns: ColumnsType<User> = isUserAdmin
     ? [
         ...baseColumns,
         {
@@ -332,6 +337,7 @@ const UsersManagement: React.FC = () => {
         >
           <Option value="admin">Gerente</Option>
           <Option value="broker">Corretor</Option>
+          <Option value="regional_master">Master Regional</Option>
         </Select>
 
         <Select
@@ -384,9 +390,11 @@ const UsersManagement: React.FC = () => {
           dataSource={filteredUsers}
           loading={loading}
           pagination={{
-            pageSize: 10,
+            current: pagination.current,
+            pageSize: pagination.pageSize,
             showSizeChanger: true,
             pageSizeOptions: ['10', '20', '50'],
+            onChange: (current, pageSize) => setPagination({ current, pageSize }),
           }}
         />
       )}
@@ -413,13 +421,14 @@ const UsersManagement: React.FC = () => {
             <Select placeholder="Selecione">
               <Select.Option value={ProfileType.ADMIN}>ADMIN</Select.Option>
               <Select.Option value={ProfileType.BROKER}>BROKER</Select.Option>
+              <Select.Option value={ProfileType.REGIONAL_MASTER}>REGIONAL_MASTER</Select.Option>
             </Select>
           </Form.Item>
         </Form>
         {!editingUser && <OrganizationRegistrationLinkCard />}
       </Modal>
 
-      {authUser?.profileType === ProfileType.ADMIN && (
+      {isUserAdmin && (
         <FloatingActionButton
           label="Convidar Usuário"
           onClick={handleOpenModal}

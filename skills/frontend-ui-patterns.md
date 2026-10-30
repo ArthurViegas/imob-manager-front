@@ -677,6 +677,14 @@ Cross-cutting infrastructure:
 - When to use: any user-facing avatar/photo field, staged (FormData) or immediate-persistence flows.
 - When not to use: multi-image galleries (use `PropertyImageGallery`) or non-image uploads.
 
+### Analytics dashboard filter bar (`AnalyticsDashboardFilters`)
+- Purpose: keep dashboard-level filters role-aware and visually consistent across Management and Broker analytic dashboards.
+- Location/reference implementation: `src/App/components/dashboard/AnalyticsDashboardFilters.tsx`, consumed by `src/App/pages/Dashboard/ManagementDashboard.tsx` and `src/App/pages/Dashboard/BrokerDashboardV1.tsx`.
+- Behavior: renders a compact theme-aware `Card` containing a required `RangePicker` period filter. Admins additionally see broker selection plus disabled placeholders for future scopes (store/team/manager/group). Broker profiles see only the period control. The component owns control layout and emits the complete `ManagementDashboardFilters` object; each page owns data loading and API integration.
+- When to use: analytic dashboard pages that share the `/dashboard/*` filter contract.
+- When not to use: Kanban toolbars, CRUD list filters, or dashboards whose backend query contract differs from the analytic dashboard filter model.
+- Migration guidance: keep unavailable future dimensions disabled and labeled clearly instead of wiring misleading query parameters to unrelated entities.
+
 ---
 
 ## Screens to migrate to this design system
@@ -741,12 +749,16 @@ Priority 3 (global consistency):
   - Horizontal scrollbar should be visible and container should use `minHeight: 0` for proper flex scrolling
 
 8. `DashboardFunnel` pattern
-- Fixed pyramid visualization for conversion funnels (e.g., Lead Pipeline, Sales Pipeline).
-- When to use: When visualizing status-based conversion funnels in dashboards where the focus is on the count distribution rather than proportional width.
-- When not to use: When proportional width based on value is important, or when the funnel needs to represent complex multi-dimensional data.
+- Uses the established inverted-pyramid visualization for cumulative lead totals.
+- Width is based on the configured milestone position, not on the value, so the
+  visual structure stays stable while the numbers represent "how many reached
+  this milestone".
+- When to use: When the metric means "how many reached this milestone".
+- When not to use: Do not interpret the width as a proportional data value or
+  as the current distribution of leads between stages.
 - Implementation reference: `src/App/components/dashboard/DashboardFunnel.tsx`
 - Key requirements:
-  - Pyramid shape is fixed (widths based on position, not value)
+  - The totals view uses equal-width bars and displays the denominator percentage alongside each count
   - Displays count prominently (large font, bold) with label below
   - Uses theme-aware colors via `getSeriesColor` and `useThemeMode`
   - Responsive to container height prop

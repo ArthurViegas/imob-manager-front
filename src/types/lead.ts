@@ -3,6 +3,8 @@ import type { LeadBusinessStatus } from './leadBusinessStatus'
 import type { Tag } from './tag'
 import { ProfileType, type User } from './auth'
 
+export type LeadResponseStatus = 'NONE' | 'NO_RESPONSE' | 'STOPPED_RESPONDING'
+
 export enum LeadSource {
   Unknown = 0,
   Facebook = 1,
@@ -52,6 +54,7 @@ export interface Lead {
   customerName?: string
   saleId?: string
   expiresAt?: string
+  acceptanceTimerStartsAt?: string
   acceptedAt?: string
   // When the lead entered its current pipeline stage (kanban column ordering)
   stageEnteredAt?: string
@@ -90,6 +93,10 @@ export interface Lead {
   // Contact attempt outcome captured when entering the no-response stage
   hasMadeFiveContactAttempts?: boolean | null
   hasRespondedToMessage?: boolean | null
+  responseStatus?: LeadResponseStatus
+  responseNotes?: string | null
+  responseMarkedAt?: string | null
+  responseMarkedById?: string | null
 
   // Administrative discard workflow
   discardReason?: string | null
@@ -199,6 +206,6 @@ export const LEAD_STATUS_COLORS: Record<LeadStatus, string> = {
 export function canViewLeadContact(lead: Pick<Lead, 'acceptedAt' | 'assignedBrokerId' | 'contactInfoRestricted'>, user?: User | null): boolean {
   if (lead.contactInfoRestricted) return false
   if (!user) return false
-  if (user.profileType === ProfileType.ADMIN) return true
+  if ((user?.profileType === ProfileType.ADMIN || user?.profileType === ProfileType.REGIONAL_MASTER)) return true
   return !!lead.acceptedAt && !!lead.assignedBrokerId && lead.assignedBrokerId === user.id
 }

@@ -1,6 +1,7 @@
 export interface LeadRoulette {
   id: string
   name: string
+  identifier: string
   isDefault: boolean
   acceptanceTimeoutMinutes: number
   activeParticipantCount: number

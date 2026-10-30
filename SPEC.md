@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-10-16T00:00:00Z
-**Version**: 2.1.0
+**Last Updated**: 2026-10-30T22:28:22Z
+**Version**: 2.7.1
 **Status**: Active
-**Last Synced**: 2026-10-16T00:00:00Z
+**Last Synced**: 2026-10-30T22:28:22Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-10-16T00:00:00Z
+**Last Synced**: 2026-10-30T22:28:22Z
 
 ---
 
@@ -192,14 +192,17 @@ Types (TypeScript interfaces)
 ```csharp
 public enum ProfileType
 {
-    ADMIN = 1,    // Full system access
-    BROKER = 2    // Limited access to own data
+    ADMIN = 1,            // Full system access
+    BROKER = 2,           // Limited access to own data
+    INTEGRATION = 3,      // Integration token identity (not a real user profile)
+    REGIONAL_MASTER = 4   // ADMIN-equivalent access, switchable across organizations in the same Region
 }
 ```
 
 **Access Rules:**
-- **ADMIN**: Full access to all resources
-- **BROKER**: Limited access to own data (e.g., own commissions, all customers)
+- **ADMIN**: Full access to all resources within their own organization.
+- **BROKER**: Limited access to own operational data (e.g., own leads, sales, commissions, and payments). Customer records are retained for internal metrics and sale/commission relationships, but are not exposed as a standalone menu or broker-accessible CRUD resource.
+- **REGIONAL_MASTER**: ADMIN-equivalent access, but scoped to whichever organization is currently active in their JWT (`org_id`), not a fixed one. See "Regions & Regional Master" below for how the active organization is switched.
 
 ### Security Features
 
@@ -452,7 +455,7 @@ This section contains comprehensive documentation of all implemented features.
 
 **Business Rules**:
 - Commission-related data (VGV, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) is stored in the Sale entity
-- Commissions are created separately from sales - not automatically generated during sale creation
+- A commission is automatically created in the same transaction when a sale is generated from a lead
 - Property commission percentage applies to VGV
 - Broker commission percentage applies to property commission
 - Tax is deducted from commissions (currently 13%, configured in appsettings.json)
@@ -486,7 +489,7 @@ This section contains comprehensive documentation of all implemented features.
 
 **API Endpoints**:
 - `GET /api/commissions` - List commissions (with filtering: page, pageSize, orderBy, customerName, brokerName, brokerId, companyName, propertyName)
-- `POST /api/commissions` - Create commission (separate action from sale creation)
+- `POST /api/commissions` - Create a standalone/legacy commission when applicable
 - `PUT /api/commissions` - Update commission
 - `DELETE /api/commissions/{id}` - Delete commission (ADMIN only)
 - `GET /api/commissionpayments?commissionId={id}` - List payments for a commission
@@ -648,14 +651,16 @@ Automated lead entry, roulette distribution, redistribution, and reset flows use
 
 - **Automated lead creation**: `LeadsService.CreateAsync` (used by webhooks, external integrations, and import) assigns `PipelineStageId` to the stage with `RequiredStageType.Code == LEAD_ENTRY`. Missing stage throws a controlled `BusinessException`.
 - **Lead profile fields**: `Lead.BirthDate` stores the date of birth and `Lead.MonthlyIncome` stores the exact monthly income as `decimal(18,2)`. The legacy `AgeRange`/`IncomeRange` fields are removed; existing values are intentionally discarded. The LeadFormModal, LeadPdv, shared Kanban/Management details, and API contracts use only the new fields. Demographic dashboard age/income cards use derived buckets from these precise values.
-- **Manual lead creation** (`POST /api/leads` → `LeadsService.CreateManualAsync`): available to ADMIN and BROKER from the Kanban and Management Leads via `LeadFormModal` in create mode. The first section asks for Name, Phone, acquisition Source, and `Etapa que entra`; all four are required in the frontend create form. For ADMIN, `Corretor Responsável` appears in the first row beside Name and Phone; BROKER users are auto-assigned by the backend and do not see that selector. Manual leads never enter the roulette and are persisted in a single transaction:
+- **Manual lead creation** (`POST /api/leads` → `LeadsService.CreateManualAsync`): available to ADMIN and BROKER from the Kanban and Management Leads via `LeadFormModal` in create mode. The first section asks for Name, Phone, `Origem do Lead` (business origin), and `Etapa que entra`; all four are required in the frontend create form. For ADMIN, `Corretor Responsável` appears in the first row beside Name and Phone; BROKER users are auto-assigned by the backend and do not see that selector. Manual leads never enter the roulette and are persisted in a single transaction:
   - **Broker self-create**: broker is assigned to themself; service sets `AcceptedAt`, `Accepted` status, and an `Accepted` `LeadAssignment`, then persists the selected initial stage.
   - **Admin + broker selected**: only an active BROKER in the same organization may be selected; the lead is immediately accepted, gets an `Accepted` `LeadAssignment`, and starts in the selected stage. No acceptance-request notification is sent for an already accepted lead.
   - **Admin + no broker**: the modal presets and locks the stage at `LEAD_ENTRY`; the lead is `New`, has null `AcceptedAt`, and no assignment row. The backend forces `LEAD_ENTRY` regardless of client input.
-  - **Acquisition source**: `Source` stores the selected channel (Facebook, Instagram, Website, etc.); `LeadOrigin` is not stamped `MANUAL` for new records. The legacy `LeadSource.Manual` value is excluded from source choices and normalized to `Unknown` on API/export/dashboard output; historical database rows are not rewritten.
+  - **Lead origin vs. acquisition source**: the create form collects the business origin (`Origem do Lead`) from the shared `LEAD_ORIGIN_OPTIONS` list — the same options offered when editing the lead's analysis data — and persists it to `Lead.LeadOrigin`. The technical `Source` channel is no longer user-selected on manual creation and defaults to `Unknown`. `LeadOrigin` is no longer nulled on `POST /api/leads`, and the Kanban card badge prefers the `LeadOrigin` label, falling back to the `Source`/`SourceRaw` label when empty. The legacy `LeadSource.Manual` value remains normalized to `Unknown` on API/export/dashboard output; historical database rows are not rewritten.
   - **Stage and analysis marker**: assigned leads' `pipelineStageId` is validated against an existing stage in the current organization's Lead pipeline. The service sets `StageEnteredAt`; if the selected stage is `LEAD_IN_ANALYSIS` or ordered after it, it also sets `SentToAnalysisAt` server-side. `AnalysisCompletedAt` remains unset.
   - **Input sanitization**: `organizationId` (token), acceptance state, assignment scope, sale/customer, lost-state, and all external/campaign fields are server-controlled. The client cannot forge tenant/acceptance data or assign a non-broker/cross-organization user.
 - **Lead distribution / roulette**: `LeadDistributionService` loads the `LEAD_ENTRY` stage before assigning a broker and starting the acceptance timeout. When the roulette restarts or the broker is replaced, the lead is reset to `LEAD_ENTRY`.
+- **Automatic expired-assignment redistribution** (enabled via `LeadExpiration__EnableAutoExpiration`): `LeadExpirationBackgroundService` polls for `Pending` `LeadAssignments` whose `ExpiresAt` has passed within `LeadExpiration__MaxReassignmentAgeHours` on every `LeadExpiration__CheckIntervalSeconds` cycle (processing up to `LeadExpiration__MaxBatchSize` per cycle). Historical assignments older than the configured window are left untouched to prevent replaying old leads and sending unexpected notifications. For each eligible expired assignment, `ILeadDistributionService.ExpireAndReassignLeadAsync` runs in a single transaction: the assignment row is locked with `SELECT ... FOR UPDATE`, revalidated as still `Pending`, the lead revalidated as `AwaitingAcceptance` and not sold, the old assignment is marked `Expired`, and the normal round-robin `AssignLeadToNextBrokerAsync` runs in the same transaction - advancing `LeadRotationState.LastBrokerId`, updating `Lead.AssignedBrokerId`, and creating a new `Pending` assignment with a fresh `ExpiresAt`. The expired broker's history is preserved and the lead keeps cycling through active participants until accepted. If acceptance wins the race, the revalidation makes the pass a no-op; notification to the new broker happens after commit as part of the standard distribution flow.
+- **Nightly acceptance-timer pause**: when `LeadExpiration__EnableNightPause` is enabled, the acceptance timer pauses during the configured local-time window (default `20:45:00` through `07:54:59`) and resumes at `07:55:00`. Assignments created during the pause start their configured roulette timeout at the next resume time; assignments created before the pause preserve the active time already consumed and continue after the pause. The worker does not redistribute during the pause window. `TimerStartsAt` and `AcceptanceTimeoutMinutes` are persisted per assignment so the countdown and legacy pending assignments remain deterministic.
 - **Broker reassignment**: `LeadsService` intelligently handles broker reassignment:
   - If lead is in `LEAD_ENTRY` stage (awaiting acceptance): Resets to `LEAD_ENTRY`, new broker must accept
   - If lead is in any other stage (already accepted): Preserves stage and acceptance state; new broker inherits lead in current state
@@ -688,12 +693,14 @@ Automated lead entry, roulette distribution, redistribution, and reset flows use
 - **Validation**: Lead must be in a stage with `COMPANY_SIGNED` (not status or order based)
 - **Post-Generation**: Lead is marked with `saleId` and **remains in the `COMPANY_SIGNED` stage** (the `saleId` check blocks all manual movement); the new `Sale` is placed on the sale pipeline stage with `EM_PROCESSO`; and "GERAR VENDA" button disappears, replaced by a "Venda Gerada" link to the sales pipeline
 - **Commission Data Storage**: Commission data (VGV, PropertyCommissionPercent, BrokerCommissionPercent, Bonus) is stored in the Sale entity, not in a separate Commission entity
-- **Commission Creation**: Commissions are NOT automatically created during sale generation. They must be created separately when needed
+- **Commission Creation**: Sale generation automatically creates one `Commission` linked to the new `Sale`, with `PaymentStatus.Pending`, the sale's broker, customer, property, and organization. Sale and commission creation are atomic; if commission creation fails, the sale generation is rolled back.
+- **Commission Inputs**: Sale generation requires `SaleValue > 0`, `PropertyCommissionPercent` between 0 and 100, and `BrokerCommissionPercent` between 0 and 100. `Bonus` is optional and defaults to zero.
 
 **Access Control**:
 - **Stage Read**: ADMIN and BROKER
 - **Stage Write** (create/update/delete): ADMIN only
 - **Lead Movement**: ADMIN and BROKER
+- **Sales data**: ADMIN sees organization sales; BROKER sees and mutates only sales where `Sale.BrokerId` equals the authenticated broker. This scope is enforced in API reads, detail access, status updates, sale creation/generation, commission generation, and exports.
 
 **Frontend Components**:
 - Kanban board with drag-and-drop using @dnd-kit
@@ -789,8 +796,65 @@ export const REQUIRED_STAGE_CODES = {
 - **2026-09-26**: Lead Card Contact Indicators - Phone and email icons remain visible on every Lead card even when the corresponding value is absent; the value area stays blank, while restricted contact data remains hidden until acceptance.
 - **2026-09-28**: Application Release Versioning - Established `v1.1.0` as the first explicit production release version. The backend project now defines SemVer metadata and `GET /api/auth/health` returns the normalized informational version consumed by the frontend Sidebar.
 - **2026-10-01**: Lead No-Response Stage & Disposition Workflow (`v1.2.0`) - Added the `LEAD_NO_RESPONSE` stage function: moving a lead to "Não respondeu" opens `LeadNoResponseModal` with the persistence message and requires the "at least 5 contact attempts" confirmation (`HasMadeFiveContactAttempts`), optionally recording `HasRespondedToMessage`; the transition persists atomically. Added lead disposition: brokers can abandon a lead from `LeadFormModal` for `WRONG_NUMBER` or `OUT_OF_REGION` with mandatory notes and a confirmation step, setting `Active = false` and `DiscardStatus = PENDING_ADMIN`. Added the ADMIN-only `GET /api/leads/discarded-pending` queue ("Leads descartados" tab in Management Leads) with `LeadDiscardedTreatmentModal` supporting reactivate+redistribute (stage + broker) and permanent inactivation; discarded/inactivated leads stay in the database for historical metrics. (Migration: `SQL/20261001_AddLeadDispositionWorkflow.sql`; Spec: `2026-09-29-lead-no-response-whatsapp-validation`)
+- **2026-10-16**: Expired Roulette Lead Redistribution (`v1.6.0`) - `LeadExpirationBackgroundService` now reassigns expired roulette leads instead of only flagging them. New `ILeadDistributionService.ExpireAndReassignLeadAsync` performs the expire + redistribute atomically: `FOR UPDATE` lock on the assignment, `Pending`/`AwaitingAcceptance`/not-sold/expired revalidation, old assignment marked `Expired`, and the standard round-robin distribution runs in the same transaction (updating `LeadRotationState.LastBrokerId` and `Lead.AssignedBrokerId`, creating a new `Pending` assignment with a fresh `ExpiresAt`). Idempotent — reprocessing the same assignment is a no-op; the lead cycles to the next active participant until accepted. No database migration required. Enable with `LeadExpiration__EnableAutoExpiration=true`; cycle cadence and per-cycle limit via `LeadExpiration__CheckIntervalSeconds` / `LeadExpiration__MaxBatchSize`; historical replay protection via `LeadExpiration__MaxReassignmentAgeHours` (default `24`). (Commit: `13f098c`)
+- **2026-10-16**: Analytic Dashboard Filters & Campaign Broker Filter (`v1.6.0`) - Management dashboard metrics now respect the analytic filter bar (period/broker/company/source) via role-aware `AnalyticsDashboardFilters`; broker dashboard analytics align with lead sources. Campaign dashboard gained an integration-broker filter (`CampaignDashboardBrokerOptionDTO`) refining KPI/table breakdowns. Frontend `LeadTagsQuickMenu` for buffered tag editing on lead cards and persisted per-page table page sizes. (Backend: `6892427`, `fa37a55`, `a2b5e3f`; Frontend: `0aa2507`, `1e21f42`, `7364142`, `03a1b31`, `36a9127`)
+- **2026-10-21**: Response Reactivation & Abandon Quick Action (`v1.7.1`) - `PATCH /api/leads/{id}/response-status` now accepts `NONE` to reactivate leads marked `NO_RESPONSE` or `STOPPED_RESPONDING`, clearing response metadata without changing `PipelineStageId`/position; leads with generated sales are rejected and ownership/admin rules apply. Kanban card menu shows **Reativar lead** for marked leads (including under the response filters) and Management Leads exposes the same row action. Lead abandonment moved from `LeadFormModal` to a dedicated `LeadAbandonModal` opened from the Kanban quick-action menu — always last, danger-styled — restricted to `LEAD_ACCEPTED` leads without a sale, reusing `POST /api/leads/{id}/discard` and the existing admin queue.
+- **2026-10-26**: Sale Editing & Integration Lead Logs (`v1.8.0`) - New `PATCH /api/sales/{id}` (`UpdateSaleDTO`) edits only commercial data — `SaleValue`, `Vgv`, `PropertyCommissionPercent`, `BrokerCommissionPercent`, `Bonus`, `Notes` — with org + broker-ownership enforcement; the unrestricted `PUT /api/sales/{id}` (full `PrivateSaleDTO`) was removed so relationship fields can no longer be overwritten. Details modal gained an **Editar** action opening `SaleEditModal`. Integration ingestion now persists every payload to `IntegrationLeadLogs` (admin page at `/administracao/integracoes/logs`), answers `200` with `{ status, reason }` on malformed payloads, and notifies admins on failures/warnings; `ExternalLeadDTO` required annotations removed for lenient ingest. (Migration: `SQL/20261026_AddIntegrationLeadLogs.sql`)
 
 *Reference: See archived specs in `D:\projects\specs/archive/leads/` for detailed implementation history*
+
+### Lead Response Status (Operational Marker)
+
+**Overview**: `ResponseStatus` is a persisted property of `Lead`, not a pipeline stage. A marked lead remains in its real operational `PipelineStage`, stays in API responses, is hidden from the default Kanban card view, and contributes to funnel metrics under its current stage.
+
+**States**:
+- `NONE`: no response marker. Also used as the reactivation target for `NO_RESPONSE` and `STOPPED_RESPONDING` leads.
+- `NO_RESPONSE`: lead accepted, but did not respond after the required contact attempts.
+- `STOPPED_RESPONDING`: lead advanced beyond acceptance and later stopped responding.
+
+**Business Rules**:
+- Leads in `LEAD_ENTRY` cannot receive a response marker and do not show a response action.
+- Leads in `LEAD_ACCEPTED` use the **Sem resposta** action. The existing confirmation/justification modal requires the five-contact-attempt confirmation and captures `ResponseNotes`, `HasMadeFiveContactAttempts`, and `HasRespondedToMessage`.
+- Leads in later operational stages use the **Parou de responder** action. The action opens a confirmation dialog with loading and success/error feedback, but does not require the no-response justification modal.
+- Updating response status does not change `PipelineStageId` or `StageEnteredAt` during normal UI marking.
+- Leads with generated sales cannot receive a response marker through the response endpoint.
+- Marked leads remain returned by `GET /api/leads`; only the Kanban's per-column response filter controls whether they render.
+- Each Kanban column has a separate response `Select` beside its existing **Order by** control (`Todos`, `Sem resposta`, `Com resposta`). It combines with, and never replaces, specialized filters such as Qualification's `Todos / Aptos / Não aptos`.
+- The legacy response-only stages `LEAD_NO_RESPONSE`, `LEAD_STOPPED_RESPONDING`, `NO_RESPONSE`, and `STOPPED_RESPONDING` are compatibility/migration concepts only; new organizations must not receive response-only columns.
+
+**Reactivation**:
+- A lead marked `NO_RESPONSE` or `STOPPED_RESPONDING` can be reactivated by sending `status: "NONE"` to the response-status endpoint. Reactivation clears `ResponseStatus`, `ResponseNotes`, `ResponseMarkedAt`, and `ResponseMarkedById` without changing `PipelineStageId`, `StageEnteredAt`, or operational position.
+- The backend rejects `NONE` for leads without a response marker and for leads that already generated a sale.
+- ADMIN may reactivate any organization lead; BROKER may reactivate only leads assigned to them.
+- Reactivation is exposed as a quick action: in the Kanban card menu the **Reativar lead** item replaces the marking action when `responseStatus` is `NO_RESPONSE` or `STOPPED_RESPONDING` (visible under the "Sem resposta"/"Parou de responder" filters), and Management Leads shows the same action per row. Both require confirmation and update the record in place — no page reload, stage move, or redistribution.
+
+**API Endpoint**:
+- `PATCH /api/leads/{id}/response-status` accepts `NO_RESPONSE`, `STOPPED_RESPONDING`, and `NONE` (reactivation only). It updates `ResponseStatus`, `ResponseNotes`, `ResponseMarkedAt`, and `ResponseMarkedById`, and validates organization scope, ADMIN or owning-broker access, acceptance state, current-stage semantics, and sale-generation lock.
+
+**Funnel Metrics**:
+- `DashboardMetricsService` groups total, `NO_RESPONSE`, and `STOPPED_RESPONDING` counts by the same `PipelineStageId`.
+- `DashboardFunnel` renders each stage total with up to three segments: unmarked leads in the stage color, `NO_RESPONSE` in a lighter shade, and `STOPPED_RESPONDING` in a darker shade.
+- The funnel summary includes cards for `CONVERSÃO GERAL`, `TEMPO MÉDIO`, `TOTAL VENDAS`, `SEM RESPOSTA`, and `PARARAM DE RESPONDER`; there is no separate response-by-stage dashboard section.
+
+**Production SQL**:
+- `SQL/20261016_LeadResponseStatus.sql` adds the response columns and index without moving leads or deleting stages.
+- `SQL/20261016_MoveStoppedRespondingLeadsBack.sql` transactionally previews and corrects legacy data, moves leads out of response-only stages to the closest previous operational stage in the same organization/pipeline, applies `NO_RESPONSE`/`STOPPED_RESPONDING`, and removes empty legacy response stages/types.
+
+### Lead Disposition (Abandonar Lead)
+
+**Overview**: Brokers can abandon an accepted lead that should not continue in service. Abandonment sends the lead to the ADMIN-only discarded queue instead of deleting it; the record remains in the database for historical metrics.
+
+**Business Rules**:
+- Abandonment is available only while the lead is in a `LEAD_ACCEPTED` stage and has no generated `SaleId`.
+- Valid reasons are `WRONG_NUMBER` ("Número errado") and `OUT_OF_REGION` ("Lead fora da região"); notes are mandatory.
+- On success the lead gets `Active = false` and `DiscardStatus = PENDING_ADMIN`, leaving the operational Kanban view.
+- The ADMIN "Leads descartados" queue (`GET /api/leads/discarded-pending`) supports reactivate+redistribute (stage + broker) and permanent inactivation via `LeadDiscardedTreatmentModal`.
+- Backend enforces organization scope, broker ownership, reason/notes validation, and the sale-generation lock (`POST /api/leads/{id}/discard`).
+
+**Frontend**:
+- The action lives in the Kanban card quick-action menu as **Abandonar lead** — always the last item, separated by a divider and rendered with the danger (red) variant.
+- It opens the dedicated `LeadAbandonModal` (not the full edit modal): lead name context, reason radio, required notes textarea with character count, cancel and danger confirm buttons, and a subtle red border/shadow on the modal shell to signal a destructive action.
+- After confirmation the lead is removed from the local Kanban state without a page reload.
 
 ### Lead Business Status (Operational Status)
 
@@ -938,8 +1002,8 @@ public enum PipelineType
 - `GET /api/sales/export?format=xlsx|pdf&...` - Export the filtered Sales report as Excel or tabular PDF (ADMIN, BROKER)
 - `GET /api/sales/{id}` - Get sale by ID (ADMIN, BROKER)
 - `POST /api/sales` - Create sale (ADMIN, BROKER)
-- `PUT /api/sales/{id}` - Update sale (ADMIN, BROKER)
-- `DELETE /api/sales/{id}` - Delete sale (ADMIN, BROKER)
+- `PATCH /api/sales/{id}` - Update sale commercial data only — `SaleValue`, `Vgv`, `PropertyCommissionPercent`, `BrokerCommissionPercent`, `Bonus`, `Notes` (ADMIN: any org sale; BROKER: own sales only). Relationship fields (`LeadId`, `CustomerId`, `PropertyId`, `BrokerId`, `PipelineStageId`, `OrganizationId`) cannot be changed through sale updates.
+- `DELETE /api/sales/{id}` - Delete sale (ADMIN only)
 - `GET /api/pipeline-stages/by-type?pipelineType=Sale` - Get sales pipeline stages (ADMIN, BROKER)
 - `POST /api/pipeline-stages` - Create pipeline stage (ADMIN only)
 - `PUT /api/pipeline-stages/{id}` - Update pipeline stage (ADMIN only)
@@ -947,7 +1011,7 @@ public enum PipelineType
 - `POST /api/pipeline-stages/reorder` - Reorder pipeline stages (ADMIN only)
 
 **Access Control**:
-- **Sales CRUD**: ADMIN and BROKER (brokers can access all sales)
+- **Sales CRUD**: ADMIN sees all organization sales; BROKER is scoped server-side to `Sale.BrokerId` (list, detail, stage move, create, commission edit, export)
 - **Pipeline Stage Management**: ADMIN only (create, rename, delete, reorder)
 - **Pipeline Stage View**: ADMIN and BROKER
 
@@ -960,6 +1024,7 @@ public enum PipelineType
 - Commission generation from sales (separate action, not automatic)
 - Sales filtering by customer, property, broker, and pipeline stage
 - Sale details modal displaying commission data from Sale entity
+- `SaleEditModal` (opened from the details modal "Editar" action) edits only commercial data — sale value, property/broker commission percentages, bonus, and notes — without exposing lead, customer, property, or broker reassignment. Validation mirrors sale generation: `SaleValue > 0`, commission percentages in `(0, 100]`, `Bonus >= 0`; `Vgv` defaults to `SaleValue` when not provided. Editing a sale updates the values its linked `Commission` computes from, so corrections apply to already-generated commissions. The linked commission's `PaymentStatus` is recalculated after each sale update (`UpdateCommissionPaymentStatusAsync` loads the commission with its `Sale` relation).
 
 **Pipeline Stage Management UI**:
 - Three-dot menu on each column header (admin only)
@@ -1026,27 +1091,35 @@ public enum PipelineType
 
 ### Campaign & Ad Analytics Dashboard
 
-**Overview**: Administrative dashboard for measuring lead performance by marketing campaign and advertisement. Uses campaign/ad fields already received through the Make webhook integration (`CampaignId`, `CampaignName`, `AdId`, `AdName`, `FormId`) and the `LEAD_LOST` stage function to compute conversion and loss metrics.
+**Overview**: Dashboard for measuring lead performance by marketing campaign and advertisement. Administrators see all organization leads, while brokers see only leads assigned to or owned by them. Uses campaign/ad fields already received through the Make webhook integration (`CampaignId`, `CampaignName`, `AdId`, `AdName`, `FormId`) and the `LEAD_LOST` stage function to compute conversion and loss metrics.
 
 **Business Rules**:
-- Dashboard is available only to `ADMIN` users.
+- Dashboard is available to `ADMIN` and `BROKER` users.
+- `ADMIN` queries aggregate all leads in the organization.
+- `BROKER` queries are always scoped server-side to the authenticated broker's `AssignedBrokerId` or `OwnerBrokerId`; client-provided scope cannot broaden access.
 - Leads are grouped by `CampaignName` and `AdName` for aggregation.
 - `converted` is defined as a lead with `SaleId` populated.
 - `lost` is defined as a lead with `IsLost = true` (set when the lead is in a `LEAD_LOST` stage).
 - Conversion rate = `converted / totalLeads * 100`.
 - Filters by period (start/end date), campaign name, and ad name; name filters use case-insensitive `ILIKE`.
+- Admins can filter by integration source: the options are `Integração IMOB` (leads owned by the organization integration, `OwnerBrokerId` null) plus each broker with an active integration token (`OwnerBrokerId` = token owner).
+- Admins can filter by assigned broker (`AssignedBrokerId`); the options list includes all active organization brokers (`GET /api/user/brokers`).
+- The integration-source and assigned-broker filters are independent and can be combined.
 - Leads without `CampaignName`/`AdName` are excluded from campaign/ad aggregations.
 - Lead details are paginated separately from the overview.
+- The campaign, ad set, and ad aggregation sections show approximately 10 rows by default; larger result sets remain accessible through a vertical scroll.
 
 **Entities**:
 - `Lead`: Campaign and ad data stored in `CampaignId`, `CampaignName`, `AdId`, `AdName`, `FormId`. Lost tracking in `IsLost` and `LostAt`.
 
 **API Endpoints**:
-- `GET /api/campaigns-dashboard/overview` - Returns KPIs, campaign aggregation, ad aggregation.
-- `GET /api/campaigns-dashboard/leads` - Returns paginated lead details.
+- `GET /api/campaigns-dashboard/overview` - Returns KPIs, campaign aggregation, ad aggregation. Optional admin filters: `integrationOwnerId` (token owner id, or `Guid.Empty` for the organization integration) and `assignedBrokerId` (responsible broker).
+- `GET /api/campaigns-dashboard/leads` - Returns paginated lead details with the same filter contract.
+- `GET /api/campaigns-dashboard/brokers` - Returns active integration-token brokers for the admin integration filter.
 
 **Access Control**:
-- `ADMIN` only.
+- `ADMIN` and `BROKER`.
+- Broker access is limited to the broker's own leads, including leads received through integration tokens created by that broker.
 
 **Frontend Components**:
 - `CampaignDashboardPage` at `/administracao/campanhas`.
@@ -1054,7 +1127,7 @@ public enum PipelineType
 - `CampaignDashboardKPIGrid` for top-level metrics.
 - `CampaignMetricsTable` for campaign aggregation.
 - `AdMetricsTable` for ad aggregation.
-- `CampaignLeadDetailsTable` for paginated lead details.
+- `CampaignLeadDetailsTable` remains available for future lead-detail flows; the campaign dashboard page focuses on aggregations and does not render a second lead list.
 
 **RequiredStageTypes**:
 - `LEAD_LOST` must exist and be assigned to the "Perdido" lead pipeline stage. Seed via `SQL/20260827_AddLeadLostStageType.sql`.
@@ -1076,10 +1149,12 @@ public enum PipelineType
 **Business Rules**:
 - Organizations can create multiple roulettes for lead distribution
 - Each roulette has a custom textual identifier (name) for webhook integration
+- Each roulette also has a stable, machine-friendly `Identifier` auto-derived from its name (`StringUtil.ToIdentifier`): accents stripped, uppercased, non-alphanumeric runs collapsed to a single underscore (e.g. "Teste Gabriel" → `TESTE_GABRIEL`). It is recomputed on create/rename and is the recommended value for webhook `rouletteIdentifier`, since it does not depend on the display name's exact casing, accents, or spacing. The roulette management screen shows it and offers a copy-to-clipboard action.
 - Each roulette has independent timeout configuration (AcceptanceTimeoutMinutes)
 - Each roulette has independent participant list and round-robin state
-- One default roulette per organization (fallback when no identifier specified)
+- One default roulette per organization (fallback when no identifier specified or when the identifier does not resolve to any roulette) — this applies identically regardless of whether resolution is attempted by GUID, `Identifier`, or name
 - Default roulette cannot be deleted
+- A non-default roulette can be deleted after its leads are distributed or accepted. Only a lead with a `Pending` assignment and no `AcceptedAt` (still awaiting broker acceptance) blocks deletion. Historical `LeadRouletteId` references are cleared before deletion; participants and rotation state are removed with the roulette.
 - Roulette names must be unique (case-insensitive) per organization
 - Leads are assigned to roulettes via webhook identifier (name or GUID)
 - Roulette name displayed as badge (??) on lead cards in kanban
@@ -1093,6 +1168,7 @@ public enum PipelineType
 **LeadRoulette Properties**:
 - Id: Unique identifier (GUID)
 - Name: Custom textual identifier (max 100 chars, case-insensitive unique per org)
+- Identifier: Normalized, machine-friendly identifier auto-derived from Name (e.g. `TESTE_GABRIEL`); unique per organization, recomputed on rename
 - OrganizationId: Organization scope
 - IsDefault: Boolean - one per organization
 - AcceptanceTimeoutMinutes: Integer - timeout for lead acceptance (default 15)
@@ -1103,23 +1179,29 @@ public enum PipelineType
 - UQ_LeadRoulettes_OneDefaultPerOrganization: Unique constraint on (OrganizationId, IsDefault) where IsDefault = true
 
 **Roulette Resolution Strategy** (webhook integration):
-1. If 
-ouletteIdentifier is a valid GUID, search by LeadRouletteId
-2. If not GUID, search by name (case-insensitive)
-3. If not found and identifier is not empty, return 400 Bad Request
-4. If identifier is empty/null, use default roulette for organization
+1. If `rouletteIdentifier` is a valid GUID, search by LeadRouletteId
+2. Otherwise, search by the normalized `Identifier` (e.g. `teste gabriel`, `Teste_Gabriel` and `TESTE_GABRIEL` all resolve the same roulette)
+3. Otherwise, search by name (case- and accent-insensitive)
+4. If not found and an explicit `RouletteIdentifier` was sent, return 400 Bad Request
+5. If identifier is empty/null, or extracted from `AdName` and unresolved, use the organization's default roulette (not an error; no admin notification is sent)
 
 **API Endpoints**:
 - GET /api/lead-roulettes - List roulettes for organization (ADMIN, BROKER)
 - POST /api/lead-roulettes - Create new roulette (ADMIN only)
 - PATCH /api/lead-roulettes/{id} - Rename roulette (ADMIN only)
-- DELETE /api/lead-roulettes/{id} - Delete roulette (ADMIN only, not default, no leads)
+- DELETE /api/lead-roulettes/{id} - Delete roulette (ADMIN only; not the default; blocked only while a lead still awaits acceptance)
 - PUT /api/lead-roulettes/{id}/configuration - Update timeout and participants atomically (ADMIN only)
 - GET /api/lead-distribution/participants?leadRouletteId={id} - List participants for roulette
 - POST /api/lead-distribution/participants - Add participant to roulette (requires leadRouletteId)
 - PATCH /api/lead-distribution/participants/{id} - Update participant status
 - DELETE /api/lead-distribution/participants/{id} - Remove participant from roulette
-- POST /api/integrations/leads - Create lead with rouletteIdentifier (optional, supports name or GUID)
+- POST /api/integrations/leads - Create lead with rouletteIdentifier (optional, supports name or GUID). Every payload is persisted to `IntegrationLeadLogs` before processing, returns `200` with `{ status, reason }` instead of hard-failing, and triggers an admin notification only on failure (`QueueIntegrationLeadIssueNotification`).
+- GET /api/integration-lead-logs - List integration ingestion logs (ADMIN only; query: `status`, `page`, `pageSize`). Organization-scoped via the tenant query filter.
+
+**Integration Lead Logs**:
+- `IntegrationLeadLog` entity (`SQL/20261026_AddIntegrationLeadLogs.sql`): raw payload, source, `IntegrationLeadLogStatus` (`Processed`, `Failed`, `ProcessedWithWarning`), error reason, optional `LeadId`, `ProcessedAt`. Indexed by `(OrganizationId, Status)` and `CreatedAt`.
+- `ExternalLeadDTO` no longer uses `[Required]` data annotations — the endpoint deserializes the raw body leniently so malformed payloads are logged and reported instead of rejected by model binding.
+- Frontend: `Logs de integração` page at `/administracao/integracoes/logs` (admin-only, "INTEGRAÇÕES" group) — paginated table with status filter and a drawer showing the formatted raw payload.
 
 **Frontend Components**:
 - Roulette selector with tabs/buttons for switching
@@ -1143,7 +1225,7 @@ ouletteIdentifier is a valid GUID, search by LeadRouletteId
 - Roulette name required (max 100 characters)
 - Roulette names must be unique per organization (case-insensitive)
 - Cannot delete default roulette
-- Cannot delete roulette with leads assigned
+- Cannot delete a roulette while it has a lead awaiting acceptance (`Pending` assignment without `AcceptedAt`); distributed/accepted leads do not block deletion
 - AcceptanceTimeoutMinutes must be > 0
 - Roulette identifier (webhook) can be name or GUID
 
@@ -1463,7 +1545,7 @@ ouletteIdentifier is a valid GUID, search by LeadRouletteId
 - `Name`: User full name
 - `Email`: Email address (used for login)
 - `Password`: SHA512 hashed password
-- `ProfileType`: ADMIN (1) or BROKER (2)
+- `ProfileType`: ADMIN (1), BROKER (2), INTEGRATION (3, token identity only), or REGIONAL_MASTER (4)
 - `Status`: Active/Inactive (controls login access)
 - `PhotoUrl`: Optional public R2 URL of the user's profile photo (nullable text column; see SQL `20261014_AddPhotoUrlToUser.sql`)
 - `CreatedAt`, `UpdatedAt`: Audit timestamps
@@ -1472,8 +1554,10 @@ ouletteIdentifier is a valid GUID, search by LeadRouletteId
 ```csharp
 public enum ProfileType
 {
-    ADMIN = 1,    // Full system access
-    BROKER = 2    // Limited access to own data
+    ADMIN = 1,
+    BROKER = 2,
+    INTEGRATION = 3,
+    REGIONAL_MASTER = 4
 }
 ```
 
@@ -1737,7 +1821,25 @@ Smtp__FromName=IMOB Manager
 
 # Frontend (Optional)
 Frontend__BaseUrl=https://your-frontend-url.com
+
+# Lead expiration / roulette reassignment (Optional)
+LeadExpiration__EnableAutoExpiration=false
+LeadExpiration__CheckIntervalSeconds=60
+LeadExpiration__MaxBatchSize=100
+LeadExpiration__MaxReassignmentAgeHours=24
+LeadExpiration__PauseStartLocalTime=20:45:00
+LeadExpiration__PauseEndLocalTime=07:55:00
 ```
+
+**Lead expiration variables**:
+- `LeadExpiration__EnableAutoExpiration`: enables the background worker that redistributes expired pending roulette assignments. Keep `false` unless automatic reassignment is intentionally enabled.
+- `LeadExpiration__CheckIntervalSeconds`: interval between worker scans.
+- `LeadExpiration__MaxBatchSize`: maximum number of eligible assignments processed per scan.
+- `LeadExpiration__MaxReassignmentAgeHours`: maximum age of an expired assignment eligible for redistribution. Older historical assignments are ignored to prevent replaying old leads and sending unexpected notifications.
+- Night pause is enabled by default for the current Brazil operation (`America/Sao_Paulo`); no environment variable is required. If the system expands internationally, expose the enable flag and time zone as deployment configuration at that point.
+- `LeadExpiration__PauseStartLocalTime`: local time when the pause begins (default `20:45:00`).
+- `LeadExpiration__PauseEndLocalTime`: local time when the timer resumes (default `07:55:00`).
+- `LeadExpiration__TimeZoneId`: time zone used for the pause schedule (default `America/Sao_Paulo`).
 
 **Security Considerations**:
 - Never commit environment variables or secrets to Git repository
@@ -2092,7 +2194,7 @@ CREATE TABLE "IntegrationTokenMetadata" (
 ### Frontend Implementation
 
 **New Components**:
-1. **Integration Management Page** (`/administracao/integracao`): Admin-only page for token management
+1. **Integration Management Page** (`/administracao/integracao`): Page for admin and broker token management
 2. **Integration Service**: API client for token generation and metadata retrieval
 3. **Webhook Documentation**: Complete endpoint documentation with payload examples and field descriptions
 
@@ -2155,12 +2257,12 @@ CREATE TABLE "IntegrationTokenMetadata" (
 
 ## External Lead Integration & Campaign Dashboard
 
-**Overview**: The `POST /api/integrations/leads` endpoint receives external leads from Make/n8n/Zapier and maps optional marketing fields (`CampaignId`, `CampaignName`, `AdSetId`, `AdSetName`, `AdId`, `AdName`, `FormId`) directly to the `Lead` entity as plain strings. It also resolves the lead roulette from an explicit `RouletteIdentifier` or from the `|| <identifier>` suffix embedded in `AdName`. If the identifier extracted from `AdName` cannot be resolved to a roulette, the lead falls back to the organization's default roulette for broker distribution; only an unresolved *explicit* `RouletteIdentifier` returns 400.
+**Overview**: The `POST /api/integrations/leads` endpoint receives external leads from Make/n8n/Zapier and maps optional marketing fields (`CampaignId`, `CampaignName`, `AdSetId`, `AdSetName`, `AdId`, `AdName`, `FormId`) directly to the `Lead` entity as plain strings. It also resolves the lead roulette from an explicit `RouletteIdentifier` or from the `|| <identifier>` suffix embedded in `AdName`. An unresolved identifier — explicit or extracted — falls back to the organization's default roulette so the lead is still distributed to an active broker; this is expected behavior, recorded as `ProcessedWithWarning` in `IntegrationLeadLogs` without triggering admin notifications.
 
 **Key Behaviors**:
 - `RouletteIdentifier` has priority over `AdName` extraction.
 - `AdName` may contain `|| 115` or `|| NomeDaRoleta`; the text after `||` is used as the roulette identifier.
-- An unresolved explicit `RouletteIdentifier` returns 400; an unresolved extracted identifier falls back to the organization's default roulette so the lead is still distributed to an active broker.
+- Unresolved roulette identifiers (explicit or extracted) fall back to the organization's default roulette; no error is returned and no WhatsApp notification is sent — the mismatch is recorded only in the integration log.
 - The campaign dashboard (`/api/campaigns-dashboard`) aggregates leads by `Campaign > AdSet > Ad` and is ADMIN-only.
 
 **Deployment Note**: New `Lead` columns (`AdSetId`, `AdSetName`) are added via the manual SQL script `SQL/20260828_AddAdSetFieldsToLead.sql`.
@@ -2169,13 +2271,45 @@ CREATE TABLE "IntegrationTokenMetadata" (
 
 ## Commercial Funnel (Funil Comercial)
 
-**Overview**: The `/dashboard/management` endpoint returns a `corporateFunnel` collection used by the `DashboardFunnel` component on the **Management Dashboard**. The funnel displays the number of leads in each stage of the organization's lead pipeline.
+**Overview**: The `/dashboard/management` endpoint returns a `corporateFunnel` collection used by the `DashboardFunnel` component on the **Management Dashboard**. The analytic chart displays cumulative milestone totals: how many leads in the selected cohort reached each recognized stage, regardless of their current stage.
 
 **Key Behaviors**:
 - The funnel shows only `PipelineType.Lead` stages, matching the lead kanban.
 - `PipelineType.Sale` stages (e.g., sales/vendas) are excluded from the funnel.
-- Lead counts are grouped by `PipelineStageId` to avoid collisions when multiple pipelines use the same `Order` value.
-- Stages are ordered by `PipelineStage.Order` and include stages with zero leads.
+- Counts use the persisted milestone fields (`AcceptedAt`, `IsQualified`,
+  `SentToAnalysisAt`, `VisitDoneAt`, `ClosingDoneAt`, and `SaleId`) instead of
+  the current `PipelineStageId`, so a lead remains counted in every milestone
+  it has reached.
+- The `LEAD_ENTRY` label is rendered as `Novo Lead` in the chart only; the
+  configured pipeline-stage name remains unchanged elsewhere.
+- Only stages with a recognized `RequiredStageType` milestone are rendered.
+- Counts are scoped to the selected organization, broker, and `Lead.CreatedAt`
+  cohort. Percentages use the `LEAD_ENTRY` total as their denominator.
+- Funnel milestone snapshots are cached per API instance and shared across the
+  whole organization: the cache key is `organization + CreatedAt cohort`
+  only (not per broker), so the admin dashboard and every broker's dashboard
+  for the same org/period reuse one cached lead set instead of one each. Broker
+  filtering is applied in-memory when building the response, not when
+  loading/refreshing the cache.
+- The first request performs a full projection; later refreshes query only
+  leads created or updated after the cached cutoff, with a small overlap
+  margin subtracted from the stored cutoff so a lead whose `UpdatedAt` became
+  visible to the read slightly after it was stamped is still re-checked on
+  the next refresh instead of being silently skipped. The snapshot has a
+  five-minute automatic refresh interval, a manual force-refresh path, and a
+  25-hour safety expiry (full rebuild) to absorb drift from writes that
+  bypass the normal update path (e.g. direct SQL scripts).
+- The recognized-stage catalog for an organization is cached separately for
+  10 minutes (pipeline stages rarely change), avoiding a stage-catalog query
+  on every funnel request even when the lead snapshot itself is served from
+  cache.
+- `NoResponseCount`/`StoppedRespondingCount` per milestone only count leads
+  currently sitting in that exact pipeline stage (response markers stay
+  attached to the lead's current operational stage, not to every milestone
+  it has historically reached), matching the existing response-status rules.
+- The response includes `corporateFunnelCache.updatedAt` (or
+  `leadFunnelCache.updatedAt` for the broker dashboard) so the UI can show data
+  freshness. The cache is intentionally in-memory and does not require Redis.
 
 ---
 
@@ -2193,9 +2327,89 @@ CREATE TABLE "IntegrationTokenMetadata" (
 
 **Rules**:
 - Ratio = source count / destination count; integers render without decimals (`35`), non-integers with two Brazilian decimals (`12,50`); `--` when destination count is zero.
-- `LEAD_STOPPED_RESPONDING` ("Parou de Responder") is hidden from the corporate funnel chart only — it stays in the database, other reports, and is not one of the 15 relationships.
+- Response markers are not pipeline stages or funnel relationships. `NO_RESPONSE` and `STOPPED_RESPONDING` remain attached to the lead's current operational stage and are segmented in the corporate funnel chart.
+- A lead marked `NO_RESPONSE` or `STOPPED_RESPONDING` can be reactivated from lead management screens by clearing only `ResponseStatus` and response metadata; its current `PipelineStageId` and position remain unchanged. The backend enforces ownership/admin authorization and rejects reactivation for leads that already generated a sale.
 - The business rule is explained once via an `(i)` info icon `Tooltip` next to the section title — never repeated inside each card.
 - Layout: LEAD group spans full width (5 cards); the remaining source groups use a compact 2-column grid on desktop/tablet and a single column on mobile.
+
+---
+
+## Recent Changes (v1.7.0 - 2026-10-21)
+
+### Automatic commission generation
+
+**Backend** (`imob-manager`):
+1. Sale generation now validates commission inputs and creates the linked commission atomically with the sale and lead conversion.
+2. The generated commission starts as `PaymentStatus.Pending` and uses the sale's broker, customer, property, and organization.
+
+**Frontend** (`imob-manager-front`):
+1. The existing sale-generation form continues to provide the commission percentages and optional bonus; no second commission action is required for the initial commission.
+
+**Version impact:** `MINOR` — backward-compatible sale workflow enhancement (application version `1.6.2` → `1.7.0`).
+
+---
+
+## Recent Changes (v1.6.2 - 2026-10-21)
+
+### Broker sales and customer access isolation
+
+**Backend** (`imob-manager`):
+1. Enforced broker ownership for sales reads, details, status changes, creation, sale generation, commission generation, and exports.
+2. Restricted customer CRUD endpoints to admins while preserving the entity for internal metrics and sale/commission relationships.
+
+**Frontend** (`imob-manager-front`):
+1. Added defensive broker filtering to the Sales Kanban.
+2. Removed the standalone Customers menu and route for all profiles.
+
+**Version impact:** `PATCH` — security and access-control correction (application version `1.6.1` → `1.6.2`).
+
+---
+
+## Recent Changes (v1.6.1 - 2026-10-21)
+
+### Expired assignment replay protection
+
+**Backend** (`imob-manager`):
+1. Added `LeadExpiration__MaxReassignmentAgeHours`, defaulting to `24`.
+2. Automatic redistribution now ignores historical expired assignments outside the configured window, preventing old leads from being reassigned and notifying brokers after a production restart or backlog replay.
+3. Documented all `LeadExpiration__*` environment variables and their operational impact.
+
+**Version impact:** `PATCH` — production safety fix for automatic lead expiration (application version `1.6.0` → `1.6.1`).
+
+---
+
+## Recent Changes (v1.6.0 - 2026-10-16)
+
+### Broker campaign dashboard access
+
+**Backend** (`imob-manager`):
+1. Allowed `ADMIN` and `BROKER` access to the campaign dashboard endpoints.
+2. Kept organization isolation and scoped broker requests to leads where the authenticated broker is `AssignedBrokerId` or `OwnerBrokerId`.
+3. Integration tokens created by a broker already assign incoming leads to that broker; those leads are now included in the broker's campaign analytics.
+
+**Frontend** (`imob-manager-front`):
+1. Exposed `/administracao/campanhas` to brokers in the sidebar and route guard.
+2. Added the admin-only broker filter, populated only with brokers who have active integration tokens.
+3. Preserved the existing campaign filters and tables for both profiles.
+
+**Version impact:** `MINOR` — backward-compatible broker campaign analytics access (application version `1.5.0` → `1.6.0`).
+
+---
+
+## Recent Changes (v1.5.0 - 2026-10-16)
+
+### Lead response status and funnel breakdown
+
+**Backend** (`imob-manager`):
+1. Persisted `ResponseStatus`, `ResponseNotes`, `ResponseMarkedAt`, and `ResponseMarkedById` on `Lead`; added `PATCH /api/leads/{id}/response-status`.
+2. Removed response-only stages from new organization seeding and grouped `NONE`/`NO_RESPONSE`/`STOPPED_RESPONDING` funnel counts by current `PipelineStageId`.
+3. Added production SQL for the additive schema and transactional legacy-stage correction/removal.
+
+**Frontend** (`imob-manager-front`):
+1. Added the lead-card quick response action, contextual `Sem resposta`/`Parou de responder` flows, confirmation/loading feedback, and per-column response filters beside **Order by**.
+2. Updated `DashboardFunnel` to render response-status segments inside each stage total and added `SEM RESPOSTA`/`PARARAM DE RESPONDER` summary cards.
+
+**Version impact:** `MINOR` — backward-compatible lead workflow and analytics enhancement (application version `1.4.0` → `1.5.0`).
 
 ---
 
@@ -2243,7 +2457,178 @@ CREATE TABLE "IntegrationTokenMetadata" (
 - `b0461bc`: fix: allow lead rejection for manually assigned leads
 - `2e8c5e7`: fix: allow lead rejection without leadRouletteId requirement
 
+## Lead Pipeline Filter Persistence (2026-10-28)
 
+The lead Kanban persists its filter state in browser `localStorage`, scoped by organization and authenticated user. For administrators without a saved preference, the assigned-broker filter defaults to the authenticated administrator's own user. Clearing the filter is persisted so the administrator can continue viewing all leads. Brokers retain the existing default behavior. Storage is versioned and malformed values are ignored safely.
 
+## Lead Roulette Identifier (2026-10-28)
 
+Added `LeadRoulette.Identifier`, a stable, machine-friendly identifier auto-derived from `Name` via `StringUtil.ToIdentifier` (strip accents, uppercase, collapse non-alphanumeric runs into a single underscore — e.g. "Teste Gabriel" → `TESTE_GABRIEL`). Computed on `CreateAsync`/`RenameAsync`, validated for per-organization uniqueness (`LEAD_ROULETTE_IDENTIFIER_ALREADY_EXISTS`), and included in `LeadRouletteDTO`. `ResolveByIdentifierAsync` now matches, in order, GUID → `Identifier` → normalized `Name`, so a webhook can send `TESTE_GABRIEL`, `Teste Gabriel`, or the GUID interchangeably. An identifier that does not resolve still falls back to the organization's default roulette — consistent with existing name-based resolution — with no error and no WhatsApp notification. The roulette management screen (`LeadDistribution.tsx`) displays the identifier under the roulette name with a copy-to-clipboard action. Existing rows are backfilled by `SQL/20261028_AddLeadRouletteIdentifier.sql` using an equivalent pure-SQL normalization (no extension dependency).
 
+## Regions & Regional Master Organization Switch (2026-10-29)
+
+**Spec**: `specs/active/users/2026-10-29-regional-master-organization-switch.md`
+
+Introduces a `Region` grouping of organizations (e.g. "Vale dos Sinos") and a new `ProfileType.REGIONAL_MASTER = 4` profile. A `REGIONAL_MASTER` has ADMIN-equivalent access, but to whichever organization is currently active in their JWT, not a fixed one — they can switch their active organization to any other organization sharing the region of their **home** organization (`User.OrganizationId`), directly from the TopBar, without logging out. The system still operates on exactly one active organization at a time; no EF Core global query filter changes — every existing `OrganizationId == tenantContext.OrganizationId` filter is untouched, only the organization bound to `org_id` in the active JWT changes.
+
+- **Entities**: New `Region` (`Name`, `Slug` unique, `Status`). `Organization.RegionId` (nullable FK, `SetNull` on delete). Migration: `SQL/20261029_AddRegionsAndOrganizationRegion.sql` (no backfill — `RegionId` starts null everywhere).
+- **Joining a region** (`ADMIN`-only, scoped to the caller's own organization): `GET /api/regions` (list all active regions), `GET /api/regions/current` (the caller's organization's region, if any), `POST /api/regions` (create a region with a `StringUtil.NormalizeName`-derived slug and link the caller's organization to it; rejects duplicate names via `REGION_NAME_ALREADY_EXISTS`), `POST /api/regions/join` (link to an existing region by id; rejects missing/inactive regions via `REGION_NOT_FOUND`). An organization belongs to at most one region at a time; joining a different region replaces the link. Frontend: `/administracao/regiao` (`RegionSettings.tsx`), gated by the new `strictAdminOnly` route flag (visible to `ADMIN` only, not `REGIONAL_MASTER` — region linking is a structural decision for each organization's own admin, not something a visiting regional master should change).
+- **Granting the profile**: `REGIONAL_MASTER` is selectable in the Users management screen (`Users.tsx`) exactly like `ADMIN`/`BROKER` today, by an `ADMIN` of the organization (same existing user CRUD flow, no new UI pattern).
+- **Switching organization**: `GET /api/auth/available-organizations` lists every active organization sharing the region of the current user's **home** organization (always re-derived from `User.OrganizationId` in the DB, never from the active token, so a `REGIONAL_MASTER` can always switch back home even after switching away); returns an empty list (or a single self-entry when unlinked) for non-`REGIONAL_MASTER` users. `POST /api/auth/switch-organization` (`SwitchOrganizationDTO { organizationId }`) validates, in order: user active, home organization active, `ProfileType == REGIONAL_MASTER`, target organization active, and (unless switching back to the home organization) target organization's `RegionId` matches the home organization's `RegionId` — any failure throws `ForbiddenException` (403), never a 500 or a silently-issued token. On success it re-issues a JWT via the same `GenerateJwtToken` used by login, keeping `sub`/`email`/`given_name`/`profile_type` from the original user and only replacing `org_id`/`org_slug`/`org_name`, returned as the same `TokensDTO { User, Token, Tenant }` shape as `POST /api/auth` login.
+- **Authorization audit**: Every controller `[Authorize(ProfileType.ADMIN)]` and `[Authorize(ProfileType.ADMIN, ProfileType.BROKER)]` attribute (except `RegionsController`'s `Create`/`Join`/`List`, which stay `ADMIN`-only) now also accepts `ProfileType.REGIONAL_MASTER`, so a regional master operating in another organization retains the same access an admin/broker of that organization would have — leads, sales, commissions, roulettes, pipelines, tags, WhatsApp instances, dashboards, integration tokens/logs, and user management.
+- **Frontend**: `AuthContext` gains `switchOrganization(organizationId)`, which calls the switch endpoint and reuses the existing `applyAuthResponse` login-response handler as-is (same `localStorage`/state persistence as a fresh login). `TopBar.tsx`'s organization name/slug display becomes a clickable control only when `user.profileType === REGIONAL_MASTER` and more than one organization is available; it opens a menu listing every organization in the region (current one checked/bold), and on selection switches and reloads the page so every organization-scoped page re-fetches cleanly. Non-`REGIONAL_MASTER` users see the exact same static display as before (zero behavior change). `Sidebar.tsx`'s `adminOnly` gate now also admits `REGIONAL_MASTER` (new `isAdmin = ADMIN || REGIONAL_MASTER`); the new `strictAdminOnly` flag is `ADMIN`-only and used solely by the `/administracao/regiao` route. `RoleBadge` and `getProfileLabel` (`TopBar.tsx`) display "MASTER REGIONAL"/"Master Regional" for the new profile.
+- **Out of scope for this iteration**: aggregated/cross-organization dashboards (switch is one-organization-at-a-time only), multi-region membership, and self-service public organization signup.
+
+## Lead Dashboard Cohort Metrics (2026-10-29)
+
+**Definition**: Lead dashboard KPIs measure unique leads in the selected
+cohort, not the number of roulette assignment attempts. The source of truth
+for the cohort is `LeadAssignments`, but a lead is counted at most once by
+`LeadId`.
+
+### Received Leads
+
+- `LeadsReceived` is `COUNT(DISTINCT LeadAssignments.LeadId)` for assignments
+  whose `AssignedAt` falls inside the selected period.
+- Reassigning the same lead after expiration does not increment
+  `LeadsReceived` again.
+- A lead that is delivered to multiple brokers remains one received lead for
+  the organization. Broker-scoped dashboards count one lead for that broker
+  when the broker has an assignment for the lead in the cohort.
+- The total number of assignment rows is an operational delivery metric, not
+  the `LeadsReceived` KPI. If needed, it must be exposed separately as
+  `RouletteDeliveries`/`Entregas da Roleta`.
+- `Leads` row count and `LeadsReceived` are different concepts: the former
+  represents all leads stored in the organization, while the latter is the
+  distinct-lead cohort for the selected period.
+
+### Mutually Exclusive Outcomes
+
+The outcome cards must classify each unique lead only once, so their totals
+must not be inflated by repeated roulette assignments and must reconcile with
+the received cohort:
+
+1. **Accepted**: a lead is classified as accepted when it has an accepted
+   assignment in the cohort. Acceptance takes precedence over all previous
+   expired assignments. A lead that expired and was later accepted appears
+   only in `LeadsAccepted`, not in `LeadsExpired`.
+2. **Pending**: a lead with no accepted assignment is classified as pending
+   when its latest assignment in the cohort is `Pending`.
+3. **Expired**: a lead with no accepted assignment is classified as expired
+   when its latest assignment in the cohort is `Expired`.
+4. **Rejected/other**: if a future assignment status is introduced, it must
+   receive an explicit KPI category or be documented as excluded. It must
+   never silently disappear from the reconciliation.
+
+For the current status catalog, the expected reconciliation is:
+
+```text
+LeadsReceived = LeadsAccepted + LeadsPending + LeadsExpired
+```
+
+The same lead must not be counted simultaneously as accepted, pending, and
+expired. Historical assignment rows remain available for auditing and roulette
+delivery analysis, but they do not create additional lead KPI units.
+
+### Dashboard Scope and Examples
+
+- Management dashboards apply the active organization scope and classify the
+  organization-wide unique-lead cohort.
+- Broker dashboards apply the active organization and broker scope.
+- A lead received by broker A, expired, then received by broker B is one
+  organization lead. It is one received lead for A's broker-scoped cohort if
+  A's assignment is in the selected cohort, and one received lead for B if
+  B's assignment is in the selected cohort; it is never counted multiple
+  times within the same broker's KPI.
+- If 10 unique leads were received, 5 accepted, 3 expired, and 2 remain
+  pending, the dashboard must show `10 / 5 / 3 / 2`, regardless of how many
+  `LeadAssignments` were generated by retries or redistributions.
+- Repeated expiration/reassignment may remain in the historical assignment
+  ledger, but it must not create phantom received leads in analytics.
+
+### Implementation Rules
+
+- Repository KPI queries must use database-side `COUNT(DISTINCT "LeadId")`
+  or an equivalent latest-assignment grouping; never count raw assignment
+  rows for the lead totals.
+- Accepted, pending, and expired queries must use the same received cohort and
+  the same organization/broker scope as the received query.
+- The dashboard response must expose explicit fields for received, accepted,
+  pending, and expired totals.
+- Automated tests must cover a lead with multiple expired assignments, a lead
+  that expires and is later accepted, broker scoping, organization scoping,
+  and reconciliation of the four KPI values.
+
+---
+
+## Recent Changes (v1.10.0 - 2026-10-30)
+
+### Lead outcome analytics, expired assignment visibility, and regional operations
+
+**Backend** (`imob-manager`):
+1. Lead dashboard KPIs now classify each unique lead once, preserving the
+   reconciliation `LeadsReceived = LeadsAccepted + LeadsPending + LeadsExpired`
+   instead of counting repeated roulette-assignment rows.
+2. Expired assignment history is queryable independently of the normal
+   operational lead list, and `REGIONAL_MASTER` retains admin-equivalent
+   organization-scoped access.
+3. Regions allow organizations to be grouped under one shared regional scope;
+   `POST /api/auth/switch-organization` re-issues a JWT for the selected
+   organization while preserving `User.OrganizationId` as the home
+   organization.
+4. The cumulative commercial funnel uses organization/cohort snapshots with
+   incremental refresh, response-status segmentation, cache timestamps, and
+   `Leads` indexes on `OrganizationId + CreatedAt/UpdatedAt` for dashboard
+   performance.
+
+**Frontend** (`imob-manager-front`):
+1. The lead Kanban keeps expired assignments out of the default query; the
+   `Aguardando aceite` column can explicitly load expired cards through its
+   dedicated filter option without mixing them into `Todos`.
+2. Management and broker dashboards render the corrected received/accepted/
+   pending/expired totals, funnel freshness timestamp, zero funnel totals, and
+   pending lead-assignment cards.
+3. `REGIONAL_MASTER` users can switch organizations from the TopBar, while
+   `ADMIN` users can manage the organization's region from
+   `/administracao/regiao`.
+4. Analytic charts and header controls no longer enter a React update loop or
+   emit invalid SVG values when loading or refreshing dashboard data.
+5. Login/session/theme storage now falls back safely when browser storage is
+   restricted, and the build targets Safari 13-compatible output.
+
+**Deployment requirements**:
+- Apply `SQL/20261029_AddRegionsAndOrganizationRegion.sql` if the `Regions`
+  table and `Organizations.RegionId` do not already exist.
+- Seed/link the production `Vale dos Sinos` region and assign the master user
+  `ProfileType = 4` plus the principal home organization. The master user must
+  sign in again to receive the `REGIONAL_MASTER` JWT.
+- Apply the `AddLeadDashboardFunnelIndexes` EF migration (or equivalent SQL)
+  so the funnel snapshot queries have the new `Leads` indexes.
+
+**Version impact:** `MINOR` — backward-compatible regional management,
+analytics, and lead-history workflow enhancements (application version
+`1.9.0` → `1.10.0`).
+
+---
+
+## Recent Changes (v1.10.1 - 2026-10-30)
+
+### Regional-master lead management permissions hotfix
+
+**Frontend** (`imob-manager-front`):
+1. `REGIONAL_MASTER` now uses the same non-structural administrative lead
+   controls as `ADMIN`, matching the backend's admin-equivalent authorization.
+2. The Lead Kanban broker filter, stage management actions, administrative lead
+   card behavior, and tag management controls are available to
+   `REGIONAL_MASTER` users.
+3. Management Leads now exposes the broker filter and the `Leads descartados`
+   queue to `REGIONAL_MASTER`, including reactivation and inactivation actions
+   already authorized by the backend.
+
+**Deployment requirements**:
+- No database migration or SQL update is required.
+- Existing `REGIONAL_MASTER` users only need to reload the frontend; no new JWT
+  is required for this frontend authorization fix.
+
+**Version impact:** `PATCH` — role-permission regression fix (application
+version `1.10.0` → `1.10.1`).

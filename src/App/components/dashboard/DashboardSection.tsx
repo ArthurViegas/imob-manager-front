@@ -26,7 +26,7 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({
 
   return (
     <Card
-      bordered={false}
+      variant="borderless"
       style={{
         borderRadius: 12,
         border: `1px solid ${token.colorBorderSecondary}`,

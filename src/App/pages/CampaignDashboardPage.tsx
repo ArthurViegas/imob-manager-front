@@ -1,19 +1,19 @@
-import React, { useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Navigate } from 'react-router-dom'
-import { Alert, Button, Spin } from 'antd'
-import { ReloadOutlined } from '@ant-design/icons'
+import { Alert, Spin } from 'antd'
 import { useAuth } from '../../contexts/AuthContext'
-import { getCampaignDashboardOverview, getCampaignLeadDetails } from '../../services/campaignDashboardService'
+import {
+  getCampaignDashboardBrokers,
+  getCampaignDashboardOverview,
+} from '../../services/campaignDashboardService'
+import { getBrokers } from '../../services/userService'
 import type { CampaignDashboardFilters } from '../../types/campaignDashboard'
 import { ProfileType } from '../../types/auth'
-import { PageHeader } from '../components/management'
 import CampaignDashboardHeader from '../components/dashboards/CampaignDashboard/CampaignDashboardHeader'
 import CampaignDashboardKPIGrid from '../components/dashboards/CampaignDashboard/CampaignDashboardKPIGrid'
 import CampaignMetricsTable from '../components/dashboards/CampaignDashboard/CampaignMetricsTable'
 import AdSetMetricsTable from '../components/dashboards/CampaignDashboard/AdSetMetricsTable'
 import AdMetricsTable from '../components/dashboards/CampaignDashboard/AdMetricsTable'
-import CampaignLeadDetailsTable from '../components/dashboards/CampaignDashboard/CampaignLeadDetailsTable'
 
 const DEFAULT_FILTERS: CampaignDashboardFilters = {
   startDate: null,
@@ -26,10 +26,6 @@ const DEFAULT_FILTERS: CampaignDashboardFilters = {
 const CampaignDashboardPage: React.FC = () => {
   const { user, authenticated } = useAuth()
 
-  if (!authenticated || user?.profileType !== ProfileType.ADMIN) {
-    return <Navigate to="/" replace />
-  }
-
   const [pendingFilters, setPendingFilters] = useState<CampaignDashboardFilters>({
     ...DEFAULT_FILTERS,
     organizationId: user?.organizationId || '',
@@ -39,26 +35,35 @@ const CampaignDashboardPage: React.FC = () => {
     organizationId: user?.organizationId || '',
   })
 
-  const [leadDetailsPage, setLeadDetailsPage] = useState({ page: 1, pageSize: 20 })
+  const serverFilters = useMemo<CampaignDashboardFilters>(() => ({
+    startDate: appliedFilters.startDate,
+    endDate: appliedFilters.endDate,
+    integrationOwnerId: appliedFilters.integrationOwnerId,
+    assignedBrokerId: appliedFilters.assignedBrokerId,
+    organizationId: appliedFilters.organizationId,
+  }), [
+    appliedFilters.startDate,
+    appliedFilters.endDate,
+    appliedFilters.integrationOwnerId,
+    appliedFilters.assignedBrokerId,
+    appliedFilters.organizationId,
+  ])
 
   const {
     data,
     isLoading,
     error,
     isFetching,
-    refetch,
   } = useQuery({
     queryKey: [
       'campaign-dashboard',
       appliedFilters.startDate,
       appliedFilters.endDate,
-      appliedFilters.campaignName,
-      appliedFilters.adSetName,
-      appliedFilters.adName,
+      appliedFilters.integrationOwnerId,
+      appliedFilters.assignedBrokerId,
       user?.organizationId,
     ],
-    queryFn: () =>
-      getCampaignDashboardOverview(appliedFilters),
+    queryFn: () => getCampaignDashboardOverview(serverFilters),
     staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
     retry: 2,
@@ -66,48 +71,61 @@ const CampaignDashboardPage: React.FC = () => {
     enabled: !!authenticated && !!user?.organizationId,
   })
 
-  const {
-    data: leadDetails,
-    isLoading: leadDetailsLoading,
-  } = useQuery({
-    queryKey: [
-      'campaign-dashboard-leads',
-      appliedFilters.startDate,
-      appliedFilters.endDate,
-      appliedFilters.campaignName,
-      appliedFilters.adSetName,
-      appliedFilters.adName,
-      leadDetailsPage.page,
-      leadDetailsPage.pageSize,
-      user?.organizationId,
-    ],
-    queryFn: () =>
-      getCampaignLeadDetails(
-        appliedFilters,
-        leadDetailsPage.page,
-        leadDetailsPage.pageSize
-      ),
+  const { data: integrationOptions = [] } = useQuery({
+    queryKey: ['campaign-dashboard-brokers', user?.organizationId],
+    queryFn: getCampaignDashboardBrokers,
     staleTime: 5 * 60 * 1000,
-    gcTime: 10 * 60 * 1000,
-    retry: 2,
-    retryDelay: 1000,
-    enabled: !!authenticated && !!user?.organizationId,
+    enabled: !!authenticated
+      && user?.profileType === ProfileType.ADMIN
+      && !!user?.organizationId,
   })
 
-  const handleSearch = () => {
-    setAppliedFilters(pendingFilters)
-    setLeadDetailsPage({ page: 1, pageSize: 20 })
-  }
+  const { data: brokerOptions = [] } = useQuery({
+    queryKey: ['campaign-dashboard-assigned-brokers', user?.organizationId],
+    queryFn: getBrokers,
+    staleTime: 5 * 60 * 1000,
+    enabled: !!authenticated
+      && user?.profileType === ProfileType.ADMIN
+      && !!user?.organizationId,
+    select: (users) => users.map((userItem) => ({ id: userItem.id, name: userItem.name })),
+  })
 
-  const handleClear = () => {
-    const reset = { ...DEFAULT_FILTERS, organizationId: user?.organizationId || '' }
-    setPendingFilters(reset)
-    setAppliedFilters(reset)
-    setLeadDetailsPage({ page: 1, pageSize: 20 })
-  }
+  useEffect(() => {
+    const debounce = window.setTimeout(() => {
+      setAppliedFilters(pendingFilters)
+    }, 350)
 
-  const handlePageChange = (page: number, pageSize: number) => {
-    setLeadDetailsPage({ page, pageSize })
+    return () => window.clearTimeout(debounce)
+  }, [pendingFilters])
+
+  const filteredAggregations = useMemo(() => {
+    const campaignFilter = (appliedFilters.campaignName ?? '').trim().toLocaleLowerCase()
+    const adSetFilter = (appliedFilters.adSetName ?? '').trim().toLocaleLowerCase()
+    const adFilter = (appliedFilters.adName ?? '').trim().toLocaleLowerCase()
+    const includesFilter = (value: string, filter: string) => (
+      !filter || value.toLocaleLowerCase().includes(filter)
+    )
+
+    return {
+      campaigns: data?.campaignAggregation.filter((item) =>
+        includesFilter(item.campaignName, campaignFilter)),
+      adSets: data?.adSetAggregation.filter((item) =>
+        includesFilter(item.campaignName, campaignFilter)
+        && includesFilter(item.adSetName, adSetFilter)),
+      ads: data?.adAggregation.filter((item) =>
+        includesFilter(item.campaignName, campaignFilter)
+        && includesFilter(item.adSetName, adSetFilter)
+        && includesFilter(item.adName, adFilter)),
+    }
+  }, [
+    data,
+    appliedFilters.campaignName,
+    appliedFilters.adSetName,
+    appliedFilters.adName,
+  ])
+
+  if (!authenticated || !user) {
+    return null
   }
 
   if (isLoading) {
@@ -133,19 +151,12 @@ const CampaignDashboardPage: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <PageHeader
-        title="Dashboard de Campanhas"
-        extra={
-          <Button icon={<ReloadOutlined />} onClick={() => refetch()} loading={isFetching} aria-label="Atualizar" />
-        }
-      />
-
       <CampaignDashboardHeader
         pendingFilters={pendingFilters}
         onPendingFiltersChange={setPendingFilters}
-        onSearch={handleSearch}
-        onClear={handleClear}
-        loading={isFetching}
+        integrationOptions={integrationOptions}
+        brokerOptions={brokerOptions}
+        showBrokerFilter={(user?.profileType === ProfileType.ADMIN || user?.profileType === ProfileType.REGIONAL_MASTER)}
       />
 
       {data && (
@@ -157,7 +168,7 @@ const CampaignDashboardPage: React.FC = () => {
 
       {data && (
         <CampaignMetricsTable
-          items={data.campaignAggregation}
+          items={filteredAggregations.campaigns ?? []}
           loading={isFetching}
           description={data.chartDescriptions?.campaignAggregation}
         />
@@ -165,7 +176,7 @@ const CampaignDashboardPage: React.FC = () => {
 
       {data && (
         <AdSetMetricsTable
-          items={data.adSetAggregation}
+          items={filteredAggregations.adSets ?? []}
           loading={isFetching}
           description={data.chartDescriptions?.adSetAggregation}
         />
@@ -173,18 +184,12 @@ const CampaignDashboardPage: React.FC = () => {
 
       {data && (
         <AdMetricsTable
-          items={data.adAggregation}
+          items={filteredAggregations.ads ?? []}
           loading={isFetching}
           description={data.chartDescriptions?.adAggregation}
         />
       )}
 
-      <CampaignLeadDetailsTable
-        data={leadDetails || null}
-        loading={leadDetailsLoading || isFetching}
-        onPageChange={handlePageChange}
-        description={data?.chartDescriptions?.leads}
-      />
     </div>
   )
 }

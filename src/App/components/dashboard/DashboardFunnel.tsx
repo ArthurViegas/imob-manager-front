@@ -13,12 +13,16 @@ export interface DashboardFunnelProps {
   height?: number
   showSummary?: boolean
   funnelSummary?: FunnelSummary
+  cacheUpdatedAt?: string
 }
 
-// Trapezoid funnel visualization with legend on left and funnel on right.
-// Each stage is narrower than the previous (true funnel shape).
-// Optional summary cards at bottom for overall conversion, average time, total sales.
-const normalizeStageLabel = (label: string): string => {
+// Inverted pyramid visualization with cumulative milestone totals. The width
+// follows the configured stage position, not the value, so the visual language
+// remains stable even when cumulative totals do not decrease perfectly.
+const normalizeStageLabel = (label: string, requiredStageTypeCode?: string): string => {
+  if (requiredStageTypeCode === 'LEAD_ENTRY') return 'Novo Lead'
+  if (requiredStageTypeCode === 'LEAD_ACCEPTED') return 'Lead Aceito'
+
   const spacedLabel = label
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/[_-]+/g, ' ')
@@ -26,18 +30,34 @@ const normalizeStageLabel = (label: string): string => {
   return toTitleCase(spacedLabel)
 }
 
-const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, stageColors, height = 200, showSummary = false, funnelSummary }) => {
+const DashboardFunnel: React.FC<DashboardFunnelProps> = ({
+  stages,
+  stageLabels,
+  stageColors,
+  height = 200,
+  showSummary = false,
+  funnelSummary,
+  cacheUpdatedAt,
+}) => {
   const { token } = theme.useToken()
   const { mode } = useThemeMode()
   const isDark = mode === 'dark'
   const { isMobile } = useBreakpoint()
 
   const funnelLevels = stages.map((stage, index) => ({
-    label: normalizeStageLabel(stageLabels?.[stage.stage] ?? stage.stage),
+    label: normalizeStageLabel(stageLabels?.[stage.stage] ?? stage.stage, stage.requiredStageTypeCode),
     count: stage.count,
+    noResponseCount: stage.noResponseCount ?? 0,
+    stoppedRespondingCount: stage.stoppedRespondingCount ?? 0,
+    unmarkedCount: Math.max(
+      stage.count - (stage.noResponseCount ?? 0) - (stage.stoppedRespondingCount ?? 0),
+      0,
+    ),
     percentage: stage.percentage,
     color: stageColors?.[stage.stage] ?? getSeriesColor(index, isDark),
   }))
+  const totalNoResponse = funnelLevels.reduce((total, level) => total + level.noResponseCount, 0)
+  const totalStoppedResponding = funnelLevels.reduce((total, level) => total + level.stoppedRespondingCount, 0)
 
   // Use the same row height and gap for the legend and funnel bars so each stage aligns exactly.
   const levelGap = 6
@@ -48,6 +68,14 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {cacheUpdatedAt && (
+        <div style={{ color: token.colorTextSecondary, fontSize: 11 }}>
+          Dados dos totais atualizados às {new Date(cacheUpdatedAt).toLocaleTimeString('pt-BR', {
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+        </div>
+      )}
       {/* Funnel body with legend and visualization */}
       <div
         style={{
@@ -72,7 +100,7 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
               key={`legend-${index}`}
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'minmax(0, 1fr) 52px',
+                gridTemplateColumns: 'minmax(0, 1fr) 76px',
                 alignItems: 'center',
                 gap: 12,
                 minHeight: 0,
@@ -93,13 +121,14 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
                 </div>
               </div>
               <div style={{ fontSize: 11, color: token.colorTextSecondary, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                {level.percentage.toFixed(1)}%
+                <strong style={{ color: token.colorText }}>{level.count}</strong> · {level.percentage.toFixed(1)}%
               </div>
             </div>
           ))}
         </div>
 
-        {/* Trapezoid Funnel */}
+        {/* Inverted pyramid: each bar is a cumulative total, with width based
+            on its position rather than on the count. */}
         <div
           style={{
             width: '100%',
@@ -114,7 +143,6 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
           }}
         >
           {funnelLevels.map((level, index) => {
-            // Calculate width: wider at bottom, narrower at top
             const progress = index / Math.max(funnelLevels.length - 1, 1)
             const width = isMobile
               ? `${100 - (100 - (minFunnelWidth / maxFunnelWidth) * 100) * progress}%`
@@ -139,7 +167,83 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
                   transition: 'transform 0.2s ease',
                 }}
               >
-                <div style={{ fontSize: 16, fontWeight: 700 }}>{level.count}</div>
+                <div
+                  style={{
+                    display: 'flex',
+                    width: '100%',
+                    height: '100%',
+                    alignItems: 'stretch',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {level.unmarkedCount > 0 && (
+                    <div
+                      style={{
+                        flex: level.unmarkedCount,
+                        minWidth: 34,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '0 8px',
+                        fontSize: 16,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {level.unmarkedCount}
+                    </div>
+                  )}
+                  {level.noResponseCount > 0 && (
+                    <div
+                      style={{
+                        flex: level.noResponseCount,
+                        minWidth: 34,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '0 8px',
+                        backgroundColor: level.color,
+                        filter: 'brightness(1.18) saturate(0.8)',
+                        fontSize: 16,
+                        fontWeight: 700,
+                      }}
+                      title={`${level.noResponseCount} sem resposta`}
+                    >
+                      {level.noResponseCount}
+                    </div>
+                  )}
+                  {level.stoppedRespondingCount > 0 && (
+                    <div
+                      style={{
+                        flex: level.stoppedRespondingCount,
+                        minWidth: 34,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '0 8px',
+                        backgroundColor: 'rgba(0, 0, 0, 0.28)',
+                        fontSize: 16,
+                        fontWeight: 700,
+                      }}
+                      title={`${level.stoppedRespondingCount} pararam de responder`}
+                    >
+                      {level.stoppedRespondingCount}
+                    </div>
+                  )}
+                  {level.count === 0 && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: '100%',
+                        fontSize: 16,
+                        fontWeight: 700,
+                      }}
+                    >
+                      0
+                    </div>
+                  )}
+                </div>
               </div>
             )
           })}
@@ -151,7 +255,7 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: isMobile ? 'repeat(3, 1fr)' : 'repeat(3, auto)',
+            gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(5, auto)',
             gap: isMobile ? 8 : 12,
             justifyContent: 'flex-start',
           }}
@@ -196,6 +300,34 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({ stages, stageLabels, 
             <div style={{ fontSize: isMobile ? 9 : 10, fontWeight: 600, color: token.colorTextSecondary, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.02em' }}>TOTAL VENDAS</div>
             <div style={{ fontSize: isMobile ? 15 : 18, fontWeight: 700, color: token.colorText }}>
               {funnelSummary?.completedSalesCount ?? 0}
+            </div>
+          </div>
+          <div
+            style={{
+              padding: 12,
+              borderRadius: 8,
+              background: 'rgba(250, 173, 20, 0.12)',
+              border: '1px solid rgba(250, 173, 20, 0.3)',
+              minWidth: isMobile ? 0 : 140,
+            }}
+          >
+            <div style={{ fontSize: isMobile ? 9 : 10, fontWeight: 600, color: token.colorTextSecondary, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.02em' }}>SEM RESPOSTA</div>
+            <div style={{ fontSize: isMobile ? 15 : 18, fontWeight: 700, color: token.colorText }}>
+              {totalNoResponse}
+            </div>
+          </div>
+          <div
+            style={{
+              padding: 12,
+              borderRadius: 8,
+              background: 'rgba(120, 53, 15, 0.18)',
+              border: '1px solid rgba(120, 53, 15, 0.35)',
+              minWidth: isMobile ? 0 : 160,
+            }}
+          >
+            <div style={{ fontSize: isMobile ? 9 : 10, fontWeight: 600, color: token.colorTextSecondary, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.02em' }}>PARARAM DE RESPONDER</div>
+            <div style={{ fontSize: isMobile ? 15 : 18, fontWeight: 700, color: token.colorText }}>
+              {totalStoppedResponding}
             </div>
           </div>
         </div>

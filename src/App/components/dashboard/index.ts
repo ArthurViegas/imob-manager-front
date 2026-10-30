@@ -1,3 +1,4 @@
+export { default as AnalyticsDashboardFilters, createDefaultAnalyticsDashboardFilters } from './AnalyticsDashboardFilters'
 export { default as DashboardHeader } from './DashboardHeader'
 export { default as DashboardSection } from './DashboardSection'
 export { default as DashboardMetricGrid } from './DashboardMetricGrid'

@@ -1,15 +1,19 @@
 import React, { memo, useState } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { theme, Dropdown, Select, Tooltip, type MenuProps } from 'antd'
+import { theme, Dropdown, Select, Tooltip, Spin, Pagination, type MenuProps } from 'antd'
 import { DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, Info, DownloadSimple, MicrosoftExcelLogo, FilePdf } from '@phosphor-icons/react'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import { Lead, LeadStatus } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { stageFunctionMenuItems } from '../../../utils/pipelineStageMenu'
 import LeadCard from '../LeadCard/LeadCard'
+import type { Tag } from '../../../types/tag'
+import type { ExpiredLeadCard as ExpiredLeadCardData } from '../../../services/leadService'
+import ExpiredLeadCard from '../ExpiredLeadCard/ExpiredLeadCard'
 
 type SortOption = 'alphabeticalAsc' | 'alphabeticalDesc' | 'createdAsc' | 'createdDesc'
+export type ResponseFilter = 'all' | 'noResponse' | 'withResponse' | 'expired'
 
 interface KanbanColumnProps {
   stage: PipelineStage
@@ -33,13 +37,27 @@ interface KanbanColumnProps {
   canManageStages?: boolean
   onExport?: (stage: PipelineStage, format: 'xlsx' | 'pdf') => void
   onEditTags?: (lead: Lead) => void
+  availableTags?: Tag[]
+  onQuickTagsChange?: (lead: Lead, tagIds: string[]) => void
   isAdmin?: boolean
+  responseFilter: ResponseFilter
+  onResponseFilterChange: (value: ResponseFilter) => void
+  onMarkResponse?: (lead: Lead) => void
+  onReactivateResponse?: (lead: Lead) => void
+  onAbandonLead?: (lead: Lead) => void
+  responseUpdatingLeadId?: string | null
+  expiredLeads?: ExpiredLeadCardData[]
+  expiredLeadCount?: number
+  showExpiredFilter?: boolean
+  expiredLoading?: boolean
+  expiredPage?: number
+  onExpiredPageChange?: (page: number) => void
   // Optional control rendered between the column header and the card list
   // (e.g. the internal filter of the LEAD_VISIT column)
   headerExtra?: React.ReactNode
 }
 
-const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onExport, onEditTags, isAdmin, headerExtra }) => {
+const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onExport, onEditTags, availableTags, onQuickTagsChange, isAdmin, headerExtra, responseFilter, onResponseFilterChange, onMarkResponse, onReactivateResponse, onAbandonLead, responseUpdatingLeadId, expiredLeads = [], expiredLeadCount = 0, showExpiredFilter = false, expiredLoading = false, expiredPage = 1, onExpiredPageChange }) => {
   const { setNodeRef, isOver } = useDroppable({
     id: stage.id,
   })
@@ -65,7 +83,17 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
 
   const statusLabel = stage.name.toUpperCase()
   const statusColor = stage.color
-  const leadCount = leads.length
+  const isAwaitingAcceptanceStage = stage.requiredStageType?.code === 'LEAD_ENTRY'
+  const effectiveResponseFilter =
+    isAwaitingAcceptanceStage && responseFilter !== 'expired' ? 'all' : responseFilter
+  const leadCount = effectiveResponseFilter === 'expired' ? expiredLeadCount : leads.length
+  const responseStatusLabel = (
+    stage.requiredStageType?.code === 'LEAD_ACCEPTED' ||
+    stage.requiredStageType?.code === 'LEAD_ENTRY' ||
+    stage.requiredStageType?.code === 'LEAD_NO_RESPONSE'
+  )
+    ? 'Sem resposta'
+    : 'Parou de responder'
 
   const menuItems: MenuProps['items'] = [
     {
@@ -271,23 +299,43 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
       </div>
 
       <div style={commandsStyle}>
-        <Select<SortOption>
-          size="small"
-          value={sortOption}
-          onChange={(value) => setSortOption(value)}
-          allowClear
-          placeholder="Ordenar por"
-          aria-label="Ordenar leads por"
-          className="kanban-sort-select"
-          style={{ width: '100%', fontSize: '11px' }}
-          styles={{ popup: { root: { fontSize: '11px' } } }}
-          options={[
-            { value: 'alphabeticalAsc', label: 'A - Z' },
-            { value: 'alphabeticalDesc', label: 'Z - A' },
-            { value: 'createdAsc', label: 'Criação crescente' },
-            { value: 'createdDesc', label: 'Criação decrescente' },
-          ]}
-        />
+        <div style={{ display: 'flex', gap: 8, width: '100%' }}>
+          <Select<SortOption>
+            size="small"
+            value={sortOption}
+            onChange={(value) => setSortOption(value)}
+            allowClear
+            placeholder="Order by"
+            aria-label="Ordenar leads por"
+            className="kanban-sort-select"
+            style={{ flex: 1, minWidth: 0, fontSize: '11px' }}
+            styles={{ popup: { root: { fontSize: '11px' } } }}
+            options={[
+              { value: 'alphabeticalAsc', label: 'A - Z' },
+              { value: 'alphabeticalDesc', label: 'Z - A' },
+              { value: 'createdAsc', label: 'Criação crescente' },
+              { value: 'createdDesc', label: 'Criação decrescente' },
+            ]}
+          />
+          <Select<ResponseFilter>
+            size="small"
+            value={effectiveResponseFilter}
+            onChange={onResponseFilterChange}
+            aria-label="Filtrar resposta dos leads"
+            placeholder="Resposta"
+            style={{ flex: 1, minWidth: 0, fontSize: '11px' }}
+            options={[
+              { value: 'all', label: isAwaitingAcceptanceStage ? 'Novos' : 'Todos' },
+              ...(!isAwaitingAcceptanceStage
+                ? [
+                    { value: 'noResponse' as const, label: responseStatusLabel },
+                    { value: 'withResponse' as const, label: 'Com resposta' },
+                  ]
+                : []),
+              ...(showExpiredFilter ? [{ value: 'expired' as const, label: 'Expirados' }] : []),
+            ]}
+          />
+        </div>
         {headerExtra && <div style={{ width: '100%', minWidth: 0 }}>{headerExtra}</div>}
       </div>
 
@@ -295,34 +343,63 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
         ref={setNodeRef}
         style={contentStyle}
       >
-        <SortableContext items={sortedLeads.map((l) => l.id)} strategy={verticalListSortingStrategy}>
-          {sortedLeads.map((lead) => (
-            <LeadCard
-              key={lead.id}
-              lead={lead}
-              onEdit={onEdit}
-              onClick={onClick}
-              onGenerateSale={onGenerateSale}
-              generatingSaleId={generatingSaleId}
-              brokerName={resolveBrokerName?.(lead)}
-              onAcceptLead={onAcceptLead}
-              showAcceptanceActions={lead.status === LeadStatus.AwaitingAcceptance}
-              canAcceptLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId}
-              isAcceptingLead={acceptingLeadId === lead.id}
-              onRejectLead={onRejectLead}
-              canRejectLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId}
-              isRejectingLead={rejectingLeadId === lead.id}
-              isAwaitingAcceptance={
-                !isAdmin && (
-                  lead.status === LeadStatus.AwaitingAcceptance &&
-                  Boolean(lead.assignedBrokerId) &&
-                  !lead.acceptedAt
-                )
-              }
-              onEditTags={onEditTags}
-            />
-          ))}
-        </SortableContext>
+        {effectiveResponseFilter === 'expired' ? (
+          expiredLoading ? (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}>
+              <Spin />
+            </div>
+          ) : (
+            <>
+              {expiredLeads.map((lead) => <ExpiredLeadCard key={lead.leadId} lead={lead} />)}
+              {expiredLeadCount > 20 && onExpiredPageChange && (
+                <Pagination
+                  current={expiredPage}
+                  pageSize={20}
+                  total={expiredLeadCount}
+                  onChange={onExpiredPageChange}
+                  showSizeChanger={false}
+                  size="small"
+                  style={{ marginTop: 8 }}
+                />
+              )}
+            </>
+          )
+        ) : (
+          <SortableContext items={sortedLeads.map((l) => l.id)} strategy={verticalListSortingStrategy}>
+            {sortedLeads.map((lead) => (
+              <LeadCard
+                key={lead.id}
+                lead={lead}
+                onEdit={onEdit}
+                onClick={onClick}
+                onGenerateSale={onGenerateSale}
+                generatingSaleId={generatingSaleId}
+                brokerName={resolveBrokerName?.(lead)}
+                onAcceptLead={onAcceptLead}
+                showAcceptanceActions={lead.status === LeadStatus.AwaitingAcceptance}
+                canAcceptLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId}
+                isAcceptingLead={acceptingLeadId === lead.id}
+                onRejectLead={onRejectLead}
+                canRejectLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId}
+                isRejectingLead={rejectingLeadId === lead.id}
+                isAwaitingAcceptance={
+                  !isAdmin && (
+                    lead.status === LeadStatus.AwaitingAcceptance &&
+                    Boolean(lead.assignedBrokerId) &&
+                    !lead.acceptedAt
+                  )
+                }
+                onEditTags={onEditTags}
+                availableTags={availableTags}
+                onQuickTagsChange={onQuickTagsChange}
+                onMarkResponse={onMarkResponse}
+                onReactivateResponse={onReactivateResponse}
+                onAbandonLead={onAbandonLead}
+                responseUpdating={responseUpdatingLeadId === lead.id}
+              />
+            ))}
+          </SortableContext>
+        )}
       </div>
     </div>
   )

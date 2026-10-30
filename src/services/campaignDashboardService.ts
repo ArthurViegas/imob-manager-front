@@ -3,6 +3,7 @@ import dayjs from 'dayjs'
 import type {
   CampaignDashboardFilters,
   CampaignDashboardOverview,
+  CampaignDashboardBrokerOption,
   CampaignLeadDetailsPage,
 } from '../types/campaignDashboard'
 
@@ -29,6 +30,14 @@ function buildQueryString(params: CampaignDashboardFilters & { page?: number; pa
     query.append('adName', params.adName)
   }
 
+  if (params.integrationOwnerId) {
+    query.append('integrationOwnerId', params.integrationOwnerId)
+  }
+
+  if (params.assignedBrokerId) {
+    query.append('assignedBrokerId', params.assignedBrokerId)
+  }
+
   if (params.page !== undefined) {
     query.append('page', params.page.toString())
   }
@@ -38,6 +47,11 @@ function buildQueryString(params: CampaignDashboardFilters & { page?: number; pa
   }
 
   return query.toString()
+}
+
+export const getCampaignDashboardBrokers = async (): Promise<CampaignDashboardBrokerOption[]> => {
+  const { data } = await api.get<CampaignDashboardBrokerOption[]>('/campaigns-dashboard/brokers')
+  return data
 }
 
 export const getCampaignDashboardOverview = async (

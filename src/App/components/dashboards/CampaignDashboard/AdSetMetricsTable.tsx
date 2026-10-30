@@ -11,7 +11,6 @@ export interface AdSetMetricsTableProps {
 
 const AdSetMetricsTable: React.FC<AdSetMetricsTableProps> = ({ items, loading = false, description }) => {
   const { token } = theme.useToken()
-
   if (loading) {
     return (
       <Card style={{ marginBottom: 16 }}>
@@ -31,7 +30,7 @@ const AdSetMetricsTable: React.FC<AdSetMetricsTableProps> = ({ items, loading = 
   return (
     <Card style={{ marginBottom: 16 }}>
       {description && <ChartTitle title="Por Conjunto de Anúncios" description={description} />}
-      <div style={{ overflowX: 'auto' }}>
+      <div style={{ maxHeight: 420, overflow: 'auto' }}>
         <table
           style={{
             width: '100%',
@@ -40,7 +39,7 @@ const AdSetMetricsTable: React.FC<AdSetMetricsTableProps> = ({ items, loading = 
           }}
         >
           <thead>
-            <tr style={{ borderBottom: `1px solid ${token.colorBorderSecondary}` }}>
+            <tr style={{ borderBottom: `1px solid ${token.colorBorderSecondary}`, position: 'sticky', top: 0, background: token.colorBgContainer, zIndex: 1 }}>
               <th style={{ padding: 10, textAlign: 'left', color: token.colorTextSecondary }}>Conjunto de Anúncios</th>
               <th style={{ padding: 10, textAlign: 'left', color: token.colorTextSecondary }}>Campanha</th>
               <th style={{ padding: 10, textAlign: 'right', color: token.colorTextSecondary }}>Leads</th>

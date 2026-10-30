@@ -1,12 +1,11 @@
 import { Outlet } from "react-router-dom";
-import { Buildings, Factory, Users, User, CurrencyDollar, ChartLine, Kanban, CheckCircle, CirclesThree, FolderOpen, WhatsappLogo, Plug } from "@phosphor-icons/react";
+import { Buildings, Factory, Users, CurrencyDollar, ChartLine, Kanban, CheckCircle, CirclesThree, FolderOpen, WhatsappLogo, Plug, Warning, MapPin } from "@phosphor-icons/react";
 import type { RouteType } from "./config";
 import UsersManagement from "../App/pages/Management/Users";
 import LeadDistribution from "../App/pages/Management/LeadDistribution";
 import MainHome from "../App/pages/Home/MainHome";
 import Companies from "../App/pages/Properties/Companies";
 import Properties from "../App/pages/Properties/Properties";
-import Customers from "../App/pages/Management/Customers";
 import Commissions from "../App/pages/Commissions/Commissions";
 import LeadsKanban from "../App/pages/Leads/LeadsKanban";
 import LeadsManagement from "../App/pages/Management/Leads";
@@ -17,6 +16,8 @@ import SalesDashboardPage from "../App/pages/SalesDashboardPage";
 import CampaignDashboardPage from "../App/pages/CampaignDashboardPage";
 import WhatsAppInstances from "../App/pages/Management/WhatsAppInstances";
 import Integration from "../App/pages/Management/Integration";
+import IntegrationLeadLogs from "../App/pages/Management/IntegrationLeadLogs";
+import RegionSettings from "../App/pages/Management/RegionSettings";
 import EditarPerfil from "../App/pages/Profile/EditarPerfil";
 
 
@@ -108,7 +109,6 @@ const AppRoutes: RouteType[] = [
         state: "administracao.campanhas",
         element: <CampaignDashboardPage />,
         group: "DASHBOARDS",
-        adminOnly: true,
         sidebarProps: {
             displayText: "Dashboard Campanhas",
             icon: <ChartLine size={20} weight="regular" />,
@@ -167,16 +167,6 @@ const AppRoutes: RouteType[] = [
                 },
             },
             {
-                path: "/administracao/customers",
-                state: "administracao.customers",
-                element: <Customers />,
-                group: "GESTÃO",
-                sidebarProps: {
-                    displayText: "Clientes",
-                    icon: <User size={20} weight="regular" />,
-                },
-            },
-            {
                 path: "/administracao/distribuicao-leads",
                 state: "administracao.distribuicao-leads",
                 element: <LeadDistribution />,
@@ -207,6 +197,29 @@ const AppRoutes: RouteType[] = [
                 sidebarProps: {
                     displayText: "Integração Leads",
                     icon: <Plug size={20} weight="regular" />,
+                },
+            },
+            {
+                path: "/administracao/integracoes/logs",
+                state: "administracao.integracoes.logs",
+                element: <IntegrationLeadLogs />,
+                group: "INTEGRAÇÕES",
+                adminOnly: true,
+                sidebarProps: {
+                    displayText: "Logs de Integração",
+                    icon: <Warning size={20} weight="regular" />,
+                },
+            },
+            {
+                path: "/administracao/regiao",
+                state: "administracao.regiao",
+                element: <RegionSettings />,
+                group: "GESTÃO",
+                adminOnly: true,
+                strictAdminOnly: true,
+                sidebarProps: {
+                    displayText: "Grupo / Região",
+                    icon: <MapPin size={20} weight="regular" />,
                 },
             },
         ],

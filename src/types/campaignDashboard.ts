@@ -15,7 +15,14 @@ export interface CampaignDashboardFilters {
   campaignName?: string
   adSetName?: string
   adName?: string
+  integrationOwnerId?: string
+  assignedBrokerId?: string
   organizationId?: string
+}
+
+export interface CampaignDashboardBrokerOption {
+  id: string
+  name: string
 }
 
 export interface CampaignDashboardKPI {

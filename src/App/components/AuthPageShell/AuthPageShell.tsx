@@ -33,11 +33,18 @@ const AuthPageShell = ({
   return (
     <Box
       sx={{
-        minHeight: '100dvh',
+        // Keep a fallback for Safari versions that do not support dynamic viewport units.
+        minHeight: '100vh',
+        height: '100vh',
+        '@supports (height: 100dvh)': {
+          height: '100dvh',
+          minHeight: '100dvh',
+        },
         width: '100%',
         display: 'flex',
         flexDirection: { xs: 'column', md: 'row' },
         backgroundColor: token.colorBgBase,
+        overflow: 'hidden',
       }}
     >
       {!isTabletDown && (
@@ -45,7 +52,8 @@ const AuthPageShell = ({
           sx={{
             flex: 1,
             position: 'relative',
-            minHeight: '100dvh',
+            minHeight: 0,
+            height: '100vh',
             backgroundImage: `url(${loginCover})`,
             backgroundSize: 'contain',
             backgroundPosition: 'center',
@@ -57,34 +65,38 @@ const AuthPageShell = ({
       <Box
         sx={{
           flex: { xs: 1, md: '0 0 33.3333%' },
-          minHeight: '100dvh',
+          minHeight: 0,
+          height: { xs: '100vh', md: '100%' },
+          overflowY: 'auto',
+          overflowX: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          px: { xs: 3, sm: 5, md: 6 },
-          py: { xs: 6, sm: 8, md: 6 },
+          px: { xs: 2.5, sm: 5, md: 5 },
+          py: { xs: 3, sm: 5, md: 3 },
           backgroundColor: token.colorBgContainer,
         }}
       >
         <Box
           sx={{
             flex: 1,
+            minHeight: 0,
             display: 'flex',
             flexDirection: 'column',
-            justifyContent: align,
-            pt: align === 'flex-start' ? { xs: '6vh', md: '14vh' } : 0,
-            pb: { xs: 6, md: 10 },
+            justifyContent: { xs: align === 'flex-start' ? 'center' : align, md: align },
+            pt: align === 'flex-start' ? { xs: 0, md: 'clamp(24px, 8vh, 72px)' } : 0,
+            pb: { xs: 3, md: 3 },
             width: '100%',
           }}
         >
-          <Stack spacing={5} sx={{ width: '100%', maxWidth, mx: 'auto' }}>
-            <Stack spacing={2.5}>
+          <Stack spacing={{ xs: 3, md: 4 }} sx={{ width: '100%', maxWidth, mx: 'auto' }}>
+            <Stack spacing={{ xs: 1.5, md: 2 }}>
               <Box
                 component="img"
                 src={mode === 'dark' ? logoWhite : logo}
                 alt="Portal do Primeiro Imóvel"
                 sx={{
-                  width: logoSize,
-                  height: logoSize,
+                  width: { xs: 88, md: logoSize },
+                  height: { xs: 88, md: logoSize },
                   objectFit: 'contain',
                   alignSelf: 'center',
                 }}
@@ -101,7 +113,7 @@ const AuthPageShell = ({
             {children}
           </Stack>
         </Box>
-        <Box sx={{ width: '100%', maxWidth, mx: 'auto', pt: 3 }}>
+        <Box sx={{ width: '100%', maxWidth, mx: 'auto', pt: 1 }}>
           {footer ?? (
             <Typography variant="caption" align="center" display="block" sx={{ color: token.colorTextTertiary }}>
               © {new Date().getFullYear()} Portal do Primeiro Imóvel. Todos os direitos reservados.

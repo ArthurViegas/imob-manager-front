@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useCallback } from 'react'
+import React, { useMemo, useEffect, useCallback, useState } from 'react'
 import { Row, Col, Alert, Button, Tooltip } from 'antd'
 import {
   UsersThree,
@@ -8,10 +8,11 @@ import {
   Target,
   ArrowsClockwise,
   Info,
+  ClockCounterClockwise,
 } from '@phosphor-icons/react'
-import dayjs from 'dayjs'
-import 'dayjs/locale/pt-br'
 import {
+  AnalyticsDashboardFilters,
+  createDefaultAnalyticsDashboardFilters,
   DashboardSection,
   DashboardMetricGrid,
   DashboardMetricCard,
@@ -25,11 +26,10 @@ import {
 import { useManagementDashboard } from '../../../hooks/useManagementDashboard'
 import { useFunnelRelationshipAnalytics } from '../../../hooks/useFunnelRelationshipAnalytics'
 import { formatBRL, formatPercent } from '../../common/helpers'
-import type { BrokerRanking, CategoryDistribution } from '../../../services/dashboardService'
-import { useHeaderControls } from '../../../contexts/HeaderControlsContext'
-import { useBreakpoint } from '../../../hooks/useBreakpoint'
-
-dayjs.locale('pt-br')
+import { useSetHeaderControls } from '../../../contexts/HeaderControlsContext'
+import { useAuth } from '../../../contexts/AuthContext'
+import { ProfileType } from '../../../types/auth'
+import { getBrokers } from '../../../services/userService'
 
 
 // Corporate Funnel stage colors - Lead stages (1-5) use blue/green palette, Sales stages (6-7) use teal/emerald palette
@@ -58,12 +58,14 @@ const LEAD_SOURCE_LABELS: Record<string, string> = {
 
 
 const ManagementDashboard: React.FC = () => {
-  const { data, loading, error, refresh } = useManagementDashboard()
-  const { data: funnelRelationships, loading: funnelRelationshipsLoading, refresh: refreshFunnelRelationships } = useFunnelRelationshipAnalytics()
-  const { setControls } = useHeaderControls()
-  const { isMobile } = useBreakpoint()
-
-  const periodLabel = useMemo(() => `Mês Atual · ${dayjs().format('MMMM [de] YYYY')}`, [])
+  const { user } = useAuth()
+  const isAdmin = user?.profileType === ProfileType.ADMIN
+  const [filters, setFilters] = useState(createDefaultAnalyticsDashboardFilters)
+  const [brokerOptions, setBrokerOptions] = useState<Array<{ label: string; value: string }>>([])
+  const [brokerOptionsLoading, setBrokerOptionsLoading] = useState(false)
+  const { data, loading, error, refresh } = useManagementDashboard(filters)
+  const { data: funnelRelationships, loading: funnelRelationshipsLoading, refresh: refreshFunnelRelationships } = useFunnelRelationshipAnalytics(filters)
+  const setControls = useSetHeaderControls()
 
   const refreshAll = useCallback(() => {
     refresh()
@@ -91,14 +93,41 @@ const ManagementDashboard: React.FC = () => {
     return () => setControls({})
   }, [refreshButton, setControls])
 
+  useEffect(() => {
+    if (!isAdmin) {
+      setBrokerOptions([])
+      return
+    }
+
+    let active = true
+    setBrokerOptionsLoading(true)
+
+    getBrokers()
+      .then((brokers) => {
+        if (!active) return
+        setBrokerOptions(
+          brokers
+            .map((broker) => ({ label: broker.name, value: broker.id }))
+            .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR')),
+        )
+      })
+      .catch(() => {
+        if (active) setBrokerOptions([])
+      })
+      .finally(() => {
+        if (active) setBrokerOptionsLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [isAdmin])
+
   const kpis = data?.kpIs
   const corporateFunnel = data?.corporateFunnel
   const leadSourceDistribution = data?.leadSourceDistribution
   const trends = data?.trends
   const brokerRanking = data?.brokerRanking ?? []
-
-  // Calculate leads accepted from funnel data (LEAD_ACCEPTED stage)
-  const leadsAccepted = corporateFunnel?.find((s) => s.requiredStageTypeCode === 'LEAD_ACCEPTED')?.count ?? 0
 
   // Transform lead source distribution for donut chart
   const leadSourceChartData = useMemo(() => {
@@ -109,32 +138,51 @@ const ManagementDashboard: React.FC = () => {
     }))
   }, [leadSourceDistribution])
 
-  // Mock sparkline data for KPI cards (decorative)
-  const sparklineData = [10, 15, 12, 18, 14, 20, 16, 22, 19, 25]
-
   return (
     <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
       {error && <Alert type="error" message={error} showIcon />}
+
+      <AnalyticsDashboardFilters
+        filters={filters}
+        onFiltersChange={setFilters}
+        isAdmin={isAdmin}
+        brokerOptions={brokerOptions}
+        brokerOptionsLoading={brokerOptionsLoading}
+      />
 
       {/* Row 1: KPI Metric Cards */}
       <DashboardMetricGrid>
         <DashboardMetricCard
           title="Leads Recebidos"
-          value={kpis?.leadsThisMonth ?? 0}
+          value={kpis?.leadsReceivedThisMonth ?? kpis?.leadsThisMonth ?? 0}
           subtitle="Mês Atual"
-          secondaryMetric={`${kpis?.leadsToday ?? 0} hoje`}
+          secondaryMetric={`${kpis?.leadsReceivedToday ?? kpis?.leadsToday ?? 0} hoje`}
           icon={<UsersThree size={18} weight="bold" />}
           color="#60A5FA"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
           title="Leads Aceitos"
-          value={leadsAccepted}
+          value={kpis?.leadsAccepted ?? 0}
           subtitle="Mês Atual"
           icon={<Target size={18} weight="bold" />}
           color="#4ADE80"
-          sparklineData={sparklineData}
+          loading={loading}
+        />
+        <DashboardMetricCard
+          title="Leads Expirados"
+          value={kpis?.leadsExpired ?? 0}
+          subtitle="Mês Atual"
+          icon={<ClockCounterClockwise size={18} weight="bold" />}
+          color="#F59E0B"
+          loading={loading}
+        />
+        <DashboardMetricCard
+          title="Leads Pendentes"
+          value={kpis?.leadsPending ?? 0}
+          subtitle="Mês Atual"
+          icon={<ClockCounterClockwise size={18} weight="bold" />}
+          color="#A78BFA"
           loading={loading}
         />
         <DashboardMetricCard
@@ -143,7 +191,6 @@ const ManagementDashboard: React.FC = () => {
           subtitle="Mês Atual"
           icon={<Handshake size={18} weight="bold" />}
           color="#FF7A18"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -152,7 +199,6 @@ const ManagementDashboard: React.FC = () => {
           subtitle="Mês Atual"
           icon={<CurrencyDollar size={18} weight="bold" />}
           color="#C084FC"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -161,7 +207,6 @@ const ManagementDashboard: React.FC = () => {
           subtitle="Lead → Venda"
           icon={<Wallet size={18} weight="bold" />}
           color="#38BDF8"
-          sparklineData={sparklineData}
           loading={loading}
         />
       </DashboardMetricGrid>
@@ -194,7 +239,13 @@ const ManagementDashboard: React.FC = () => {
             isEmpty={!loading && !corporateFunnel?.length}
             emptyText="Nenhum dado de funil disponível."
           >
-            <DashboardFunnel stages={corporateFunnel ?? []} stageColors={CORPORATE_FUNNEL_STAGE_COLORS} showSummary funnelSummary={data?.funnelSummary} />
+            <DashboardFunnel
+              stages={corporateFunnel ?? []}
+              stageColors={CORPORATE_FUNNEL_STAGE_COLORS}
+              showSummary
+              funnelSummary={data?.funnelSummary}
+              cacheUpdatedAt={data?.corporateFunnelCache?.updatedAt}
+            />
           </DashboardSection>
         </Col>
         <Col xs={24} md={10}>

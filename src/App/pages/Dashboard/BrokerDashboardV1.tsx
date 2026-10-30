@@ -1,5 +1,5 @@
-import React, { useMemo, useEffect, useCallback } from 'react'
-import { Row, Col, Alert, Button, Table, Tag, Tooltip } from 'antd'
+import React, { useMemo, useEffect, useCallback, useState } from 'react'
+import { Row, Col, Alert, Button, Tooltip } from 'antd'
 import {
   UsersThree,
   Handshake,
@@ -8,16 +8,16 @@ import {
   Target,
   ArrowsClockwise,
   TrendUp,
-  Warning,
-  FileText,
-  Bank,
-  PencilSimple,
   ArrowRight,
   Info,
+  ClockCounterClockwise,
 } from '@phosphor-icons/react'
+import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
 import 'dayjs/locale/pt-br'
 import {
+  AnalyticsDashboardFilters,
+  createDefaultAnalyticsDashboardFilters,
   DashboardSection,
   DashboardMetricGrid,
   DashboardMetricCard,
@@ -29,9 +29,8 @@ import {
 import { useBrokerDashboard } from '../../../hooks/useBrokerDashboard'
 import { useFunnelRelationshipAnalytics } from '../../../hooks/useFunnelRelationshipAnalytics'
 import { formatBRL, formatPercent } from '../../common/helpers'
-import { useHeaderControls } from '../../../contexts/HeaderControlsContext'
+import { useSetHeaderControls } from '../../../contexts/HeaderControlsContext'
 import { useThemeMode } from '../../../contexts/ThemeContext'
-import { useBreakpoint } from '../../../hooks/useBreakpoint'
 
 dayjs.locale('pt-br')
 
@@ -46,31 +45,27 @@ const BROKER_FUNNEL_STAGE_COLORS: Record<string, string> = {
   Sold: '#10B981',
 }
 
-// Lead Status labels mapping for donut chart
-const LEAD_STATUS_LABELS: Record<string, string> = {
-  New: 'Novo',
-  AwaitingAcceptance: 'Aguardando Aceitação',
-  Accepted: 'Aceito',
-  Contacted: 'Contatado',
-  VisitScheduled: 'Visita Agendada',
-  ProposalSent: 'Proposta Enviada',
-  UnderAnalysis: 'Em Análise',
-  FinancingApproved: 'Financiamento Aprovado',
-  InSalesProcess: 'Em Processo de Venda',
-  Lost: 'Perdido',
-  AwaitingManagerReview: 'Aguardando Revisão',
-  Converted: 'Convertido',
+// Lead Source labels mapping - maps backend source names to Portuguese labels
+const LEAD_SOURCE_LABELS: Record<string, string> = {
+  Unknown: 'Desconhecido',
+  Facebook: 'Facebook',
+  Instagram: 'Instagram',
+  Website: 'Website',
+  Referral: 'Indicação',
+  WalkIn: 'Visita ao escritório',
+  WhatsApp: 'WhatsApp',
+  Other: 'Outro',
+  Manual: 'Desconhecido',
 }
 
 const BrokerDashboardV1: React.FC = () => {
-  const { data, loading, error, refresh } = useBrokerDashboard()
-  const { data: funnelRelationships, loading: funnelRelationshipsLoading, refresh: refreshFunnelRelationships } = useFunnelRelationshipAnalytics()
-  const { setControls } = useHeaderControls()
+  const [filters, setFilters] = useState(createDefaultAnalyticsDashboardFilters)
+  const { data, loading, error, refresh } = useBrokerDashboard(filters)
+  const { data: funnelRelationships, loading: funnelRelationshipsLoading, refresh: refreshFunnelRelationships } = useFunnelRelationshipAnalytics(filters)
+  const setControls = useSetHeaderControls()
   const { mode } = useThemeMode()
-  const { isMobile } = useBreakpoint()
+  const navigate = useNavigate()
   const isDark = mode === 'dark'
-
-  const periodLabel = useMemo(() => `Mês Atual · ${dayjs().format('MMMM [de] YYYY')}`, [])
 
   const refreshAll = useCallback(() => {
     refresh()
@@ -102,80 +97,64 @@ const BrokerDashboardV1: React.FC = () => {
   const leadFunnel = data?.leadFunnel
   const funnelSummary = data?.funnelSummary
   const performance = data?.performance
-  const leadStatusDistribution = data?.leadStatusDistribution
+  const leadSourceDistribution = data?.leadSourceDistribution
   const monthlySalesTrend = data?.monthlySalesTrend
   const priorities = data?.priorities
-  const recentSales = data?.recentSales
 
-  // Transform lead status distribution for donut chart
-  const leadStatusChartData = useMemo(() => {
-    if (!leadStatusDistribution?.length) return []
-    return leadStatusDistribution.map((item) => ({
-      name: LEAD_STATUS_LABELS[item.category] ?? item.category,
+  // Transform lead source distribution for donut chart
+  const leadSourceChartData = useMemo(() => {
+    if (!leadSourceDistribution?.length) return []
+    return leadSourceDistribution.map((item) => ({
+      name: LEAD_SOURCE_LABELS[item.category] ?? item.category,
       value: item.count,
     }))
-  }, [leadStatusDistribution])
+  }, [leadSourceDistribution])
 
-  // Mock sparkline data for KPI cards (decorative)
-  const sparklineData = [10, 15, 12, 18, 14, 20, 16, 22, 19, 25]
+  const getPriorityNavigationPath = (navigationPath: string) => (
+    navigationPath === '/leads' ? '/leads/kanban' : navigationPath
+  )
 
-  // Recent sales table columns
-  const recentSalesColumns = [
-    {
-      title: 'Cliente',
-      dataIndex: 'customerName',
-      key: 'customerName',
-      width: '25%',
-    },
-    {
-      title: 'Imóvel',
-      dataIndex: 'propertyName',
-      key: 'propertyName',
-      width: '25%',
-    },
-    {
-      title: 'Valor da Venda',
-      dataIndex: 'saleValue',
-      key: 'saleValue',
-      width: '15%',
-      render: (value: number) => formatBRL(value),
-    },
-    {
-      title: 'Comissão',
-      dataIndex: 'commission',
-      key: 'commission',
-      width: '15%',
-      render: (value: number) => formatBRL(value),
-    },
-    {
-      title: 'Status',
-      dataIndex: 'status',
-      key: 'status',
-      width: '10%',
-      render: (status: string) => {
-        const colorMap: Record<string, string> = {
-          Created: 'default',
-          ContractPreparation: 'processing',
-          ContractSigned: 'warning',
-          AwaitingCommission: 'warning',
-          Completed: 'success',
-          Cancelled: 'error',
-        }
-        return <Tag color={colorMap[status] || 'default'}>{status}</Tag>
-      },
-    },
-    {
-      title: 'Data',
-      dataIndex: 'saleDate',
-      key: 'saleDate',
-      width: '10%',
-      render: (date: string) => dayjs(date).format('DD/MM/YYYY'),
-    },
-  ]
+  const performanceCardStyle = (rgb: string): React.CSSProperties => ({
+    height: 62,
+    padding: '10px 12px',
+    borderRadius: 8,
+    background: `rgba(${rgb}, 0.1)`,
+    border: `1px solid rgba(${rgb}, 0.2)`,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  })
+
+  const performanceTitleStyle: React.CSSProperties = {
+    fontSize: 10,
+    fontWeight: 600,
+    color: isDark ? '#6B7599' : '#64748b',
+    marginBottom: 2,
+    textTransform: 'uppercase',
+    lineHeight: 1.2,
+  }
+
+  const performanceDescriptionStyle: React.CSSProperties = {
+    fontSize: 10,
+    color: isDark ? '#6B7599' : '#64748b',
+    lineHeight: 1.2,
+  }
+
+  const performanceValueStyle: React.CSSProperties = {
+    fontSize: 18,
+    fontWeight: 700,
+    color: isDark ? '#E6ECFF' : '#1e293b',
+    lineHeight: 1.2,
+    textAlign: 'right',
+    flexShrink: 0,
+  }
 
   return (
     <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
       {error && <Alert type="error" message={error} showIcon />}
+
+      <AnalyticsDashboardFilters filters={filters} onFiltersChange={setFilters} />
 
       {/* Row 1: 5 KPI Cards */}
       <DashboardMetricGrid>
@@ -186,7 +165,6 @@ const BrokerDashboardV1: React.FC = () => {
           secondaryMetric={`${kpis?.leadsReceivedToday ?? 0} hoje`}
           icon={<UsersThree size={18} weight="bold" />}
           color="#60A5FA"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -196,7 +174,22 @@ const BrokerDashboardV1: React.FC = () => {
           secondaryMetric={kpis ? formatPercent(kpis.acceptanceRate, 1) : '0%'}
           icon={<Target size={18} weight="bold" />}
           color="#4ADE80"
-          sparklineData={sparklineData}
+          loading={loading}
+        />
+        <DashboardMetricCard
+          title="Leads Expirados"
+          value={kpis?.leadsExpired ?? 0}
+          subtitle="Mês Atual"
+          icon={<ClockCounterClockwise size={18} weight="bold" />}
+          color="#F59E0B"
+          loading={loading}
+        />
+        <DashboardMetricCard
+          title="Leads Pendentes"
+          value={kpis?.leadsPending ?? 0}
+          subtitle="Mês Atual"
+          icon={<ClockCounterClockwise size={18} weight="bold" />}
+          color="#A78BFA"
           loading={loading}
         />
         <DashboardMetricCard
@@ -205,7 +198,6 @@ const BrokerDashboardV1: React.FC = () => {
           subtitle={kpis && kpis.monthlyGoalPercentage > 0 ? `${formatPercent(kpis.monthlyGoalPercentage, 1)} da meta` : 'Mês Atual'}
           icon={<Handshake size={18} weight="bold" />}
           color="#FF7A18"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -214,7 +206,6 @@ const BrokerDashboardV1: React.FC = () => {
           subtitle="Pago + Pendente"
           icon={<CurrencyDollar size={18} weight="bold" />}
           color="#C084FC"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -231,7 +222,6 @@ const BrokerDashboardV1: React.FC = () => {
           }
           icon={<Wallet size={18} weight="bold" />}
           color="#38BDF8"
-          sparklineData={sparklineData}
           loading={loading}
         />
       </DashboardMetricGrid>
@@ -269,101 +259,74 @@ const BrokerDashboardV1: React.FC = () => {
               stageColors={BROKER_FUNNEL_STAGE_COLORS}
               showSummary
               funnelSummary={funnelSummary}
+              cacheUpdatedAt={data?.leadFunnelCache?.updatedAt}
             />
           </DashboardSection>
         </Col>
         <Col xs={24} md={10}>
           <DashboardSection title="Minha Performance" loading={loading}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {/* Performance Card 1: Average Ticket */}
-              <div
-                style={{
-                  padding: 16,
-                  borderRadius: 8,
-                  background: 'rgba(96, 165, 250, 0.1)',
-                  border: '1px solid rgba(96, 165, 250, 0.2)',
-                }}
-              >
-                <div style={{ fontSize: 11, fontWeight: 600, color: isDark ? '#6B7599' : '#64748b', marginBottom: 4, textTransform: 'uppercase' }}>
-                  💰 Ticket Médio
+              <div style={performanceCardStyle('96, 165, 250')}>
+                <div>
+                  <div style={performanceTitleStyle}>💰 Ticket Médio</div>
                 </div>
-                <div style={{ fontSize: 20, fontWeight: 700, color: isDark ? '#E6ECFF' : '#1e293b' }}>
+                <div style={performanceValueStyle}>
                   {performance ? formatBRL(performance.averageTicket) : formatBRL(0)}
                 </div>
               </div>
 
               {/* Performance Card 2: Approval Rate */}
-              <div
-                style={{
-                  padding: 16,
-                  borderRadius: 8,
-                  background: 'rgba(74, 222, 128, 0.1)',
-                  border: '1px solid rgba(74, 222, 128, 0.2)',
-                }}
-              >
-                <div style={{ fontSize: 11, fontWeight: 600, color: isDark ? '#6B7599' : '#64748b', marginBottom: 4, textTransform: 'uppercase' }}>
-                  🎯 Taxa de Aprovação
+              <div style={performanceCardStyle('74, 222, 128')}>
+                <div>
+                  <div style={performanceTitleStyle}>🎯 Taxa de Aprovação</div>
+                  <div style={performanceDescriptionStyle}>Financiamento → Venda</div>
                 </div>
-                <div style={{ fontSize: 20, fontWeight: 700, color: isDark ? '#E6ECFF' : '#1e293b' }}>
+                <div style={performanceValueStyle}>
                   {performance ? formatPercent(performance.approvalRate, 1) : '0%'}
                 </div>
-                <div style={{ fontSize: 11, color: isDark ? '#6B7599' : '#64748b', marginTop: 2 }}>Financiamento → Venda</div>
               </div>
 
               {/* Performance Card 3: Average Conversion Time */}
-              <div
-                style={{
-                  padding: 16,
-                  borderRadius: 8,
-                  background: 'rgba(249, 115, 22, 0.1)',
-                  border: '1px solid rgba(249, 115, 22, 0.2)',
-                }}
-              >
-                <div style={{ fontSize: 11, fontWeight: 600, color: isDark ? '#6B7599' : '#64748b', marginBottom: 4, textTransform: 'uppercase' }}>
-                  ⚡ Tempo Médio de Conversão
+              <div style={performanceCardStyle('249, 115, 22')}>
+                <div>
+                  <div style={performanceTitleStyle}>⚡ Tempo Médio</div>
+                  <div style={performanceDescriptionStyle}>Lead → Venda</div>
                 </div>
-                <div style={{ fontSize: 20, fontWeight: 700, color: isDark ? '#E6ECFF' : '#1e293b' }}>
+                <div style={performanceValueStyle}>
                   {performance ? `${performance.averageConversionTimeDays.toFixed(0)} dias` : '-- dias'}
                 </div>
-                <div style={{ fontSize: 11, color: isDark ? '#6B7599' : '#64748b', marginTop: 2 }}>Lead → Venda</div>
               </div>
 
               {/* Performance Card 4: Monthly Goal */}
-              <div
-                style={{
-                  padding: 16,
-                  borderRadius: 8,
-                  background: 'rgba(168, 85, 247, 0.1)',
-                  border: '1px solid rgba(168, 85, 247, 0.2)',
-                }}
-              >
-                <div style={{ fontSize: 11, fontWeight: 600, color: isDark ? '#6B7599' : '#64748b', marginBottom: 4, textTransform: 'uppercase' }}>
-                  📈 Meta Mensal
+              <div style={performanceCardStyle('168, 85, 247')}>
+                <div>
+                  <div style={performanceTitleStyle}>📈 Meta Mensal</div>
+                  {performance && performance.monthlyGoalProgress > 0 && (
+                    <div style={performanceDescriptionStyle}>
+                      {formatPercent(performance.monthlyGoalProgress, 1)} da meta
+                    </div>
+                  )}
                 </div>
-                <div style={{ fontSize: 20, fontWeight: 700, color: isDark ? '#E6ECFF' : '#1e293b' }}>
+                <div style={performanceValueStyle}>
                   {performance?.monthlySalesCount ?? 0} vendas
                 </div>
-                {performance && performance.monthlyGoalProgress > 0 && (
-                  <div style={{ fontSize: 11, color: isDark ? '#6B7599' : '#64748b', marginTop: 2 }}>
-                    {formatPercent(performance.monthlyGoalProgress, 1)} da meta
-                  </div>
-                )}
               </div>
             </div>
           </DashboardSection>
         </Col>
       </Row>
 
-      {/* Row 3: Lead Status Donut + Monthly Sales + Priorities */}
+      {/* Row 3: Lead Source Donut + Monthly Sales + Priorities */}
       <Row gutter={16}>
         <Col xs={24} md={8}>
           <DashboardSection
-            title="Meus Leads por Status"
+            title="Leads por Origem"
             loading={loading}
-            isEmpty={!loading && !leadStatusChartData.length}
-            emptyText="Nenhum dado de status disponível."
+            isEmpty={!loading && !leadSourceChartData.length}
+            emptyText="Nenhum dado de origem disponível."
           >
-            <DashboardDonutChart data={leadStatusChartData} emptyText="Nenhum dado de status disponível" />
+            <DashboardDonutChart data={leadSourceChartData} emptyText="Nenhum dado de origem disponível" />
           </DashboardSection>
         </Col>
         <Col xs={24} md={8}>
@@ -399,10 +362,7 @@ const BrokerDashboardV1: React.FC = () => {
                       alignItems: 'center',
                       gap: 12,
                     }}
-                    onClick={() => {
-                      // Navigate to the priority's path
-                      window.location.href = priority.navigationPath
-                    }}
+                    onClick={() => navigate(getPriorityNavigationPath(priority.navigationPath))}
                   >
                     <span style={{ fontSize: 20 }}>{priority.icon}</span>
                     <div style={{ flex: 1 }}>
@@ -424,32 +384,6 @@ const BrokerDashboardV1: React.FC = () => {
                 Tudo em dia. ✅
               </div>
             )}
-          </DashboardSection>
-        </Col>
-      </Row>
-
-      {/* Row 4: Recent Sales */}
-      <Row gutter={16}>
-        <Col xs={24}>
-          <DashboardSection
-            title="Vendas Recentes"
-            loading={loading}
-            isEmpty={!loading && !recentSales?.length}
-            emptyText="Nenhuma venda recente."
-            extra={
-              <Button type="link" size="small" icon={<ArrowRight size={14} weight="bold" />}>
-                Ver todas as vendas
-              </Button>
-            }
-          >
-            <Table
-              columns={recentSalesColumns}
-              dataSource={recentSales}
-              rowKey="saleId"
-              pagination={false}
-              size="small"
-              scroll={{ x: 800 }}
-            />
           </DashboardSection>
         </Col>
       </Row>

@@ -17,9 +17,12 @@ import { useAuth } from "../../contexts/AuthContext.tsx";
 import { ProfileType } from "../../types/auth.ts";
 import { getAuthHealth } from "../../services/authService.ts";
 
-export const SidebarContext = createContext({
+export const SidebarContext = createContext<{
+  openMenu: string;
+  setOpenMenu: (menu: string) => void;
+}>({
   openMenu: "",
-  setOpenMenu: (_menu: string) => {},
+  setOpenMenu: () => {},
 });
 
 function flattenSidebarRoutes(routes: RouteType[]): RouteType[] {
@@ -62,10 +65,11 @@ const Sidebar: React.FC<SidebarProps> = ({ open, toggleDrawer, isMobile = false 
     };
   }, []);
 
-  const isAdmin = user?.profileType === ProfileType.ADMIN;
+  const isAdmin = user?.profileType === ProfileType.ADMIN || user?.profileType === ProfileType.REGIONAL_MASTER;
+  const isStrictAdmin = user?.profileType === ProfileType.ADMIN;
   const renderedGroups: string[] = [];
   const flatRoutes = flattenSidebarRoutes(appRoutes).filter(
-    (r) => !r.adminOnly || isAdmin,
+    (r) => (!r.adminOnly || isAdmin) && (!r.strictAdminOnly || isStrictAdmin),
   );
 
   return (
@@ -75,7 +79,7 @@ const Sidebar: React.FC<SidebarProps> = ({ open, toggleDrawer, isMobile = false 
         open={open}
         onClose={isMobile ? toggleDrawer : undefined}
         className={isMobile ? "mobile-sidebar" : ""}
-        keepMounted={true}
+        ModalProps={isMobile ? { keepMounted: true } : undefined}
         sx={{
           width: isMobile
             ? sizeConfigs.sidebar.mobileWidth
