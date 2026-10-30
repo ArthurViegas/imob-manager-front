@@ -39,6 +39,8 @@ const DashboardTrendChart: React.FC<DashboardTrendChartProps> = ({
   )
 
   const formatValue = valueFormatter ?? ((value: number) => `${value}`)
+  const safeValue = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isFinite(value)
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -103,15 +105,15 @@ const DashboardTrendChart: React.FC<DashboardTrendChartProps> = ({
             dot={{ fill: accent, strokeWidth: 2, r: 3 }}
             activeDot={{ r: 5 }}
           >
-            {showLabels && chartData.map((entry, index) => (
-              <Label
+                {showLabels && chartData.filter((entry) => safeValue(entry.value)).map((entry, index) => (
+                  <Label
                 key={`label-${index}`}
                 position="top"
                 value={formatValue(entry.value)}
                 content={({ x, y, value }) => (
                   <text
                     x={x as number}
-                    y={(y as number) - 8}
+                    y={typeof y === 'number' && Number.isFinite(y) ? y - 8 : 0}
                     textAnchor="middle"
                     fontSize={11}
                     fontWeight={600}
