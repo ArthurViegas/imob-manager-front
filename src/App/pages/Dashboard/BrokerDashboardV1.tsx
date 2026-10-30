@@ -193,6 +193,15 @@ const BrokerDashboardV1: React.FC = () => {
           loading={loading}
         />
         <DashboardMetricCard
+          title="Leads Pendentes"
+          value={kpis?.leadsPending ?? 0}
+          subtitle="Mês Atual"
+          icon={<ClockCounterClockwise size={18} weight="bold" />}
+          color="#A78BFA"
+          sparklineData={sparklineData}
+          loading={loading}
+        />
+        <DashboardMetricCard
           title="Vendas"
           value={kpis?.salesThisMonth ?? 0}
           subtitle={kpis && kpis.monthlyGoalPercentage > 0 ? `${formatPercent(kpis.monthlyGoalPercentage, 1)} da meta` : 'Mês Atual'}

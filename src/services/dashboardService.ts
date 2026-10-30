@@ -83,6 +83,7 @@ export interface DashboardKPI {
   leadsReceivedThisMonth: number
   leadsAccepted: number
   leadsExpired: number
+  leadsPending: number
   salesThisMonth: number
   vgvThisMonth: number
   commissionGenerated: number
@@ -200,6 +201,7 @@ export interface BrokerKPI {
   leadsReceivedToday: number
   leadsAccepted: number
   leadsExpired: number
+  leadsPending: number
   acceptanceRate: number
   salesThisMonth: number
   monthlyGoalPercentage: number

@@ -187,6 +187,15 @@ const ManagementDashboard: React.FC = () => {
           loading={loading}
         />
         <DashboardMetricCard
+          title="Leads Pendentes"
+          value={kpis?.leadsPending ?? 0}
+          subtitle="Mês Atual"
+          icon={<ClockCounterClockwise size={18} weight="bold" />}
+          color="#A78BFA"
+          sparklineData={sparklineData}
+          loading={loading}
+        />
+        <DashboardMetricCard
           title="Vendas"
           value={kpis?.salesThisMonth ?? 0}
           subtitle="Mês Atual"
