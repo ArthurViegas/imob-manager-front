@@ -6,6 +6,7 @@ import * as authService from '../../../services/authService'
 import type { AuthResponse } from '../../../types/auth'
 import UserPhotoUpload from '../../components/UserPhotoUpload/UserPhotoUpload'
 import AuthPageShell from '../../components/AuthPageShell/AuthPageShell'
+import { writeStorage } from '../../../utils/storage'
 
 interface RegistrationValues {
   name: string
@@ -55,9 +56,9 @@ const CadastroCompartilhado = () => {
         ...values,
         photo,
       })
-      localStorage.setItem('user', JSON.stringify(response.user))
-      localStorage.setItem('token', response.token)
-      localStorage.setItem('tenant', JSON.stringify(response.tenant))
+      writeStorage('user', JSON.stringify(response.user))
+      writeStorage('token', response.token)
+      writeStorage('tenant', JSON.stringify(response.tenant))
       window.location.href = '/'
     } catch (error) {
       setValidationError(error instanceof Error ? error.message : 'Não foi possível concluir o cadastro.')
