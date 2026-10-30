@@ -11,7 +11,7 @@
 import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Navigate } from 'react-router-dom'
-import { Alert, Empty, Spin } from 'antd'
+import { Alert, Spin } from 'antd'
 import { useAuth } from '../../contexts/AuthContext'
 import { getSalesDashboardOverview, getSalesLeadsDemographics } from '../../services/salesDashboardService'
 import type { SalesDashboardFilters } from '../../types/salesDashboard'
@@ -22,17 +22,10 @@ import SalesDashboardProgression from '../components/dashboards/SalesDashboard/S
 import SalesDashboardAggregations from '../components/dashboards/SalesDashboard/SalesDashboardAggregations'
 import SalesDashboardDistribution from '../components/dashboards/SalesDashboard/SalesDashboardDistribution'
 import LeadsDemographicsSection from '../components/dashboards/SalesDashboard/LeadsDemographicsSection'
-import SalesDashboardSkeleton from '../components/dashboards/SalesDashboard/SalesDashboardSkeleton'
-
 const SalesDashboardPage: React.FC = () => {
   const { user, authenticated, tenant } = useAuth()
 
   console.log('[Dashboard] Page loaded - authenticated:', authenticated, 'tenant:', tenant, 'user:', user)
-
-  // Validação de autenticação
-  if (!authenticated) {
-    return <Navigate to="/login" replace />
-  }
 
   // Estado dos filtros
   const [filters, setFilters] = useState<SalesDashboardFilters>({
@@ -92,6 +85,11 @@ const SalesDashboardPage: React.FC = () => {
     retryDelay: 1000,
     enabled: !!authenticated && !!user?.organizationId
   })
+
+  // Validação de autenticação
+  if (!authenticated) {
+    return <Navigate to="/login" replace />
+  }
 
   // Estado de carregamento
   if (isLoading) {

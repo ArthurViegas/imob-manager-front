@@ -50,6 +50,12 @@ export const LEAD_ORIGIN_OPTIONS = [
   { value: 'MANUAL', label: 'Não informado (legado)', disabled: true },
 ]
 
+export const getLeadOriginLabel = (leadOrigin?: string | null): string | null => {
+  if (!leadOrigin) return null
+  const option = LEAD_ORIGIN_OPTIONS.find((o) => o.value === leadOrigin)
+  return option?.label ?? leadOrigin
+}
+
 export const ANALYSIS_STATUS_OPTIONS = [
   { value: 'EM_ANALISE', label: 'Em Análise' },
   { value: 'OUTRO', label: 'Outro' },

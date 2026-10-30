@@ -1,5 +1,5 @@
 import { Outlet } from "react-router-dom";
-import { Buildings, Factory, Users, CurrencyDollar, ChartLine, Kanban, CheckCircle, CirclesThree, FolderOpen, WhatsappLogo, Plug, Warning } from "@phosphor-icons/react";
+import { Buildings, Factory, Users, CurrencyDollar, ChartLine, Kanban, CheckCircle, CirclesThree, FolderOpen, WhatsappLogo, Plug, Warning, MapPin } from "@phosphor-icons/react";
 import type { RouteType } from "./config";
 import UsersManagement from "../App/pages/Management/Users";
 import LeadDistribution from "../App/pages/Management/LeadDistribution";
@@ -17,6 +17,7 @@ import CampaignDashboardPage from "../App/pages/CampaignDashboardPage";
 import WhatsAppInstances from "../App/pages/Management/WhatsAppInstances";
 import Integration from "../App/pages/Management/Integration";
 import IntegrationLeadLogs from "../App/pages/Management/IntegrationLeadLogs";
+import RegionSettings from "../App/pages/Management/RegionSettings";
 import EditarPerfil from "../App/pages/Profile/EditarPerfil";
 
 
@@ -207,6 +208,18 @@ const AppRoutes: RouteType[] = [
                 sidebarProps: {
                     displayText: "Logs de Integração",
                     icon: <Warning size={20} weight="regular" />,
+                },
+            },
+            {
+                path: "/administracao/regiao",
+                state: "administracao.regiao",
+                element: <RegionSettings />,
+                group: "GESTÃO",
+                adminOnly: true,
+                strictAdminOnly: true,
+                sidebarProps: {
+                    displayText: "Grupo / Região",
+                    icon: <MapPin size={20} weight="regular" />,
                 },
             },
         ],

@@ -12,11 +12,11 @@ export const useBrokerDashboard = (filters: ManagementDashboardFilters = {}) => 
 
   const filtersKey = JSON.stringify(filters)
 
-  const fetchDashboard = useCallback(async () => {
+  const fetchDashboard = useCallback(async (forceRefresh = false) => {
     setLoading(true)
     setError(null)
     try {
-      const result = await getBrokerDashboard(filters)
+      const result = await getBrokerDashboard(filters, forceRefresh)
       setData(result)
     } catch {
       setError('Não foi possível carregar os dados do dashboard.')
@@ -30,5 +30,7 @@ export const useBrokerDashboard = (filters: ManagementDashboardFilters = {}) => 
     fetchDashboard()
   }, [fetchDashboard])
 
-  return { data, loading, error, refresh: fetchDashboard }
+  const refresh = useCallback(() => fetchDashboard(true), [fetchDashboard])
+
+  return { data, loading, error, refresh }
 }

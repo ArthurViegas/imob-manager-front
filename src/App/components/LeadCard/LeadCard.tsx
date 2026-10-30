@@ -11,6 +11,7 @@ import 'dayjs/locale/pt-br'
 import LeadAcceptanceCountdown from '../LeadCountdown/LeadAcceptanceCountdown'
 import { formatPhoneNumber } from '../../common/helpers'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
+import { getLeadOriginLabel } from '../../../constants/leadConstants'
 import LeadTagsDisplay from '../LeadTags/LeadTagsDisplay'
 import LeadTagsQuickMenu from '../LeadTags/LeadTagsQuickMenu'
 import type { Tag } from '../../../types/tag'
@@ -439,7 +440,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
 
         <div style={{ ...metaRowStyle, marginTop: '4px', gap: '6px', flexWrap: 'wrap' }}>
           <span style={sourceBadgeStyle}>
-            {getLeadSourceLabel(lead)}
+            {getLeadOriginLabel(lead.leadOrigin) ?? getLeadSourceLabel(lead)}
           </span>
           {lead.leadRouletteName && (
             <span style={{

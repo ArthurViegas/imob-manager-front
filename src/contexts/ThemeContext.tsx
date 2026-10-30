@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useMemo, useEffect, type ReactNode } from 'react'
 import { createTheme, ThemeProvider, CssBaseline } from '@mui/material'
+import { readStorage, writeStorage } from '../utils/storage'
 
 type ThemeMode = 'dark' | 'light'
 
@@ -59,13 +60,13 @@ function buildTheme(mode: ThemeMode) {
 }
 
 export const ThemeModeProvider = ({ children }: { children: ReactNode }) => {
-  const stored = (localStorage.getItem(STORAGE_KEY) as ThemeMode) || 'dark'
+  const stored = (readStorage(STORAGE_KEY) as ThemeMode) || 'dark'
   const [mode, setMode] = useState<ThemeMode>(stored)
 
   const toggleTheme = () => {
     setMode(prev => {
       const next: ThemeMode = prev === 'dark' ? 'light' : 'dark'
-      localStorage.setItem(STORAGE_KEY, next)
+      writeStorage(STORAGE_KEY, next)
       return next
     })
   }

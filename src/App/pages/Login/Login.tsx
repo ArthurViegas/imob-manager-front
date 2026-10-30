@@ -8,6 +8,7 @@ import { getSafeRedirect } from '../../../utils/redirect'
 import { Toaster, toast } from 'react-hot-toast'
 import * as authService from '../../../services/authService'
 import AuthPageShell from '../../components/AuthPageShell/AuthPageShell'
+import { writeStorage } from '../../../utils/storage'
 
 const Login: React.FC = () => {
   const { token } = theme.useToken()
@@ -71,9 +72,9 @@ const Login: React.FC = () => {
       })
 
       // Apply auth response
-      localStorage.setItem('user', JSON.stringify(response.user))
-      localStorage.setItem('token', response.token)
-      localStorage.setItem('tenant', JSON.stringify(response.tenant))
+      writeStorage('user', JSON.stringify(response.user))
+      writeStorage('token', response.token)
+      writeStorage('tenant', JSON.stringify(response.tenant))
 
       setModalOpen(false)
       toast.success('Senha redefinida com sucesso! Você será redirecionado.', {

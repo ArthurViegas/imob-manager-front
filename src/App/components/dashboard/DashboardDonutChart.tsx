@@ -8,7 +8,6 @@ import { ArrowRight } from '@phosphor-icons/react'
 export interface DonutChartData {
   name: string
   value: number
-  [key: string]: any
 }
 
 export interface DashboardDonutChartProps {
@@ -44,12 +43,18 @@ const DashboardDonutChart: React.FC<DashboardDonutChartProps> = ({
   const { mode } = useThemeMode()
   const isDark = mode === 'dark'
 
-  const chartData = useMemo(() => data, [data])
+  const chartData = useMemo(
+    () => data.map((item) => ({
+      ...item,
+      value: Number.isFinite(item.value) ? item.value : 0,
+    })),
+    [data]
+  )
   const hasData = chartData.length > 0 && chartData.some((d) => d.value > 0)
 
   const colors = useMemo(
     () => chartData.map((_, index) => getSeriesColor(index, isDark)),
-    [chartData.length, isDark]
+    [chartData, isDark]
   )
 
   const formatValue = valueFormatter ?? ((value: number) => `${value}`)
@@ -94,7 +99,7 @@ const DashboardDonutChart: React.FC<DashboardDonutChartProps> = ({
               </Pie>
               {showTooltip && (
                 <Tooltip
-                  formatter={(value: number) => (value != null ? formatValue(value) : value)}
+                  formatter={(value: number) => (Number.isFinite(value) ? formatValue(value) : '--')}
                   contentStyle={{
                     background: isDark ? '#1f1f1f' : token.colorBgElevated,
                     border: `1px solid ${isDark ? '#404040' : token.colorBorderSecondary}`,

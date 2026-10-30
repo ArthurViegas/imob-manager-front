@@ -11,6 +11,36 @@ export const getLeads = async (period?: LeadDateFilter): Promise<Lead[]> => {
   return data
 }
 
+export interface ExpiredLeadCard {
+  leadId: string
+  name: string
+  assignedBrokerName?: string
+  currentBrokerName?: string
+  currentBrokerId?: string
+  pipelineStageName?: string
+  assignedAt: string
+  expiredAt: string
+}
+
+export interface PagedExpiredLeads {
+  items: ExpiredLeadCard[]
+  page: number
+  pageSize: number
+  totalItems: number
+  hasNextPage: boolean
+}
+
+export const getExpiredLeads = async (
+  page = 1,
+  pageSize = 20,
+  period?: LeadDateFilter,
+): Promise<PagedExpiredLeads> => {
+  const { data } = await api.get<PagedExpiredLeads>('/leads/expired', {
+    params: { page, pageSize, ...(period ?? {}) },
+  })
+  return data
+}
+
 export const getAnalysisLeads = async (assignedBrokerId?: string, period?: LeadDateFilter): Promise<LeadPdvItem[]> => {
   const params = {
     ...(assignedBrokerId ? { assignedBrokerId } : {}),
@@ -51,7 +81,8 @@ export interface CreateLeadPayload {
   name: string
   phoneNumber: string
   email?: string
-  source: LeadSource
+  source?: LeadSource
+  leadOrigin?: string
   pipelineStageId: string
   notes?: string
   assignedBrokerId?: string

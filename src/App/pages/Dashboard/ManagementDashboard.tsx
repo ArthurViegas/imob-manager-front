@@ -8,6 +8,7 @@ import {
   Target,
   ArrowsClockwise,
   Info,
+  ClockCounterClockwise,
 } from '@phosphor-icons/react'
 import {
   AnalyticsDashboardFilters,
@@ -25,9 +26,7 @@ import {
 import { useManagementDashboard } from '../../../hooks/useManagementDashboard'
 import { useFunnelRelationshipAnalytics } from '../../../hooks/useFunnelRelationshipAnalytics'
 import { formatBRL, formatPercent } from '../../common/helpers'
-import type { BrokerRanking, CategoryDistribution } from '../../../services/dashboardService'
-import { useHeaderControls } from '../../../contexts/HeaderControlsContext'
-import { useBreakpoint } from '../../../hooks/useBreakpoint'
+import { useSetHeaderControls } from '../../../contexts/HeaderControlsContext'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
 import { getBrokers } from '../../../services/userService'
@@ -66,8 +65,7 @@ const ManagementDashboard: React.FC = () => {
   const [brokerOptionsLoading, setBrokerOptionsLoading] = useState(false)
   const { data, loading, error, refresh } = useManagementDashboard(filters)
   const { data: funnelRelationships, loading: funnelRelationshipsLoading, refresh: refreshFunnelRelationships } = useFunnelRelationshipAnalytics(filters)
-  const { setControls } = useHeaderControls()
-  const { isMobile } = useBreakpoint()
+  const setControls = useSetHeaderControls()
 
   const refreshAll = useCallback(() => {
     refresh()
@@ -131,9 +129,6 @@ const ManagementDashboard: React.FC = () => {
   const trends = data?.trends
   const brokerRanking = data?.brokerRanking ?? []
 
-  // Calculate leads accepted from funnel data (LEAD_ACCEPTED stage)
-  const leadsAccepted = corporateFunnel?.find((s) => s.requiredStageTypeCode === 'LEAD_ACCEPTED')?.count ?? 0
-
   // Transform lead source distribution for donut chart
   const leadSourceChartData = useMemo(() => {
     if (!leadSourceDistribution?.length) return []
@@ -142,9 +137,6 @@ const ManagementDashboard: React.FC = () => {
       value: item.count,
     }))
   }, [leadSourceDistribution])
-
-  // Mock sparkline data for KPI cards (decorative)
-  const sparklineData = [10, 15, 12, 18, 14, 20, 16, 22, 19, 25]
 
   return (
     <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -162,21 +154,35 @@ const ManagementDashboard: React.FC = () => {
       <DashboardMetricGrid>
         <DashboardMetricCard
           title="Leads Recebidos"
-          value={kpis?.leadsThisMonth ?? 0}
+          value={kpis?.leadsReceivedThisMonth ?? kpis?.leadsThisMonth ?? 0}
           subtitle="Mês Atual"
-          secondaryMetric={`${kpis?.leadsToday ?? 0} hoje`}
+          secondaryMetric={`${kpis?.leadsReceivedToday ?? kpis?.leadsToday ?? 0} hoje`}
           icon={<UsersThree size={18} weight="bold" />}
           color="#60A5FA"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
           title="Leads Aceitos"
-          value={leadsAccepted}
+          value={kpis?.leadsAccepted ?? 0}
           subtitle="Mês Atual"
           icon={<Target size={18} weight="bold" />}
           color="#4ADE80"
-          sparklineData={sparklineData}
+          loading={loading}
+        />
+        <DashboardMetricCard
+          title="Leads Expirados"
+          value={kpis?.leadsExpired ?? 0}
+          subtitle="Mês Atual"
+          icon={<ClockCounterClockwise size={18} weight="bold" />}
+          color="#F59E0B"
+          loading={loading}
+        />
+        <DashboardMetricCard
+          title="Leads Pendentes"
+          value={kpis?.leadsPending ?? 0}
+          subtitle="Mês Atual"
+          icon={<ClockCounterClockwise size={18} weight="bold" />}
+          color="#A78BFA"
           loading={loading}
         />
         <DashboardMetricCard
@@ -185,7 +191,6 @@ const ManagementDashboard: React.FC = () => {
           subtitle="Mês Atual"
           icon={<Handshake size={18} weight="bold" />}
           color="#FF7A18"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -194,7 +199,6 @@ const ManagementDashboard: React.FC = () => {
           subtitle="Mês Atual"
           icon={<CurrencyDollar size={18} weight="bold" />}
           color="#C084FC"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -203,7 +207,6 @@ const ManagementDashboard: React.FC = () => {
           subtitle="Lead → Venda"
           icon={<Wallet size={18} weight="bold" />}
           color="#38BDF8"
-          sparklineData={sparklineData}
           loading={loading}
         />
       </DashboardMetricGrid>
@@ -236,7 +239,13 @@ const ManagementDashboard: React.FC = () => {
             isEmpty={!loading && !corporateFunnel?.length}
             emptyText="Nenhum dado de funil disponível."
           >
-            <DashboardFunnel stages={corporateFunnel ?? []} stageColors={CORPORATE_FUNNEL_STAGE_COLORS} showSummary funnelSummary={data?.funnelSummary} />
+            <DashboardFunnel
+              stages={corporateFunnel ?? []}
+              stageColors={CORPORATE_FUNNEL_STAGE_COLORS}
+              showSummary
+              funnelSummary={data?.funnelSummary}
+              cacheUpdatedAt={data?.corporateFunnelCache?.updatedAt}
+            />
           </DashboardSection>
         </Col>
         <Col xs={24} md={10}>

@@ -15,7 +15,7 @@ import {
 import { User as UserIcon, Briefcase, Building, House } from '@phosphor-icons/react'
 import dayjs from 'dayjs'
 import InputMoney from '../../components/inputs/inputMoney/InputMoney'
-import { Lead, LEAD_SOURCE_OPTIONS } from '../../../types/lead'
+import { Lead } from '../../../types/lead'
 import type { LeadBusinessStatus } from '../../../types/leadBusinessStatus'
 import {
   GENDER_OPTIONS,
@@ -228,14 +228,14 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
         }
       >
         {brokers
-          .filter((broker) => ((broker.profileType === ProfileType.BROKER || broker.profileType === ProfileType.ADMIN) && broker.status) || (!isCreate && broker.id === draftBrokerId))
+          .filter((broker) => ((broker.profileType === ProfileType.BROKER || (broker.profileType === ProfileType.ADMIN || broker.profileType === ProfileType.REGIONAL_MASTER)) && broker.status) || (!isCreate && broker.id === draftBrokerId))
           .map((broker) => (
             <Select.Option
               key={broker.id}
               value={broker.id}
-              label={`${broker.name} · ${broker.profileType === ProfileType.ADMIN ? 'Administrador' : 'Corretor'}`}
+              label={`${broker.name} · ${(broker.profileType === ProfileType.ADMIN || broker.profileType === ProfileType.REGIONAL_MASTER) ? 'Administrador' : 'Corretor'}`}
             >
-              {broker.name} · {broker.profileType === ProfileType.ADMIN ? 'Administrador' : 'Corretor'}
+              {broker.name} · {(broker.profileType === ProfileType.ADMIN || broker.profileType === ProfileType.REGIONAL_MASTER) ? 'Administrador' : 'Corretor'}
             </Select.Option>
           ))}
       </Select>
@@ -291,7 +291,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
           name: values.name,
           phoneNumber: values.phoneNumber,
           email: values.email,
-          source: values.source,
+          leadOrigin: values.leadOrigin,
           pipelineStageId: values.pipelineStageId,
           notes: values.notes,
           assignedBrokerId: isAdmin ? draftBrokerId : undefined,
@@ -450,11 +450,11 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
 
             <Row gutter={16}>
               <Col xs={24} md={12}>
-                <Form.Item name="source" label="Origem" rules={[{ required: true, message: 'Origem é obrigatória' }]}>
+                <Form.Item name="leadOrigin" label="Origem do Lead" rules={[{ required: true, message: 'Origem do lead é obrigatória' }]}>
                   <Select placeholder="Selecione a origem">
-                    {LEAD_SOURCE_OPTIONS.map(({ value, label }) => (
-                      <Select.Option key={value} value={value}>
-                        {label}
+                    {LEAD_ORIGIN_OPTIONS.map((option) => (
+                      <Select.Option key={option.value} value={option.value} disabled={option.disabled}>
+                        {option.label}
                       </Select.Option>
                     ))}
                   </Select>

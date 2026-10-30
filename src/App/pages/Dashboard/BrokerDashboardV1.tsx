@@ -10,6 +10,7 @@ import {
   TrendUp,
   ArrowRight,
   Info,
+  ClockCounterClockwise,
 } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
@@ -28,9 +29,8 @@ import {
 import { useBrokerDashboard } from '../../../hooks/useBrokerDashboard'
 import { useFunnelRelationshipAnalytics } from '../../../hooks/useFunnelRelationshipAnalytics'
 import { formatBRL, formatPercent } from '../../common/helpers'
-import { useHeaderControls } from '../../../contexts/HeaderControlsContext'
+import { useSetHeaderControls } from '../../../contexts/HeaderControlsContext'
 import { useThemeMode } from '../../../contexts/ThemeContext'
-import { useBreakpoint } from '../../../hooks/useBreakpoint'
 
 dayjs.locale('pt-br')
 
@@ -62,9 +62,8 @@ const BrokerDashboardV1: React.FC = () => {
   const [filters, setFilters] = useState(createDefaultAnalyticsDashboardFilters)
   const { data, loading, error, refresh } = useBrokerDashboard(filters)
   const { data: funnelRelationships, loading: funnelRelationshipsLoading, refresh: refreshFunnelRelationships } = useFunnelRelationshipAnalytics(filters)
-  const { setControls } = useHeaderControls()
+  const setControls = useSetHeaderControls()
   const { mode } = useThemeMode()
-  const { isMobile } = useBreakpoint()
   const navigate = useNavigate()
   const isDark = mode === 'dark'
 
@@ -110,9 +109,6 @@ const BrokerDashboardV1: React.FC = () => {
       value: item.count,
     }))
   }, [leadSourceDistribution])
-
-  // Mock sparkline data for KPI cards (decorative)
-  const sparklineData = [10, 15, 12, 18, 14, 20, 16, 22, 19, 25]
 
   const getPriorityNavigationPath = (navigationPath: string) => (
     navigationPath === '/leads' ? '/leads/kanban' : navigationPath
@@ -169,7 +165,6 @@ const BrokerDashboardV1: React.FC = () => {
           secondaryMetric={`${kpis?.leadsReceivedToday ?? 0} hoje`}
           icon={<UsersThree size={18} weight="bold" />}
           color="#60A5FA"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -179,7 +174,22 @@ const BrokerDashboardV1: React.FC = () => {
           secondaryMetric={kpis ? formatPercent(kpis.acceptanceRate, 1) : '0%'}
           icon={<Target size={18} weight="bold" />}
           color="#4ADE80"
-          sparklineData={sparklineData}
+          loading={loading}
+        />
+        <DashboardMetricCard
+          title="Leads Expirados"
+          value={kpis?.leadsExpired ?? 0}
+          subtitle="Mês Atual"
+          icon={<ClockCounterClockwise size={18} weight="bold" />}
+          color="#F59E0B"
+          loading={loading}
+        />
+        <DashboardMetricCard
+          title="Leads Pendentes"
+          value={kpis?.leadsPending ?? 0}
+          subtitle="Mês Atual"
+          icon={<ClockCounterClockwise size={18} weight="bold" />}
+          color="#A78BFA"
           loading={loading}
         />
         <DashboardMetricCard
@@ -188,7 +198,6 @@ const BrokerDashboardV1: React.FC = () => {
           subtitle={kpis && kpis.monthlyGoalPercentage > 0 ? `${formatPercent(kpis.monthlyGoalPercentage, 1)} da meta` : 'Mês Atual'}
           icon={<Handshake size={18} weight="bold" />}
           color="#FF7A18"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -197,7 +206,6 @@ const BrokerDashboardV1: React.FC = () => {
           subtitle="Pago + Pendente"
           icon={<CurrencyDollar size={18} weight="bold" />}
           color="#C084FC"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -214,7 +222,6 @@ const BrokerDashboardV1: React.FC = () => {
           }
           icon={<Wallet size={18} weight="bold" />}
           color="#38BDF8"
-          sparklineData={sparklineData}
           loading={loading}
         />
       </DashboardMetricGrid>
@@ -252,6 +259,7 @@ const BrokerDashboardV1: React.FC = () => {
               stageColors={BROKER_FUNNEL_STAGE_COLORS}
               showSummary
               funnelSummary={funnelSummary}
+              cacheUpdatedAt={data?.leadFunnelCache?.updatedAt}
             />
           </DashboardSection>
         </Col>

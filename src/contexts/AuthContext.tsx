@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, type ReactNode } from '
 import { useNavigate } from 'react-router-dom'
 import type { AuthResponse, TenantInfo, User } from '../types/auth'
 import * as authService from '../services/authService'
+import { readStorage, removeStorage, writeStorage } from '../utils/storage'
 
 interface AuthContextProps {
   user: User | null
@@ -12,6 +13,7 @@ interface AuthContextProps {
   login: (email: string, password: string) => Promise<void>
   logout: () => void
   updateUser: (user: User) => void
+  switchOrganization: (organizationId: string) => Promise<void>
 }
 
 export const AuthContext = createContext<AuthContextProps | undefined>(undefined)
@@ -26,9 +28,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   // Carrega do localStorage ao iniciar
   useEffect(() => {
-    const storedUser = localStorage.getItem('user')
-    const storedToken = localStorage.getItem('token')
-    const storedTenant = localStorage.getItem('tenant')
+    const storedUser = readStorage('user')
+    const storedToken = readStorage('token')
+    const storedTenant = readStorage('tenant')
     if (storedUser && storedToken) {
       try {
         setUser(JSON.parse(storedUser))
@@ -39,9 +41,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setAuthenticated(true)
       } catch (e) {
         console.error('Erro ao carregar dados do usuário:', e)
-        localStorage.removeItem('user')
-        localStorage.removeItem('token')
-        localStorage.removeItem('tenant')
+        removeStorage('user')
+        removeStorage('token')
+        removeStorage('tenant')
         setAuthenticated(false)
       }
     } else {
@@ -55,9 +57,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setToken(response.token)
     setTenant(response.tenant)
     setAuthenticated(true)
-    localStorage.setItem('user', JSON.stringify(response.user))
-    localStorage.setItem('token', response.token)
-    localStorage.setItem('tenant', JSON.stringify(response.tenant))
+    writeStorage('user', JSON.stringify(response.user))
+    writeStorage('token', response.token)
+    writeStorage('tenant', JSON.stringify(response.tenant))
   }
 
   const login = async (email: string, password: string) => {
@@ -76,19 +78,24 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setToken(null)
     setTenant(null)
     setAuthenticated(false)
-    localStorage.removeItem('user')
-    localStorage.removeItem('token')
-    localStorage.removeItem('tenant')
+    removeStorage('user')
+    removeStorage('token')
+    removeStorage('tenant')
     navigate('/login')
   }
 
   const updateUser = (updatedUser: User) => {
     setUser(updatedUser)
-    localStorage.setItem('user', JSON.stringify(updatedUser))
+    writeStorage('user', JSON.stringify(updatedUser))
+  }
+
+  const switchOrganization = async (organizationId: string) => {
+    const res: AuthResponse = await authService.switchOrganization(organizationId)
+    applyAuthResponse(res)
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, tenant, loading, authenticated, login, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, token, tenant, loading, authenticated, login, logout, updateUser, switchOrganization }}>
       {children}
     </AuthContext.Provider>
   )

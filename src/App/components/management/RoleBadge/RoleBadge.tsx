@@ -22,6 +22,11 @@ const roleConfig: Record<
     color: '#52c41a',
     darkColor: '#73d13d',
   },
+  [ProfileType.REGIONAL_MASTER]: {
+    label: 'MASTER REGIONAL',
+    color: '#722ed1',
+    darkColor: '#9254de',
+  },
 };
 
 const RoleBadge: React.FC<RoleBadgeProps> = ({ role, text }) => {

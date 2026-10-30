@@ -33,8 +33,13 @@ const AuthPageShell = ({
   return (
     <Box
       sx={{
-        height: '100dvh',
-        minHeight: '100dvh',
+        // Keep a fallback for Safari versions that do not support dynamic viewport units.
+        minHeight: '100vh',
+        height: '100vh',
+        '@supports (height: 100dvh)': {
+          height: '100dvh',
+          minHeight: '100dvh',
+        },
         width: '100%',
         display: 'flex',
         flexDirection: { xs: 'column', md: 'row' },
@@ -48,7 +53,7 @@ const AuthPageShell = ({
             flex: 1,
             position: 'relative',
             minHeight: 0,
-            height: '100dvh',
+            height: '100vh',
             backgroundImage: `url(${loginCover})`,
             backgroundSize: 'contain',
             backgroundPosition: 'center',
@@ -61,7 +66,7 @@ const AuthPageShell = ({
         sx={{
           flex: { xs: 1, md: '0 0 33.3333%' },
           minHeight: 0,
-          height: { xs: '100dvh', md: '100%' },
+          height: { xs: '100vh', md: '100%' },
           overflowY: 'auto',
           overflowX: 'hidden',
           display: 'flex',
