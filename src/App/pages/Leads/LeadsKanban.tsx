@@ -60,6 +60,8 @@ const LeadsKanban: React.FC = () => {
   const { isMobile } = useBreakpoint()
   const { token } = theme.useToken()
   const isDark = mode === 'dark'
+  const isAdminEquivalent =
+    user?.profileType === ProfileType.ADMIN || user?.profileType === ProfileType.REGIONAL_MASTER
   const [leads, setLeads] = useState<Lead[]>([])
   const [expiredLeads, setExpiredLeads] = useState<ExpiredLeadCardData[]>([])
   const [expiredPage, setExpiredPage] = useState(1)
@@ -187,7 +189,7 @@ const LeadsKanban: React.FC = () => {
     setBrokerFilter(
       stored && 'brokerFilter' in stored
         ? (stored.brokerFilter ?? null)
-        : (user?.profileType === ProfileType.ADMIN || user?.profileType === ProfileType.REGIONAL_MASTER)
+        : isAdminEquivalent
           ? user.id
           : null,
     )
@@ -202,7 +204,7 @@ const LeadsKanban: React.FC = () => {
     setClosingFilter(stored?.closingFilter ?? 'all')
     setQualificationFilter(stored?.qualificationFilter ?? 'all')
     setRestoredFilterScope(filterScope)
-  }, [filterScope, tenant?.organizationId, user])
+  }, [filterScope, isAdminEquivalent, tenant?.organizationId, user])
 
   useEffect(() => {
     if (!filterScope || restoredFilterScope !== filterScope || !user) return
@@ -683,7 +685,7 @@ const LeadsKanban: React.FC = () => {
     }
 
     // Prevent dragging assigned leads that haven't been accepted yet (unless admin)
-    const isAdmin = user?.profileType === ProfileType.ADMIN
+    const isAdmin = isAdminEquivalent
     if (
       !isAdmin &&
       activeLead.assignedBrokerId &&
@@ -1207,7 +1209,7 @@ const LeadsKanban: React.FC = () => {
       label: 'Novo Lead',
       icon: <Plus size={16} weight="bold" />,
     },
-    ...(user?.profileType === ProfileType.ADMIN
+    ...(isAdminEquivalent
       ? [
           { type: 'divider' as const },
           {
@@ -1397,7 +1399,7 @@ const LeadsKanban: React.FC = () => {
                 ))}
               </Select>
 
-              {user?.profileType === ProfileType.ADMIN && (
+              {isAdminEquivalent && (
                 <Select
                   size={isMobile ? 'large' : 'middle'}
                   placeholder="Filtrar por Corretor"
@@ -1470,18 +1472,18 @@ const LeadsKanban: React.FC = () => {
               acceptingLeadId={acceptingLeadId}
               onRejectLead={handleRejectLead}
               rejectingLeadId={rejectingLeadId}
-              onRenameStage={user?.profileType === ProfileType.ADMIN ? handleRenameStage : undefined}
-              onDeleteStage={user?.profileType === ProfileType.ADMIN ? handleDeleteStage : undefined}
-              onMoveStageLeft={user?.profileType === ProfileType.ADMIN ? (s) => handleMoveStage(s, -1) : undefined}
-              onMoveStageRight={user?.profileType === ProfileType.ADMIN ? (s) => handleMoveStage(s, 1) : undefined}
+              onRenameStage={isAdminEquivalent ? handleRenameStage : undefined}
+              onDeleteStage={isAdminEquivalent ? handleDeleteStage : undefined}
+              onMoveStageLeft={isAdminEquivalent ? (s) => handleMoveStage(s, -1) : undefined}
+              onMoveStageRight={isAdminEquivalent ? (s) => handleMoveStage(s, 1) : undefined}
               canMoveLeft={index > 0}
               canMoveRight={index < stages.length - 1}
-              canManageStages={user?.profileType === ProfileType.ADMIN}
+              canManageStages={isAdminEquivalent}
               onExport={handleExport}
               onEditTags={handleEditTags}
               availableTags={tags}
               onQuickTagsChange={handleQuickTagsChange}
-              isAdmin={user?.profileType === ProfileType.ADMIN}
+              isAdmin={isAdminEquivalent}
               responseFilter={responseFilters[stage.id] ?? 'all'}
               onResponseFilterChange={(value) => handleResponseFilterChange(stage.id, value)}
               expiredLeads={
@@ -1562,7 +1564,7 @@ const LeadsKanban: React.FC = () => {
               onEditTags={handleEditTags}
               availableTags={tags}
               onQuickTagsChange={handleQuickTagsChange}
-              isAdmin={user?.profileType === ProfileType.ADMIN}
+              isAdmin={isAdminEquivalent}
               responseFilter={responseFilters[orphanStage.id] ?? 'all'}
               onResponseFilterChange={(value) => handleResponseFilterChange(orphanStage.id, value)}
               onMarkResponse={handleMarkResponse}
@@ -1788,7 +1790,7 @@ const LeadsKanban: React.FC = () => {
         lead={leadForTags}
         tags={tags}
         submitting={savingLeadTags}
-        canManageTags={user?.profileType === ProfileType.ADMIN}
+        canManageTags={isAdminEquivalent}
         onCancel={() => {
           setTagsModalOpen(false)
           setLeadForTags(null)

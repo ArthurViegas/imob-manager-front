@@ -43,7 +43,7 @@ const LeadsManagement: React.FC = () => {
   const { mode } = useThemeMode()
   const { token } = theme.useToken()
   const isDark = mode === 'dark'
-  const isAdmin = user?.profileType === ProfileType.ADMIN
+  const isAdmin = user?.profileType === ProfileType.ADMIN || user?.profileType === ProfileType.REGIONAL_MASTER
   const [leads, setLeads] = useState<Lead[]>([])
   const [loading, setLoading] = useState(false)
   const [editingLead, setEditingLead] = useState<Lead | null>(null)
