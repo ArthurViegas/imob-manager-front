@@ -27,7 +27,7 @@ const FormSectionCard: React.FC<FormSectionCardProps> = ({
 
   return (
     <Card
-      bordered={false}
+      variant="borderless"
       style={{
         borderRadius: 14,
         border: `1px solid ${token.colorBorderSecondary}`,

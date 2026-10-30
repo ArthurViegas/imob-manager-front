@@ -66,7 +66,7 @@ const AnalyticsDashboardFilters: React.FC<AnalyticsDashboardFiltersProps> = ({
 
   return (
     <Card
-      bordered={false}
+      variant="borderless"
       style={{
         borderRadius: 12,
         border: `1px solid ${token.colorBorderSecondary}`,
