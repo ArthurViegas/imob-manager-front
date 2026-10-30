@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-10-30T21:20:00Z
-**Version**: 2.7.0
+**Last Updated**: 2026-10-30T22:28:22Z
+**Version**: 2.7.1
 **Status**: Active
-**Last Synced**: 2026-10-30T21:20:00Z
+**Last Synced**: 2026-10-30T22:28:22Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-10-30T21:20:00Z
+**Last Synced**: 2026-10-30T22:28:22Z
 
 ---
 
@@ -2608,3 +2608,27 @@ delivery analysis, but they do not create additional lead KPI units.
 **Version impact:** `MINOR` — backward-compatible regional management,
 analytics, and lead-history workflow enhancements (application version
 `1.9.0` → `1.10.0`).
+
+---
+
+## Recent Changes (v1.10.1 - 2026-10-30)
+
+### Regional-master lead management permissions hotfix
+
+**Frontend** (`imob-manager-front`):
+1. `REGIONAL_MASTER` now uses the same non-structural administrative lead
+   controls as `ADMIN`, matching the backend's admin-equivalent authorization.
+2. The Lead Kanban broker filter, stage management actions, administrative lead
+   card behavior, and tag management controls are available to
+   `REGIONAL_MASTER` users.
+3. Management Leads now exposes the broker filter and the `Leads descartados`
+   queue to `REGIONAL_MASTER`, including reactivation and inactivation actions
+   already authorized by the backend.
+
+**Deployment requirements**:
+- No database migration or SQL update is required.
+- Existing `REGIONAL_MASTER` users only need to reload the frontend; no new JWT
+  is required for this frontend authorization fix.
+
+**Version impact:** `PATCH` — role-permission regression fix (application
+version `1.10.0` → `1.10.1`).
