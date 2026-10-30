@@ -112,9 +112,6 @@ const BrokerDashboardV1: React.FC = () => {
     }))
   }, [leadSourceDistribution])
 
-  // Mock sparkline data for KPI cards (decorative)
-  const sparklineData = [10, 15, 12, 18, 14, 20, 16, 22, 19, 25]
-
   const getPriorityNavigationPath = (navigationPath: string) => (
     navigationPath === '/leads' ? '/leads/kanban' : navigationPath
   )
@@ -170,7 +167,6 @@ const BrokerDashboardV1: React.FC = () => {
           secondaryMetric={`${kpis?.leadsReceivedToday ?? 0} hoje`}
           icon={<UsersThree size={18} weight="bold" />}
           color="#60A5FA"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -180,7 +176,6 @@ const BrokerDashboardV1: React.FC = () => {
           secondaryMetric={kpis ? formatPercent(kpis.acceptanceRate, 1) : '0%'}
           icon={<Target size={18} weight="bold" />}
           color="#4ADE80"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -189,7 +184,6 @@ const BrokerDashboardV1: React.FC = () => {
           subtitle="Mês Atual"
           icon={<ClockCounterClockwise size={18} weight="bold" />}
           color="#F59E0B"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -198,7 +192,6 @@ const BrokerDashboardV1: React.FC = () => {
           subtitle="Mês Atual"
           icon={<ClockCounterClockwise size={18} weight="bold" />}
           color="#A78BFA"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -207,7 +200,6 @@ const BrokerDashboardV1: React.FC = () => {
           subtitle={kpis && kpis.monthlyGoalPercentage > 0 ? `${formatPercent(kpis.monthlyGoalPercentage, 1)} da meta` : 'Mês Atual'}
           icon={<Handshake size={18} weight="bold" />}
           color="#FF7A18"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -216,7 +208,6 @@ const BrokerDashboardV1: React.FC = () => {
           subtitle="Pago + Pendente"
           icon={<CurrencyDollar size={18} weight="bold" />}
           color="#C084FC"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -233,7 +224,6 @@ const BrokerDashboardV1: React.FC = () => {
           }
           icon={<Wallet size={18} weight="bold" />}
           color="#38BDF8"
-          sparklineData={sparklineData}
           loading={loading}
         />
       </DashboardMetricGrid>

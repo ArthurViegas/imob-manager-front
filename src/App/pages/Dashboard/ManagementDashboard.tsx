@@ -141,9 +141,6 @@ const ManagementDashboard: React.FC = () => {
     }))
   }, [leadSourceDistribution])
 
-  // Mock sparkline data for KPI cards (decorative)
-  const sparklineData = [10, 15, 12, 18, 14, 20, 16, 22, 19, 25]
-
   return (
     <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
       {error && <Alert type="error" message={error} showIcon />}
@@ -165,7 +162,6 @@ const ManagementDashboard: React.FC = () => {
           secondaryMetric={`${kpis?.leadsReceivedToday ?? kpis?.leadsToday ?? 0} hoje`}
           icon={<UsersThree size={18} weight="bold" />}
           color="#60A5FA"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -174,7 +170,6 @@ const ManagementDashboard: React.FC = () => {
           subtitle="Mês Atual"
           icon={<Target size={18} weight="bold" />}
           color="#4ADE80"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -183,7 +178,6 @@ const ManagementDashboard: React.FC = () => {
           subtitle="Mês Atual"
           icon={<ClockCounterClockwise size={18} weight="bold" />}
           color="#F59E0B"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -192,7 +186,6 @@ const ManagementDashboard: React.FC = () => {
           subtitle="Mês Atual"
           icon={<ClockCounterClockwise size={18} weight="bold" />}
           color="#A78BFA"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -201,7 +194,6 @@ const ManagementDashboard: React.FC = () => {
           subtitle="Mês Atual"
           icon={<Handshake size={18} weight="bold" />}
           color="#FF7A18"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -210,7 +202,6 @@ const ManagementDashboard: React.FC = () => {
           subtitle="Mês Atual"
           icon={<CurrencyDollar size={18} weight="bold" />}
           color="#C084FC"
-          sparklineData={sparklineData}
           loading={loading}
         />
         <DashboardMetricCard
@@ -219,7 +210,6 @@ const ManagementDashboard: React.FC = () => {
           subtitle="Lead → Venda"
           icon={<Wallet size={18} weight="bold" />}
           color="#38BDF8"
-          sparklineData={sparklineData}
           loading={loading}
         />
       </DashboardMetricGrid>
