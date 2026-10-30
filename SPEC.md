@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-10-29T12:00:00Z
-**Version**: 2.6.0
+**Last Updated**: 2026-10-30T21:20:00Z
+**Version**: 2.7.0
 **Status**: Active
-**Last Synced**: 2026-10-29T12:00:00Z
+**Last Synced**: 2026-10-30T21:20:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-10-26T12:00:00Z
+**Last Synced**: 2026-10-30T21:20:00Z
 
 ---
 
@@ -2271,13 +2271,45 @@ CREATE TABLE "IntegrationTokenMetadata" (
 
 ## Commercial Funnel (Funil Comercial)
 
-**Overview**: The `/dashboard/management` endpoint returns a `corporateFunnel` collection used by the `DashboardFunnel` component on the **Management Dashboard**. The funnel displays the number of leads in each stage of the organization's lead pipeline.
+**Overview**: The `/dashboard/management` endpoint returns a `corporateFunnel` collection used by the `DashboardFunnel` component on the **Management Dashboard**. The analytic chart displays cumulative milestone totals: how many leads in the selected cohort reached each recognized stage, regardless of their current stage.
 
 **Key Behaviors**:
 - The funnel shows only `PipelineType.Lead` stages, matching the lead kanban.
 - `PipelineType.Sale` stages (e.g., sales/vendas) are excluded from the funnel.
-- Lead counts are grouped by `PipelineStageId` to avoid collisions when multiple pipelines use the same `Order` value.
-- Stages are ordered by `PipelineStage.Order` and include stages with zero leads.
+- Counts use the persisted milestone fields (`AcceptedAt`, `IsQualified`,
+  `SentToAnalysisAt`, `VisitDoneAt`, `ClosingDoneAt`, and `SaleId`) instead of
+  the current `PipelineStageId`, so a lead remains counted in every milestone
+  it has reached.
+- The `LEAD_ENTRY` label is rendered as `Novo Lead` in the chart only; the
+  configured pipeline-stage name remains unchanged elsewhere.
+- Only stages with a recognized `RequiredStageType` milestone are rendered.
+- Counts are scoped to the selected organization, broker, and `Lead.CreatedAt`
+  cohort. Percentages use the `LEAD_ENTRY` total as their denominator.
+- Funnel milestone snapshots are cached per API instance and shared across the
+  whole organization: the cache key is `organization + CreatedAt cohort`
+  only (not per broker), so the admin dashboard and every broker's dashboard
+  for the same org/period reuse one cached lead set instead of one each. Broker
+  filtering is applied in-memory when building the response, not when
+  loading/refreshing the cache.
+- The first request performs a full projection; later refreshes query only
+  leads created or updated after the cached cutoff, with a small overlap
+  margin subtracted from the stored cutoff so a lead whose `UpdatedAt` became
+  visible to the read slightly after it was stamped is still re-checked on
+  the next refresh instead of being silently skipped. The snapshot has a
+  five-minute automatic refresh interval, a manual force-refresh path, and a
+  25-hour safety expiry (full rebuild) to absorb drift from writes that
+  bypass the normal update path (e.g. direct SQL scripts).
+- The recognized-stage catalog for an organization is cached separately for
+  10 minutes (pipeline stages rarely change), avoiding a stage-catalog query
+  on every funnel request even when the lead snapshot itself is served from
+  cache.
+- `NoResponseCount`/`StoppedRespondingCount` per milestone only count leads
+  currently sitting in that exact pipeline stage (response markers stay
+  attached to the lead's current operational stage, not to every milestone
+  it has historically reached), matching the existing response-status rules.
+- The response includes `corporateFunnelCache.updatedAt` (or
+  `leadFunnelCache.updatedAt` for the broker dashboard) so the UI can show data
+  freshness. The cache is intentionally in-memory and does not require Redis.
 
 ---
 
@@ -2446,3 +2478,133 @@ Introduces a `Region` grouping of organizations (e.g. "Vale dos Sinos") and a ne
 - **Authorization audit**: Every controller `[Authorize(ProfileType.ADMIN)]` and `[Authorize(ProfileType.ADMIN, ProfileType.BROKER)]` attribute (except `RegionsController`'s `Create`/`Join`/`List`, which stay `ADMIN`-only) now also accepts `ProfileType.REGIONAL_MASTER`, so a regional master operating in another organization retains the same access an admin/broker of that organization would have — leads, sales, commissions, roulettes, pipelines, tags, WhatsApp instances, dashboards, integration tokens/logs, and user management.
 - **Frontend**: `AuthContext` gains `switchOrganization(organizationId)`, which calls the switch endpoint and reuses the existing `applyAuthResponse` login-response handler as-is (same `localStorage`/state persistence as a fresh login). `TopBar.tsx`'s organization name/slug display becomes a clickable control only when `user.profileType === REGIONAL_MASTER` and more than one organization is available; it opens a menu listing every organization in the region (current one checked/bold), and on selection switches and reloads the page so every organization-scoped page re-fetches cleanly. Non-`REGIONAL_MASTER` users see the exact same static display as before (zero behavior change). `Sidebar.tsx`'s `adminOnly` gate now also admits `REGIONAL_MASTER` (new `isAdmin = ADMIN || REGIONAL_MASTER`); the new `strictAdminOnly` flag is `ADMIN`-only and used solely by the `/administracao/regiao` route. `RoleBadge` and `getProfileLabel` (`TopBar.tsx`) display "MASTER REGIONAL"/"Master Regional" for the new profile.
 - **Out of scope for this iteration**: aggregated/cross-organization dashboards (switch is one-organization-at-a-time only), multi-region membership, and self-service public organization signup.
+
+## Lead Dashboard Cohort Metrics (2026-10-29)
+
+**Definition**: Lead dashboard KPIs measure unique leads in the selected
+cohort, not the number of roulette assignment attempts. The source of truth
+for the cohort is `LeadAssignments`, but a lead is counted at most once by
+`LeadId`.
+
+### Received Leads
+
+- `LeadsReceived` is `COUNT(DISTINCT LeadAssignments.LeadId)` for assignments
+  whose `AssignedAt` falls inside the selected period.
+- Reassigning the same lead after expiration does not increment
+  `LeadsReceived` again.
+- A lead that is delivered to multiple brokers remains one received lead for
+  the organization. Broker-scoped dashboards count one lead for that broker
+  when the broker has an assignment for the lead in the cohort.
+- The total number of assignment rows is an operational delivery metric, not
+  the `LeadsReceived` KPI. If needed, it must be exposed separately as
+  `RouletteDeliveries`/`Entregas da Roleta`.
+- `Leads` row count and `LeadsReceived` are different concepts: the former
+  represents all leads stored in the organization, while the latter is the
+  distinct-lead cohort for the selected period.
+
+### Mutually Exclusive Outcomes
+
+The outcome cards must classify each unique lead only once, so their totals
+must not be inflated by repeated roulette assignments and must reconcile with
+the received cohort:
+
+1. **Accepted**: a lead is classified as accepted when it has an accepted
+   assignment in the cohort. Acceptance takes precedence over all previous
+   expired assignments. A lead that expired and was later accepted appears
+   only in `LeadsAccepted`, not in `LeadsExpired`.
+2. **Pending**: a lead with no accepted assignment is classified as pending
+   when its latest assignment in the cohort is `Pending`.
+3. **Expired**: a lead with no accepted assignment is classified as expired
+   when its latest assignment in the cohort is `Expired`.
+4. **Rejected/other**: if a future assignment status is introduced, it must
+   receive an explicit KPI category or be documented as excluded. It must
+   never silently disappear from the reconciliation.
+
+For the current status catalog, the expected reconciliation is:
+
+```text
+LeadsReceived = LeadsAccepted + LeadsPending + LeadsExpired
+```
+
+The same lead must not be counted simultaneously as accepted, pending, and
+expired. Historical assignment rows remain available for auditing and roulette
+delivery analysis, but they do not create additional lead KPI units.
+
+### Dashboard Scope and Examples
+
+- Management dashboards apply the active organization scope and classify the
+  organization-wide unique-lead cohort.
+- Broker dashboards apply the active organization and broker scope.
+- A lead received by broker A, expired, then received by broker B is one
+  organization lead. It is one received lead for A's broker-scoped cohort if
+  A's assignment is in the selected cohort, and one received lead for B if
+  B's assignment is in the selected cohort; it is never counted multiple
+  times within the same broker's KPI.
+- If 10 unique leads were received, 5 accepted, 3 expired, and 2 remain
+  pending, the dashboard must show `10 / 5 / 3 / 2`, regardless of how many
+  `LeadAssignments` were generated by retries or redistributions.
+- Repeated expiration/reassignment may remain in the historical assignment
+  ledger, but it must not create phantom received leads in analytics.
+
+### Implementation Rules
+
+- Repository KPI queries must use database-side `COUNT(DISTINCT "LeadId")`
+  or an equivalent latest-assignment grouping; never count raw assignment
+  rows for the lead totals.
+- Accepted, pending, and expired queries must use the same received cohort and
+  the same organization/broker scope as the received query.
+- The dashboard response must expose explicit fields for received, accepted,
+  pending, and expired totals.
+- Automated tests must cover a lead with multiple expired assignments, a lead
+  that expires and is later accepted, broker scoping, organization scoping,
+  and reconciliation of the four KPI values.
+
+---
+
+## Recent Changes (v1.10.0 - 2026-10-30)
+
+### Lead outcome analytics, expired assignment visibility, and regional operations
+
+**Backend** (`imob-manager`):
+1. Lead dashboard KPIs now classify each unique lead once, preserving the
+   reconciliation `LeadsReceived = LeadsAccepted + LeadsPending + LeadsExpired`
+   instead of counting repeated roulette-assignment rows.
+2. Expired assignment history is queryable independently of the normal
+   operational lead list, and `REGIONAL_MASTER` retains admin-equivalent
+   organization-scoped access.
+3. Regions allow organizations to be grouped under one shared regional scope;
+   `POST /api/auth/switch-organization` re-issues a JWT for the selected
+   organization while preserving `User.OrganizationId` as the home
+   organization.
+4. The cumulative commercial funnel uses organization/cohort snapshots with
+   incremental refresh, response-status segmentation, cache timestamps, and
+   `Leads` indexes on `OrganizationId + CreatedAt/UpdatedAt` for dashboard
+   performance.
+
+**Frontend** (`imob-manager-front`):
+1. The lead Kanban keeps expired assignments out of the default query; the
+   `Aguardando aceite` column can explicitly load expired cards through its
+   dedicated filter option without mixing them into `Todos`.
+2. Management and broker dashboards render the corrected received/accepted/
+   pending/expired totals, funnel freshness timestamp, zero funnel totals, and
+   pending lead-assignment cards.
+3. `REGIONAL_MASTER` users can switch organizations from the TopBar, while
+   `ADMIN` users can manage the organization's region from
+   `/administracao/regiao`.
+4. Analytic charts and header controls no longer enter a React update loop or
+   emit invalid SVG values when loading or refreshing dashboard data.
+5. Login/session/theme storage now falls back safely when browser storage is
+   restricted, and the build targets Safari 13-compatible output.
+
+**Deployment requirements**:
+- Apply `SQL/20261029_AddRegionsAndOrganizationRegion.sql` if the `Regions`
+  table and `Organizations.RegionId` do not already exist.
+- Seed/link the production `Vale dos Sinos` region and assign the master user
+  `ProfileType = 4` plus the principal home organization. The master user must
+  sign in again to receive the `REGIONAL_MASTER` JWT.
+- Apply the `AddLeadDashboardFunnelIndexes` EF migration (or equivalent SQL)
+  so the funnel snapshot queries have the new `Leads` indexes.
+
+**Version impact:** `MINOR` — backward-compatible regional management,
+analytics, and lead-history workflow enhancements (application version
+`1.9.0` → `1.10.0`).
