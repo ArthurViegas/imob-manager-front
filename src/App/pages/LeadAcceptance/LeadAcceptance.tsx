@@ -36,6 +36,7 @@ const GUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 const LeadAcceptancePage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
+  const assignmentId = new URLSearchParams(window.location.search).get('assignmentId') ?? undefined
   const navigate = useNavigate()
   const { token } = theme.useToken()
   const ui = useUiFeedback()
@@ -46,6 +47,12 @@ const LeadAcceptancePage: React.FC = () => {
   const [actionLoading, setActionLoading] = useState<'accept' | 'reject' | null>(null)
 
   const resolveState = useCallback((data: Lead): ScreenState => {
+    if (data.acceptanceAssignmentStatus === 'Expired' || data.acceptanceAssignmentStatus === 2) {
+      return 'expired'
+    }
+    if (data.acceptanceAssignmentStatus === 'Rejected' || data.acceptanceAssignmentStatus === 3) {
+      return 'unavailable'
+    }
     // Decidido por outro fluxo (perdido ou já em processo de venda) — independente de máscara
     if (data.isLost || data.saleId || data.status === LeadStatus.Lost || data.status === LeadStatus.InSalesProcess) {
       return 'unavailable'
@@ -73,7 +80,7 @@ const LeadAcceptancePage: React.FC = () => {
     }
     setState('loading')
     try {
-      const data = await getLeadById(id)
+      const data = await getLeadById(id, assignmentId)
       setLead(data)
       setState(resolveState(data))
     } catch (err) {
@@ -89,7 +96,7 @@ const LeadAcceptancePage: React.FC = () => {
       }
       setState('error')
     }
-  }, [id, resolveState])
+  }, [assignmentId, id, resolveState])
 
   useEffect(() => {
     void loadLead()
@@ -110,7 +117,7 @@ const LeadAcceptancePage: React.FC = () => {
     if (!id || actionLoading) return
     setActionLoading('accept')
     try {
-      const updated = await acceptLead(id)
+      const updated = await acceptLead(id, assignmentId)
       setLead(updated)
       setState('accepted')
       ui.success('Lead aceito!')
