@@ -55,6 +55,7 @@ export interface Lead {
   saleId?: string
   expiresAt?: string
   acceptanceTimerStartsAt?: string
+  acceptanceAssignmentStatus?: 'Pending' | 'Accepted' | 'Expired' | 'Rejected' | number
   acceptedAt?: string
   // When the lead entered its current pipeline stage (kanban column ordering)
   stageEnteredAt?: string
