@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-10-30T22:28:22Z
-**Version**: 2.7.1
+**Last Updated**: 2026-11-01T00:00:00Z
+**Version**: 2.7.2
 **Status**: Active
-**Last Synced**: 2026-10-30T22:28:22Z
+**Last Synced**: 2026-11-01T00:00:00Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-10-30T22:28:22Z
+**Last Synced**: 2026-11-01T00:00:00Z
 
 ---
 
@@ -2632,3 +2632,31 @@ analytics, and lead-history workflow enhancements (application version
 
 **Version impact:** `PATCH` — role-permission regression fix (application
 version `1.10.0` → `1.10.1`).
+
+---
+
+## Recent Changes (v1.10.2 - 2026-11-01)
+
+### Assignment-specific lead acceptance links
+
+1. Acceptance notifications now include the immutable `LeadAssignmentId`
+   associated with that delivery.
+2. The acceptance page and API resolve the timer and assignment status from
+   that exact assignment, rather than from the lead's latest pending delivery.
+3. An expired or replaced assignment can no longer display the next broker's
+   timer or be accepted through the previous broker's link.
+4. Acceptance is rejected server-side when the assignment deadline has passed,
+   even if the background expiration worker has not processed it yet.
+5. Invalid `Forbid("message")` responses were replaced with proper HTTP 403
+   responses so stale links no longer produce an ASP.NET authentication-scheme
+   exception.
+
+**Deployment requirements**:
+- No database migration or SQL update is required.
+- New WhatsApp acceptance links use the assignment-specific query parameter.
+- Previously sent links without an assignment ID are protected by historical
+  assignment ownership and status checks; they no longer inherit the current
+  broker's timer.
+
+**Version impact:** `PATCH` — acceptance security and timer correctness fix
+(application version `1.10.1` → `1.10.2`).
