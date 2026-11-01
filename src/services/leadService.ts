@@ -68,8 +68,10 @@ export const updateLeadBusinessStatus = async (id: string, businessStatusId: str
   return data
 }
 
-export const getLeadById = async (id: string): Promise<Lead> => {
-  const { data } = await api.get<Lead>(`/leads/${id}`)
+export const getLeadById = async (id: string, assignmentId?: string): Promise<Lead> => {
+  const { data } = await api.get<Lead>(`/leads/${id}`, {
+    params: assignmentId ? { assignmentId } : undefined,
+  })
   return data
 }
 
@@ -182,8 +184,10 @@ export const assignBroker = async (id: string, brokerId: string): Promise<Lead> 
   return data
 }
 
-export const acceptLead = async (id: string): Promise<Lead> => {
-  const { data } = await api.post<Lead>(`/leads/${id}/accept`)
+export const acceptLead = async (id: string, assignmentId?: string): Promise<Lead> => {
+  const { data } = await api.post<Lead>(`/leads/${id}/accept`, undefined, {
+    params: assignmentId ? { assignmentId } : undefined,
+  })
   return data
 }
 
