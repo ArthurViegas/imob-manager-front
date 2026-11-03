@@ -36,17 +36,26 @@ export const EMPLOYMENT_TYPE_OPTIONS = [
   { value: 'APOSENTADO_PENSIONISTA', label: 'Aposentado - Pensionista' },
 ]
 
+// Single source of truth for "Origem do Lead": used by the pipeline/management
+// origin filter, manual lead creation/edit, and by the backend normalizer
+// (Utils/LeadOriginResolver.cs) that maps integration abbreviations (ig, fb,
+// wpp, etc.) into these same values. WHATSAPP/INSTAGRAM/FACEBOOK/SITE/OUTRO
+// values must stay in sync with that resolver.
 export const LEAD_ORIGIN_OPTIONS = [
+  { value: 'WHATSAPP', label: 'WhatsApp' },
+  { value: 'INSTAGRAM', label: 'Instagram' },
+  { value: 'FACEBOOK', label: 'Facebook' },
+  { value: 'SITE', label: 'Site' },
   { value: 'ROLETA', label: 'Roleta' },
   { value: 'ANUNCIO_PESSOAL', label: 'Anúncio Pessoal' },
   { value: 'INDICACAO', label: 'Indicação' },
   { value: 'LISTA', label: 'Lista' },
   { value: 'LIGACAO', label: 'Ligação' },
-  { value: 'INSTAGRAM', label: 'Instagram' },
   { value: 'LEAD_DOUGLAS', label: 'Lead Douglas' },
   { value: 'LINKTREE_IMOB', label: 'Linktree Imob' },
   { value: 'NETWORKING', label: 'Networking' },
   { value: 'ACAO_EXTERNA', label: 'Ação Externa' },
+  { value: 'OUTRO', label: 'Outro' },
   { value: 'MANUAL', label: 'Não informado (legado)', disabled: true },
 ]
 

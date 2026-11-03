@@ -3,9 +3,10 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { Input, Select, Button, Modal, Spin, theme, Segmented, DatePicker, Dropdown, Tooltip, type MenuProps } from 'antd'
 import { MagnifyingGlass, Funnel, Plus, Tag as TagIcon, DotsThreeVertical } from '@phosphor-icons/react'
-import { Lead, LeadSource, LeadStatus, LEAD_SOURCE_OPTIONS, canViewLeadContact, type LeadResponseStatus } from '../../../types/lead'
+import { Lead, LeadStatus, canViewLeadContact, type LeadResponseStatus } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
+import { LEAD_ORIGIN_OPTIONS } from '../../../constants/leadConstants'
 import { getLeads, getExpiredLeads, moveLeadToStage, generateSaleFromLead, updateLead, updateLeadResponseStatus, acceptLead, rejectLead, setLeadTags, discardLead, type GenerateSaleDTO, type UpdateLeadResponseStatusPayload, type MoveLeadToStageVisitPayload, type MoveLeadToStageClosingPayload, type MoveLeadToStageQualificationPayload, type LeadDiscardReason, type ExpiredLeadCard as ExpiredLeadCardData } from '../../../services/leadService'
 import type { RequiredStageType } from '../../../types/requiredStageType'
 import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
@@ -36,12 +37,14 @@ import { useBreakpoint } from '../../../hooks/useBreakpoint'
 import { downloadLeadsReport } from '../../../services/reportExportService'
 import KanbanToolbar from '../../components/KanbanToolbar/KanbanToolbar'
 
-const LEAD_KANBAN_FILTERS_VERSION = 1
+// Bumped: sourceFilter (LeadSource enum) was replaced by originFilter (Origem
+// do Lead catalog, string), so old persisted values must not be restored as-is.
+const LEAD_KANBAN_FILTERS_VERSION = 2
 
 type PersistedLeadKanbanFilters = {
   version: number
   searchTerm: string
-  sourceFilter: LeadSource | null
+  originFilter: string | null
   brokerFilter: string | null
   entryPeriod?: EntryPeriodFilter
   responseFilters: Record<string, ResponseFilter>
@@ -69,7 +72,7 @@ const LeadsKanban: React.FC = () => {
   const [expiredLoading, setExpiredLoading] = useState(false)
   const [loading, setLoading] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
-  const [sourceFilter, setSourceFilter] = useState<LeadSource | null>(null)
+  const [originFilter, setOriginFilter] = useState<string | null>(null)
   const [brokerFilter, setBrokerFilter] = useState<string | null>(null)
   const [entryPeriod, setEntryPeriod] = useState<EntryPeriodFilter | undefined>()
   const [brokers, setBrokers] = useState<User[]>([])
@@ -139,7 +142,7 @@ const LeadsKanban: React.FC = () => {
   const [restoredFilterScope, setRestoredFilterScope] = useState<string | null>(null)
 
   const hasActiveFilters =
-    searchTerm.length > 0 || sourceFilter !== null || brokerFilter !== null || entryPeriod !== undefined
+    searchTerm.length > 0 || originFilter !== null || brokerFilter !== null || entryPeriod !== undefined
 
   // Configure sensors to prevent micro-drags from clicks
   const sensors = useSensors(
@@ -185,7 +188,7 @@ const LeadsKanban: React.FC = () => {
     }
 
     setSearchTerm(typeof stored?.searchTerm === 'string' ? stored.searchTerm : '')
-    setSourceFilter(stored?.sourceFilter ?? null)
+    setOriginFilter(stored?.originFilter ?? null)
     setBrokerFilter(
       stored && 'brokerFilter' in stored
         ? (stored.brokerFilter ?? null)
@@ -215,7 +218,7 @@ const LeadsKanban: React.FC = () => {
     const persisted: PersistedLeadKanbanFilters = {
       version: LEAD_KANBAN_FILTERS_VERSION,
       searchTerm,
-      sourceFilter,
+      originFilter,
       brokerFilter,
       entryPeriod,
       responseFilters,
@@ -241,7 +244,7 @@ const LeadsKanban: React.FC = () => {
     restoredFilterScope,
     responseFilters,
     searchTerm,
-    sourceFilter,
+    originFilter,
     tenant?.organizationId,
     user,
     visitFilter,
@@ -260,13 +263,13 @@ const LeadsKanban: React.FC = () => {
         if (!matchesSearch) return false
       }
 
-      if (sourceFilter !== null && lead.source !== sourceFilter) return false
+      if (originFilter !== null && (lead.leadOrigin ?? null) !== originFilter) return false
 
       if (brokerFilter !== null && lead.assignedBrokerId !== brokerFilter) return false
 
       return true
     })
-  }, [leads, searchTerm, sourceFilter, brokerFilter])
+  }, [leads, searchTerm, originFilter, brokerFilter])
 
   const handleAcceptLead = (lead: Lead) => {
     ui.confirm({
@@ -500,7 +503,7 @@ const LeadsKanban: React.FC = () => {
 
   const handleClearFilters = () => {
     setSearchTerm('')
-    setSourceFilter(null)
+    setOriginFilter(null)
     setBrokerFilter(null)
     setEntryPeriod(undefined)
     setExpiredLeads([])
@@ -514,7 +517,7 @@ const LeadsKanban: React.FC = () => {
       await downloadLeadsReport(format, {
         ...entryPeriod,
         search: searchTerm,
-        source: sourceFilter,
+        origin: originFilter,
         assignedBrokerIds: brokerFilter ? [brokerFilter] : undefined,
         pipelineStageId: stage.id,
         visitFilter:
@@ -1387,13 +1390,13 @@ const LeadsKanban: React.FC = () => {
               <Select
                 size={isMobile ? 'large' : 'middle'}
                 placeholder="Filtrar por origem"
-                value={sourceFilter}
-                onChange={(value) => setSourceFilter(value ?? null)}
+                value={originFilter}
+                onChange={(value) => setOriginFilter(value ?? null)}
                 allowClear
                 style={selectStyle}
               >
-                {LEAD_SOURCE_OPTIONS.map(({ value, label }) => (
-                  <Select.Option key={value} value={value}>
+                {LEAD_ORIGIN_OPTIONS.map(({ value, label, disabled }) => (
+                  <Select.Option key={value} value={value} disabled={disabled}>
                     {label}
                   </Select.Option>
                 ))}
