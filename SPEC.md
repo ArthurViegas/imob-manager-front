@@ -2660,3 +2660,41 @@ version `1.10.0` → `1.10.1`).
 
 **Version impact:** `PATCH` — acceptance security and timer correctness fix
 (application version `1.10.1` → `1.10.2`).
+
+---
+
+## Recent Changes (v1.10.3 - 2026-11-03)
+
+### Unified lead origin catalog and integration normalization
+
+**Backend** (`imob-manager`):
+1. New `Utils/LeadOriginResolver` normalizes raw integration source strings
+   (`ig`, `fb`, `wpp`, `zap`, `site`, etc.) into the canonical "Origem do Lead"
+   codes shared with the frontend catalog (`WHATSAPP`, `INSTAGRAM`, `FACEBOOK`,
+   `SITE`, `OUTRO`).
+2. `IntegrationController` now populates `Lead.LeadOrigin` on
+   integration-created leads using that resolver, so new integrated leads carry
+   a business origin instead of only the technical `Source`/`SourceRaw` pair.
+3. Lead report export filtering now accepts `origin` and filters on
+   `Lead.LeadOrigin`, matching the unified catalog.
+4. Leads that generated a sale can again receive profile/analysis corrections;
+   workflow-managed fields (organization, stage, assignment, sale, analysis
+   timestamps) are server-preserved during general edits.
+
+**Frontend** (`imob-manager-front`):
+1. `LEAD_ORIGIN_OPTIONS` is now the single origin catalog used by the pipeline
+   filter, the Management Leads filter, manual lead creation/editing, and card
+   display. It gained `WhatsApp`, `Instagram`, `Facebook`, `Site`, and `Outro`.
+2. `LeadsKanban` and Management Leads origin filters now filter on
+   `lead.leadOrigin` instead of the technical `LeadSource` enum; persisted
+   Kanban filters were version-bumped to avoid restoring incompatible values.
+3. Report export requests send `origin` instead of `source`.
+
+**Deployment requirements**:
+- No database migration is required. The optional historical backfill
+  `SQL/20261103_BackfillLeadOrigin.sql` maps existing `Source` values into
+  `LeadOrigin` so old leads also appear under the new filter (executed in
+  production on 2026-11-03).
+
+**Version impact:** `PATCH` — lead origin consistency fix (application
+version `1.10.2` → `1.10.3`).
