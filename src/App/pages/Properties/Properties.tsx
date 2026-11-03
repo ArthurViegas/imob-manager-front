@@ -12,7 +12,6 @@ import {
   Row,
   Col,
   Typography,
-  Image,
   Descriptions,
   Spin,
   Empty,
@@ -452,57 +451,7 @@ const PropertiesManagement: React.FC = () => {
 
   const columns = (onEdit: (prop: Property) => void, onDelete: (prop: Property) => void, isAdmin: boolean) => {
     const baseColumns = [
-      {
-        title: 'Imagem',
-        dataIndex: 'images',
-        key: 'image',
-        width: 80,
-        render: (images: any[]) => {
-          const sortedImages = images ? [...images].sort((a, b) => a.sortOrder - b.sortOrder) : []
-          const firstImage = sortedImages[0]
-          return firstImage ? (
-            <Image
-              src={firstImage.url}
-              alt={firstImage.name || 'Imagem'}
-              width={60}
-              height={60}
-              style={{ objectFit: 'cover', borderRadius: 4 }}
-            />
-          ) : (
-            <div
-              style={{
-                width: 60,
-                height: 60,
-                background: isDark ? 'rgba(255,255,255,0.05)' : '#f0f0f0',
-                borderRadius: 4,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: 11,
-                color: isDark ? '#6B7599' : '#999',
-                border: isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid #e0e0e0',
-              }}
-            >
-              Sem foto
-            </div>
-          )
-        },
-      },
       { title: 'Nome', dataIndex: 'name', key: 'name' },
-      {
-        title: 'Tipologias',
-        dataIndex: 'typologies',
-        key: 'typologies',
-        render: (typologies: any[]) => {
-          if (!typologies || typologies.length === 0) return '-'
-          return (
-            typologies
-              .slice(0, 2)
-              .map((t: any) => t.name)
-              .join(', ') + (typologies.length > 2 ? ` (+${typologies.length - 2})` : '')
-          )
-        },
-      },
       {
         title: 'Tipo',
         dataIndex: 'propertyType',
@@ -514,14 +463,6 @@ const PropertiesManagement: React.FC = () => {
         dataIndex: ['company', 'name'],
         key: 'company',
         render: (_: any, record: Property) => record.company?.name || '-',
-      },
-      {
-        title: 'Status',
-        dataIndex: 'isActive',
-        key: 'isActive',
-        render(isActive: boolean) {
-          return <Tag color={isActive ? 'green' : 'red'}>{isActive ? 'Ativo' : 'Inativo'}</Tag>
-        },
       },
     ]
     if (isAdmin) {
