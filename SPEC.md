@@ -2698,3 +2698,34 @@ version `1.10.0` → `1.10.1`).
 
 **Version impact:** `PATCH` — lead origin consistency fix (application
 version `1.10.2` → `1.10.3`).
+
+---
+
+## Recent Changes (v1.11.0 - 2026-11-03)
+
+### Standardized management list header, filters, and pagination
+
+**Frontend** (`imob-manager-front`):
+1. `Construtoras` (`src/App/pages/Properties/Companies.tsx`) no longer renders
+   a duplicate local page title; the screen now uses the shared `PageHeader`
+   (bare, matching the Users screen pattern) and relies on the global
+   `Topbar` title driven by the route's `sidebarProps.displayText`.
+2. `Construtoras` and `Empreendimentos`
+   (`src/App/pages/Properties/Properties.tsx`) list tables now use the shared
+   `DataTable` component with the same pagination contract as the Users
+   screen: local `{ current, pageSize }` state, `showSizeChanger: true`, and
+   `pageSizeOptions: ['10', '20', '50']`.
+3. The `Empreendimentos` filter card no longer shows a loose "Filtros" title,
+   and its three `Select` filters (Construtora, Cidade, Tipo) now use a fixed,
+   reasonable width (`220px`) instead of stretching across the full screen
+   width in a 3-column grid. Changing a filter resets pagination to page 1.
+4. Documented this as the standard list-screen pattern (header, filter bar,
+   pagination) in `skills/frontend-ui-patterns.md` for reuse by future
+   management screens.
+
+**Deployment requirements**:
+- No database migration or backend change is required; this release only
+  affects `imob-manager-front`.
+
+**Version impact:** `MINOR` — additive UI consistency change, no breaking
+contract or behavior change (application version `1.10.3` → `1.11.0`).
