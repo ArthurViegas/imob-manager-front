@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
 import { formatBRL } from '../../common/helpers'
+import { DataTable } from '../../components/management'
 import {
   Table,
   Card,
@@ -71,6 +72,7 @@ const PropertiesManagement: React.FC = () => {
   const [companyFilter, setCompanyFilter] = useState<string>()
   const [cityFilter, setCityFilter] = useState<string>()
   const [propertyTypeFilter, setPropertyTypeFilter] = useState<PropertyType>()
+  const [pagination, setPagination] = useState({ current: 1, pageSize: 10 })
 
   const valueCellStyle: React.CSSProperties = {
     minWidth: 220,
@@ -543,53 +545,53 @@ const PropertiesManagement: React.FC = () => {
     <>
       <Card
         size="small"
-        title="Filtros"
         style={{ marginBottom: 16 }}
         styles={{ body: { padding: 12 } }}
       >
-        <Row gutter={[12, 12]}>
-          <Col xs={24} md={8}>
-            <Select
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              placeholder="Construtora"
-              value={companyFilter}
-              options={companyOptions}
-              onChange={setCompanyFilter}
-              style={{ width: '100%' }}
-            />
-          </Col>
-          <Col xs={24} md={8}>
-            <Select
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              placeholder="Cidade"
-              value={cityFilter}
-              options={cityOptions}
-              onChange={setCityFilter}
-              style={{ width: '100%' }}
-            />
-          </Col>
-          <Col xs={24} md={8}>
-            <Select
-              allowClear
-              placeholder="Tipo"
-              value={propertyTypeFilter}
-              options={propertyTypeOptions}
-              onChange={setPropertyTypeFilter}
-              style={{ width: '100%' }}
-            />
-          </Col>
-        </Row>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <Select
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            placeholder="Construtora"
+            value={companyFilter}
+            options={companyOptions}
+            onChange={(value) => { setCompanyFilter(value); setPagination((prev) => ({ ...prev, current: 1 })) }}
+            style={{ width: 220 }}
+          />
+          <Select
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            placeholder="Cidade"
+            value={cityFilter}
+            options={cityOptions}
+            onChange={(value) => { setCityFilter(value); setPagination((prev) => ({ ...prev, current: 1 })) }}
+            style={{ width: 220 }}
+          />
+          <Select
+            allowClear
+            placeholder="Tipo"
+            value={propertyTypeFilter}
+            options={propertyTypeOptions}
+            onChange={(value) => { setPropertyTypeFilter(value); setPagination((prev) => ({ ...prev, current: 1 })) }}
+            style={{ width: 220 }}
+          />
+        </div>
       </Card>
-      <Table<Property>
+      <DataTable<Property>
         rowKey="id"
         columns={columns(handleEdit, handleDelete, isAdmin)}
         dataSource={filteredProperties}
         loading={loading}
         locale={{ emptyText: loading ? undefined : 'Nenhum empreendimento encontrado com os filtros selecionados' }}
+        pagination={{
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          showSizeChanger: true,
+          pageSizeOptions: ['10', '20', '50'],
+          onChange: (current, pageSize) => setPagination({ current, pageSize }),
+        }}
         onRow={(record) => ({
           onDoubleClick: () => {
             const key = record.id as React.Key
