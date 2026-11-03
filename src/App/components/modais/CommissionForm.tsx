@@ -61,7 +61,7 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
   const [companies, setCompanies] = useState<Company[]>([])
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null)
 
-  const isAdmin = currentUser?.profileType === ProfileType.ADMIN
+  const isAdmin = currentUser?.profileType === ProfileType.ADMIN || currentUser?.profileType === ProfileType.REGIONAL_MASTER
   const isBroker = currentUser?.profileType === ProfileType.BROKER
 
   const handleNewCustomerAdded = (newCustomer: Customer) => {

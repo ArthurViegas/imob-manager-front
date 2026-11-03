@@ -354,6 +354,73 @@ References:
 
 ---
 
+## Management list screen standard (header, filters, pagination)
+
+Reference implementation: `src/App/pages/Management/Users.tsx`.
+Also applied to: `src/App/pages/Properties/Companies.tsx`, `src/App/pages/Properties/Properties.tsx`.
+
+### Page header
+
+- Render `<PageHeader />` from `src/App/components/management` at the top of
+  the screen, with no `title` prop on most CRUD list screens.
+- The visible page title already comes from the global `Topbar`/`MainLayout`
+  (`usePageTitle()`, driven by the route's `sidebarProps.displayText` in
+  `AppRoutes.tsx`). A screen must not render its own duplicate heading
+  (e.g. a local `<Typography.Title>` repeating the same text) — this creates a
+  visibly duplicated title on the page.
+- `PageHeader` is still useful bare (no props) purely for consistent top
+  spacing/margin before the filter bar, and accepts `title`/`description`/
+  `totalRecords`/`actionLabel`/`extra` for the rare screens that need an
+  inline CTA or record count next to the header.
+
+### Filter bar
+
+- Keep filters in a lightweight, non-titled container: either the manual flex
+  row pattern from `Users.tsx` (`display: flex; gap: 12px; flexWrap: wrap`) or
+  a `Card size="small"` with no `title` prop wrapping a `flex`/`Space` row.
+- Do not add a loose heading like "Filtros" above the filter controls — the
+  filter bar is self-evident from its placement directly under the page
+  header/CTA row.
+- Give each `Select`/`Input` filter a fixed, reasonable width (`140`-`240`px
+  depending on expected content length) instead of `width: '100%'` inside a
+  `Col xs={24} md={8}` grid — full-width grid filters stretch to occupy the
+  entire screen width on desktop, which reads as broken/unpolished.
+- When changing a filter should reset pagination, clear `pagination.current`
+  back to `1` in the same `onChange` handler.
+
+### Pagination
+
+- Use `DataTable` from `src/App/components/management` (not a bare antd
+  `Table`) for the primary list table of a management screen — it adds the
+  themed card wrapper, row striping, and centered "X–Y de Z" pagination
+  summary.
+- Keep pagination state local to the screen:
+  `const [pagination, setPagination] = useState({ current: 1, pageSize: 10 })`.
+- Pass it to `DataTable` as:
+  ```tsx
+  pagination={{
+    current: pagination.current,
+    pageSize: pagination.pageSize,
+    showSizeChanger: true,
+    pageSizeOptions: ['10', '20', '50'],
+    onChange: (current, pageSize) => setPagination({ current, pageSize }),
+  }}
+  ```
+- This is the default for all management list screens; only deviate (e.g.
+  `pagination={false}`) for small, inherently bounded lists (such as a
+  read-only list nested inside a modal).
+
+### When NOT to use this standard
+
+- Kanban/pipeline boards (leads, sales) are not paginated tables and are out
+  of scope for this pattern.
+- Nested/child tables shown inside an expanded row or modal (e.g. units of a
+  property, properties of a company) can keep `pagination={false}` or a
+  smaller custom pager when the dataset is small and scoped to one parent
+  record.
+
+---
+
 ## Status standards
 
 ### Active/inactive badges

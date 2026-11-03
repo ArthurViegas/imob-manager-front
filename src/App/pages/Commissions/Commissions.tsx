@@ -56,7 +56,7 @@ type MonthGroupRow = {
 const CommissionsManagement: React.FC = () => {
   const ui = useUiFeedback()
   const { user } = useAuth()
-  const isAdmin = user?.profileType === ProfileType.ADMIN
+  const isAdmin = user?.profileType === ProfileType.ADMIN || user?.profileType === ProfileType.REGIONAL_MASTER
   const isBroker = user?.profileType === ProfileType.BROKER
 
   const commissionFormRef = useRef<CommissionFormRef>(null)

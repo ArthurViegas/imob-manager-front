@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Table, Tag, Button, Modal, Form, Input, Tooltip } from 'antd'
 import { EditOutlined, DeleteOutlined } from '@ant-design/icons'
-import { Row, Col, Typography } from 'antd'
+import { Row, Col } from 'antd'
 import { getPropertiesByCompany, Property } from '../../../services/propertyService'
 import { getCompanies, Company, updateCompany, createCompany, deleteCompany, CompanyPayload } from '../../../services/companyService'
 import { formatCnpj } from '../../common/helpers'
@@ -9,8 +9,7 @@ import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
 import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
-
-const { Title } = Typography
+import { PageHeader, DataTable } from '../../components/management'
 
 const columns = (
   onEdit: (company: Company) => void,
@@ -81,6 +80,7 @@ const CompaniesManagement: React.FC = () => {
   const [form] = Form.useForm()
   const [editingCompany, setEditingCompany] = useState<Company | null>(null)
   const [saving, setSaving] = useState(false)
+  const [pagination, setPagination] = useState({ current: 1, pageSize: 10 })
 
   useEffect(() => {
     const fetchCompanies = async () => {
@@ -184,14 +184,9 @@ const CompaniesManagement: React.FC = () => {
 
   return (
     <>
-      {/* Cabeçalho similar ao das Comissões */}
-      <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
-        <Col>
-          <Title level={4}>Construtoras</Title>
-        </Col>
-      </Row>
+      <PageHeader />
 
-      <Table<Company>
+      <DataTable<Company>
         rowKey="id"
         columns={columns(handleEdit, isAdmin, handleCompanyDetails, handleDelete)}
         dataSource={companies}
@@ -200,6 +195,13 @@ const CompaniesManagement: React.FC = () => {
           onDoubleClick: () => handleCompanyDoubleClick(record),
           style: { cursor: 'pointer' }
         })}
+        pagination={{
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          showSizeChanger: true,
+          pageSizeOptions: ['10', '20', '50'],
+          onChange: (current, pageSize) => setPagination({ current, pageSize }),
+        }}
       />
 
       <Modal
