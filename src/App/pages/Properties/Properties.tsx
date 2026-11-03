@@ -3,6 +3,7 @@ import FloatingActionButton from '../../components/FloatingActionButton/Floating
 import { formatBRL } from '../../common/helpers'
 import {
   Table,
+  Card,
   Tag,
   Button,
   Modal,
@@ -17,7 +18,7 @@ import {
   Select,
 } from 'antd'
 import { DeleteOutlined, UploadOutlined, MoreOutlined } from '@ant-design/icons'
-import { getProperties, deleteProperty, Property, getPropertyTypeLabel, type PropertyImage } from '../../../services/propertyService'
+import { getProperties, deleteProperty, Property, PropertyType, getPropertyTypeLabel, type PropertyImage } from '../../../services/propertyService'
 import { getUnitsByPropertyId, Unit } from '../../../services/unitsService'
 import { importUnitsFromPdf } from '../../../services/pdfImportService'
 import { useAuth } from '../../../contexts/AuthContext'
@@ -67,6 +68,9 @@ const PropertiesManagement: React.FC = () => {
   const [carouselOpen, setCarouselOpen] = useState(false)
   const [carouselImages, setCarouselImages] = useState<PropertyImage[]>([])
   const [carouselInitialIndex, setCarouselInitialIndex] = useState(0)
+  const [companyFilter, setCompanyFilter] = useState<string>()
+  const [cityFilter, setCityFilter] = useState<string>()
+  const [propertyTypeFilter, setPropertyTypeFilter] = useState<PropertyType>()
 
   const valueCellStyle: React.CSSProperties = {
     minWidth: 220,
@@ -386,6 +390,32 @@ const PropertiesManagement: React.FC = () => {
     setEditingProp(null)
   }
 
+  const companyOptions = Array.from(
+    new Map(
+      properties
+        .filter((property) => property.company?.id && property.company.name)
+        .map((property) => [property.company!.id, property.company!.name]),
+    ).entries(),
+  )
+    .map(([value, label]) => ({ value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'))
+
+  const cityOptions = Array.from(
+    new Set(properties.map((property) => property.city?.trim()).filter((city): city is string => Boolean(city))),
+  )
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+    .map((city) => ({ value: city, label: city }))
+
+  const propertyTypeOptions = Object.values(PropertyType)
+    .filter((value): value is PropertyType => typeof value === 'number')
+    .map((value) => ({ value, label: getPropertyTypeLabel(value) }))
+
+  const filteredProperties = properties.filter((property) => (
+    (!companyFilter || property.company?.id === companyFilter) &&
+    (!cityFilter || property.city?.trim() === cityFilter) &&
+    (propertyTypeFilter === undefined || property.propertyType === propertyTypeFilter)
+  ))
+
   const handleImagesUpdated = (propertyId: string, images?: PropertyImage[]) => {
     if (!images) return
     setProperties((prev) => prev.map((property) => (property.id === propertyId ? { ...property, images } : property)))
@@ -511,11 +541,55 @@ const PropertiesManagement: React.FC = () => {
 
   return (
     <>
+      <Card
+        size="small"
+        title="Filtros"
+        style={{ marginBottom: 16 }}
+        styles={{ body: { padding: 12 } }}
+      >
+        <Row gutter={[12, 12]}>
+          <Col xs={24} md={8}>
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="Construtora"
+              value={companyFilter}
+              options={companyOptions}
+              onChange={setCompanyFilter}
+              style={{ width: '100%' }}
+            />
+          </Col>
+          <Col xs={24} md={8}>
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="Cidade"
+              value={cityFilter}
+              options={cityOptions}
+              onChange={setCityFilter}
+              style={{ width: '100%' }}
+            />
+          </Col>
+          <Col xs={24} md={8}>
+            <Select
+              allowClear
+              placeholder="Tipo"
+              value={propertyTypeFilter}
+              options={propertyTypeOptions}
+              onChange={setPropertyTypeFilter}
+              style={{ width: '100%' }}
+            />
+          </Col>
+        </Row>
+      </Card>
       <Table<Property>
         rowKey="id"
         columns={columns(handleEdit, handleDelete, isAdmin)}
-        dataSource={properties}
+        dataSource={filteredProperties}
         loading={loading}
+        locale={{ emptyText: loading ? undefined : 'Nenhum empreendimento encontrado com os filtros selecionados' }}
         onRow={(record) => ({
           onDoubleClick: () => {
             const key = record.id as React.Key

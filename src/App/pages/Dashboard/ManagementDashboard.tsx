@@ -59,7 +59,7 @@ const LEAD_SOURCE_LABELS: Record<string, string> = {
 
 const ManagementDashboard: React.FC = () => {
   const { user } = useAuth()
-  const isAdmin = user?.profileType === ProfileType.ADMIN
+  const isAdmin = user?.profileType === ProfileType.ADMIN || user?.profileType === ProfileType.REGIONAL_MASTER
   const [filters, setFilters] = useState(createDefaultAnalyticsDashboardFilters)
   const [brokerOptions, setBrokerOptions] = useState<Array<{ label: string; value: string }>>([])
   const [brokerOptionsLoading, setBrokerOptionsLoading] = useState(false)
