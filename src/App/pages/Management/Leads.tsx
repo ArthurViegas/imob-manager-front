@@ -13,11 +13,10 @@ import type { PipelineStage } from '../../../types/pipelineStage'
 import { PipelineType } from '../../../types/pipelineType'
 import {
   Lead,
-  LeadSource,
-  LEAD_SOURCE_OPTIONS,
   LEAD_STATUS_COLORS,
   canViewLeadContact,
 } from '../../../types/lead'
+import { LEAD_ORIGIN_OPTIONS } from '../../../constants/leadConstants'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
@@ -52,7 +51,7 @@ const LeadsManagement: React.FC = () => {
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [searchValue, setSearchValue] = useState('')
-  const [sourceFilter, setSourceFilter] = useState<LeadSource | null>(null)
+  const [originFilter, setOriginFilter] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<string>('')
   const [sortValue, setSortValue] = useState<string>('')
   const [tagFilter, setTagFilter] = useState<string[]>([])
@@ -202,7 +201,7 @@ const LeadsManagement: React.FC = () => {
     await downloadLeadsReport(format, {
       ...dateFilters,
       search: searchValue,
-      source: sourceFilter,
+      origin: originFilter,
       assignedBrokerIds: brokerFilter,
       pipelineStageId: statusFilter || undefined,
       tagIds: tagFilter,
@@ -211,7 +210,7 @@ const LeadsManagement: React.FC = () => {
 
   const handleClearFilters = () => {
     setSearchValue('')
-    setSourceFilter(null)
+    setOriginFilter(null)
     setStatusFilter('')
     setSortValue('')
     setTagFilter([])
@@ -298,8 +297,8 @@ const LeadsManagement: React.FC = () => {
       )
     }
 
-    if (sourceFilter !== null) {
-      filtered = filtered.filter((l) => l.source === sourceFilter)
+    if (originFilter !== null) {
+      filtered = filtered.filter((l) => (l.leadOrigin ?? null) === originFilter)
     }
 
     if (tagFilter.length > 0) {
@@ -590,13 +589,13 @@ const LeadsManagement: React.FC = () => {
 
         <Select
           placeholder="Origem"
-          value={sourceFilter ?? undefined}
-          onChange={(value) => setSourceFilter(value as LeadSource | null)}
+          value={originFilter ?? undefined}
+          onChange={(value) => setOriginFilter((value as string) ?? null)}
           allowClear
           style={{ width: 160 }}
         >
-          {LEAD_SOURCE_OPTIONS.map(({ value, label }) => (
-            <Option key={value} value={value}>
+          {LEAD_ORIGIN_OPTIONS.map(({ value, label, disabled }) => (
+            <Option key={value} value={value} disabled={disabled}>
               {label}
             </Option>
           ))}

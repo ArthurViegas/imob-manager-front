@@ -1,13 +1,13 @@
 import api from './api'
 import type { AxiosResponse } from 'axios'
 import type { LeadDateFilter } from '../types/dateFilter'
-import type { LeadSource } from '../types/lead'
 
 export type ReportExportFormat = 'xlsx' | 'pdf'
 
 export interface LeadReportExportFilters extends LeadDateFilter {
   search?: string
-  source?: LeadSource | null
+  // Business origin code from the "Origem do Lead" catalog (LEAD_ORIGIN_OPTIONS).
+  origin?: string | null
   assignedBrokerIds?: string[]
   pipelineStageId?: string | null
   visitFilter?: 'scheduled' | 'done'
