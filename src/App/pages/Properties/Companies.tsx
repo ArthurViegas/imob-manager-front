@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Table, Tag, Button, Modal, Form, Input, Tooltip, theme } from 'antd'
-import { EditOutlined, DeleteOutlined, SearchOutlined } from '@ant-design/icons'
+import { EditOutlined, DeleteOutlined, SearchOutlined, ReloadOutlined } from '@ant-design/icons'
 import { Row, Col } from 'antd'
 import { getProperties, getPropertiesByCompany } from '../../../services/propertyService'
 import type { Property } from '../../../services/propertyService'
@@ -20,19 +20,19 @@ const columns = (
   propertyCountByCompany: Map<string, number>
 ) => {
   const baseColumns = [
-    { title: 'Nome', dataIndex: 'name', key: 'name' },
+    { title: 'Construtora', dataIndex: 'name', key: 'name', width: '45%' },
     {
       title: 'CNPJ',
       dataIndex: 'cnpj',
       key: 'cnpj',
-      width: 200,
+      width: '27%',
       render: (value: string) => formatCnpj(value),
     },
     {
       title: 'Empreendimentos',
       key: 'propertyCount',
-      width: 160,
-      align: 'center' as const,
+      width: '18%',
+      align: 'left' as const,
       render: (_: unknown, record: Company) => (
         <span>{propertyCountByCompany.get(record.id) ?? 0}</span>
       ),
@@ -42,7 +42,7 @@ const columns = (
     baseColumns.push({
       title: 'Ações',
       key: 'actions',
-      width: 110,
+      width: '10%',
       align: 'center' as const,
       render: (_: any, record: Company) => (
         <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
@@ -73,7 +73,7 @@ const columns = (
 const CompaniesManagement: React.FC = () => {
   const ui = useUiFeedback()
   const { user } = useAuth()
-  const { token } = theme.useToken()
+  const { token: themeToken } = theme.useToken()
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const [companies, setCompanies] = useState<Company[]>([])
   const [properties, setProperties] = useState<Property[]>([])
@@ -112,7 +112,7 @@ const CompaniesManagement: React.FC = () => {
   const propertyCountByCompany = useMemo(() => {
     const counts = new Map<string, number>()
     for (const property of properties) {
-      const companyId = property.company?.id
+      const companyId = property.companyId
       if (!companyId) continue
       counts.set(companyId, (counts.get(companyId) ?? 0) + 1)
     }
@@ -131,11 +131,29 @@ const CompaniesManagement: React.FC = () => {
 
   const resetPagination = () => setPagination((prev) => ({ ...prev, current: 1 }))
 
+  const handleRefresh = async () => {
+    setLoading(true)
+    try {
+      const [companiesData, propertiesData] = await Promise.all([
+        getCompanies(),
+        getProperties(),
+      ])
+      setCompanies(companiesData)
+      setProperties(propertiesData)
+    } catch {
+      ui.error('Erro ao atualizar construtoras')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const handleClearFilters = () => {
     setSearchValue('')
     setCnpjFilter('')
     resetPagination()
   }
+
+  const hasActiveFilters = searchValue.trim() !== '' || cnpjFilter.trim() !== ''
 
   // Handler de visualização (chamado por clique único no botão)
   const handleCompanyDetails = async (company: Company) => {
@@ -226,7 +244,21 @@ const CompaniesManagement: React.FC = () => {
     <>
       <PageHeader />
 
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 24 }}>
+      <div
+        role="group"
+        aria-label="Filtros de construtoras"
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: '8px',
+          padding: '12px',
+          marginBottom: '24px',
+          border: `1px solid ${themeToken.colorBorderSecondary}`,
+          borderRadius: '12px',
+          background: themeToken.colorBgContainer,
+        }}
+      >
         <Input
           placeholder="Buscar por construtora..."
           prefix={<SearchOutlined />}
@@ -236,7 +268,7 @@ const CompaniesManagement: React.FC = () => {
           style={{
             width: 300,
             background: 'var(--app-surface)',
-            border: `1px solid ${token.colorBorderSecondary}`,
+            border: `1px solid ${themeToken.colorBorderSecondary}`,
           }}
         />
 
@@ -248,24 +280,39 @@ const CompaniesManagement: React.FC = () => {
           maxLength={18}
           style={{
             width: 200,
-            background: 'var(--app-surface)',
-            border: `1px solid ${token.colorBorderSecondary}`,
+            background: themeToken.colorBgContainer,
           }}
         />
 
         <Button
-          onClick={handleClearFilters}
+          icon={<ReloadOutlined />}
+          onClick={handleRefresh}
+          aria-label="Atualizar"
           style={{
-            borderColor: token.colorBorderSecondary,
-            color: token.colorTextSecondary,
+            borderColor: themeToken.colorBorderSecondary,
+            color: themeToken.colorTextSecondary,
           }}
-        >
-          Limpar Filtros
-        </Button>
+        />
+
+        {hasActiveFilters && (
+          <Button
+            type="text"
+            size="small"
+            onClick={handleClearFilters}
+            style={{
+              marginLeft: 'auto',
+              color: themeToken.colorTextSecondary,
+            }}
+            aria-label="Limpar filtros"
+          >
+            Limpar
+          </Button>
+        )}
       </div>
 
       <DataTable<Company>
         rowKey="id"
+        tableLayout="fixed"
         columns={columns(handleEdit, isAdmin, handleDelete, propertyCountByCompany)}
         dataSource={filteredCompanies}
         loading={loading}
