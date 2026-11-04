@@ -464,6 +464,12 @@ const PropertiesManagement: React.FC = () => {
         key: 'company',
         render: (_: any, record: Property) => record.company?.name || '-',
       },
+      {
+        title: 'Cidade',
+        dataIndex: 'city',
+        key: 'city',
+        render: (city: string | undefined) => city || '-',
+      },
     ]
     if (isAdmin) {
       baseColumns.push({
