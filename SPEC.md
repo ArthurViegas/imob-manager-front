@@ -2722,6 +2722,10 @@ version `1.10.2` → `1.10.3`).
 4. Documented this as the standard list-screen pattern (header, filter bar,
    pagination) in `skills/frontend-ui-patterns.md` for reuse by future
    management screens.
+5. The `Empreendimentos` table now shows only `Nome`, `Tipo` and
+   `Construtora`; the image, typologies and active status are available in the
+   expanded details view instead of occupying list columns. Images remain
+   interactive inside the details section.
 
 **Deployment requirements**:
 - No database migration or backend change is required; this release only
@@ -2729,3 +2733,30 @@ version `1.10.2` → `1.10.3`).
 
 **Version impact:** `MINOR` — additive UI consistency change, no breaking
 contract or behavior change (application version `1.10.3` → `1.11.0`).
+
+---
+
+## Recent Changes (v1.12.0 - 2026-11-03)
+
+### Companies filters/table alignment and Properties city column
+
+**Frontend** (`imob-manager-front`):
+1. `Construtoras` (`src/App/pages/Properties/Companies.tsx`) gained a filter
+   section in the documented standard: a section card containing a contained
+   search input (company name, `300px`), a `CNPJ` input (`200px`), an
+   icon-only refresh action (`aria-label="Atualizar"`), and a `Limpar` text
+   button that only renders while filters are active.
+2. The `Construtoras` table replaced the `Status` column with
+   `Empreendimentos` (total properties per company, counted from
+   `property.companyId`), renamed `Nome` to `Construtora`, and now uses
+   `tableLayout="fixed"` with proportional, left-aligned column widths so the
+   columns stay evenly spaced without large gaps.
+3. `Empreendimentos` (`src/App/pages/Properties/Properties.tsx`) list table
+   gained a `Cidade` column (`city`, `-` when empty).
+
+**Deployment requirements**:
+- No database migration or backend change is required; this release only
+  affects `imob-manager-front`.
+
+**Version impact:** `MINOR` — additive UI consistency change, no breaking
+contract or behavior change (application version `1.11.0` → `1.12.0`).
