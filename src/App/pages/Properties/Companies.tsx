@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from 'react'
-import { Table, Tag, Button, Modal, Form, Input, Tooltip } from 'antd'
-import { EditOutlined, DeleteOutlined } from '@ant-design/icons'
+import React, { useEffect, useMemo, useState } from 'react'
+import { Table, Tag, Button, Modal, Form, Input, Tooltip, theme } from 'antd'
+import { EditOutlined, DeleteOutlined, SearchOutlined, ReloadOutlined } from '@ant-design/icons'
 import { Row, Col } from 'antd'
-import { getPropertiesByCompany, Property } from '../../../services/propertyService'
-import { getCompanies, Company, updateCompany, createCompany, deleteCompany, CompanyPayload } from '../../../services/companyService'
+import { getProperties, getPropertiesByCompany } from '../../../services/propertyService'
+import type { Property } from '../../../services/propertyService'
+import { getCompanies, updateCompany, createCompany, deleteCompany } from '../../../services/companyService'
+import type { Company, CompanyPayload } from '../../../services/companyService'
 import { formatCnpj } from '../../common/helpers'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
@@ -14,33 +16,36 @@ import { PageHeader, DataTable } from '../../components/management'
 const columns = (
   onEdit: (company: Company) => void,
   isAdmin: boolean,
-  onDetails: (company: Company) => void,
-  onDelete: (company: Company) => void
+  onDelete: (company: Company) => void,
+  propertyCountByCompany: Map<string, number>
 ) => {
   const baseColumns = [
-    { title: 'Nome', dataIndex: 'name', key: 'name' },
+    { title: 'Construtora', dataIndex: 'name', key: 'name', width: '45%' },
     {
       title: 'CNPJ',
       dataIndex: 'cnpj',
       key: 'cnpj',
+      width: '27%',
       render: (value: string) => formatCnpj(value),
     },
-    { title: 'Status', dataIndex: 'isActive', key: 'isActive',
-      render: function renderStatus(isActive: boolean) {
-        return (
-          <Tag color={isActive ? 'green' : 'red'}>
-            {isActive ? 'Ativo' : 'Inativo'}
-          </Tag>
-        )
-      }
+    {
+      title: 'Empreendimentos',
+      key: 'propertyCount',
+      width: '18%',
+      align: 'left' as const,
+      render: (_: unknown, record: Company) => (
+        <span>{propertyCountByCompany.get(record.id) ?? 0}</span>
+      ),
     },
   ]
   if (isAdmin) {
     baseColumns.push({
       title: 'Ações',
       key: 'actions',
+      width: '10%',
+      align: 'center' as const,
       render: (_: any, record: Company) => (
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
           <Tooltip title="Editar">
             <Button
               type="text"
@@ -68,6 +73,7 @@ const columns = (
 const CompaniesManagement: React.FC = () => {
   const ui = useUiFeedback()
   const { user } = useAuth()
+  const { token: themeToken } = theme.useToken()
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const [companies, setCompanies] = useState<Company[]>([])
   const [properties, setProperties] = useState<Property[]>([])
@@ -80,22 +86,74 @@ const CompaniesManagement: React.FC = () => {
   const [form] = Form.useForm()
   const [editingCompany, setEditingCompany] = useState<Company | null>(null)
   const [saving, setSaving] = useState(false)
+  const [searchValue, setSearchValue] = useState('')
+  const [cnpjFilter, setCnpjFilter] = useState('')
   const [pagination, setPagination] = useState({ current: 1, pageSize: 10 })
 
   useEffect(() => {
-    const fetchCompanies = async () => {
+    const fetchData = async () => {
       setLoading(true)
       try {
-        const data = await getCompanies()
-        setCompanies(data)
+        const [companiesData, propertiesData] = await Promise.all([
+          getCompanies(),
+          getProperties(),
+        ])
+        setCompanies(companiesData)
+        setProperties(propertiesData)
       } catch (e) {
         // Trate o erro conforme necessário
       } finally {
         setLoading(false)
       }
     }
-    fetchCompanies()
+    fetchData()
   }, [])
+
+  const propertyCountByCompany = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const property of properties) {
+      const companyId = property.companyId
+      if (!companyId) continue
+      counts.set(companyId, (counts.get(companyId) ?? 0) + 1)
+    }
+    return counts
+  }, [properties])
+
+  const filteredCompanies = useMemo(() => {
+    const nameTerm = searchValue.trim().toLowerCase()
+    const cnpjTerm = cnpjFilter.replace(/\D/g, '')
+    return companies.filter((company) => {
+      if (nameTerm && !company.name.toLowerCase().includes(nameTerm)) return false
+      if (cnpjTerm && !(company.cnpj ?? '').replace(/\D/g, '').includes(cnpjTerm)) return false
+      return true
+    })
+  }, [companies, searchValue, cnpjFilter])
+
+  const resetPagination = () => setPagination((prev) => ({ ...prev, current: 1 }))
+
+  const handleRefresh = async () => {
+    setLoading(true)
+    try {
+      const [companiesData, propertiesData] = await Promise.all([
+        getCompanies(),
+        getProperties(),
+      ])
+      setCompanies(companiesData)
+      setProperties(propertiesData)
+    } catch {
+      ui.error('Erro ao atualizar construtoras')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleClearFilters = () => {
+    setSearchValue('')
+    setCnpjFilter('')
+    resetPagination()
+  }
+
+  const hasActiveFilters = searchValue.trim() !== '' || cnpjFilter.trim() !== ''
 
   // Handler de visualização (chamado por clique único no botão)
   const handleCompanyDetails = async (company: Company) => {
@@ -186,10 +244,77 @@ const CompaniesManagement: React.FC = () => {
     <>
       <PageHeader />
 
+      <div
+        role="group"
+        aria-label="Filtros de construtoras"
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: '8px',
+          padding: '12px',
+          marginBottom: '24px',
+          border: `1px solid ${themeToken.colorBorderSecondary}`,
+          borderRadius: '12px',
+          background: themeToken.colorBgContainer,
+        }}
+      >
+        <Input
+          placeholder="Buscar por construtora..."
+          prefix={<SearchOutlined />}
+          value={searchValue}
+          onChange={(e) => { setSearchValue(e.target.value); resetPagination() }}
+          allowClear
+          style={{
+            width: 300,
+            background: 'var(--app-surface)',
+            border: `1px solid ${themeToken.colorBorderSecondary}`,
+          }}
+        />
+
+        <Input
+          placeholder="CNPJ"
+          value={cnpjFilter}
+          onChange={(e) => { setCnpjFilter(e.target.value); resetPagination() }}
+          allowClear
+          maxLength={18}
+          style={{
+            width: 200,
+            background: themeToken.colorBgContainer,
+          }}
+        />
+
+        <Button
+          icon={<ReloadOutlined />}
+          onClick={handleRefresh}
+          aria-label="Atualizar"
+          style={{
+            borderColor: themeToken.colorBorderSecondary,
+            color: themeToken.colorTextSecondary,
+          }}
+        />
+
+        {hasActiveFilters && (
+          <Button
+            type="text"
+            size="small"
+            onClick={handleClearFilters}
+            style={{
+              marginLeft: 'auto',
+              color: themeToken.colorTextSecondary,
+            }}
+            aria-label="Limpar filtros"
+          >
+            Limpar
+          </Button>
+        )}
+      </div>
+
       <DataTable<Company>
         rowKey="id"
-        columns={columns(handleEdit, isAdmin, handleCompanyDetails, handleDelete)}
-        dataSource={companies}
+        tableLayout="fixed"
+        columns={columns(handleEdit, isAdmin, handleDelete, propertyCountByCompany)}
+        dataSource={filteredCompanies}
         loading={loading}
         onRow={(record) => ({
           onDoubleClick: () => handleCompanyDoubleClick(record),
