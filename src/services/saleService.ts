@@ -31,6 +31,7 @@ export interface UpdateSalePayload {
   brokerCommissionPercent: number
   bonus?: number
   notes?: string
+  saleDate?: string
 }
 
 export const updateSale = async (id: string, payload: UpdateSalePayload): Promise<Sale> => {

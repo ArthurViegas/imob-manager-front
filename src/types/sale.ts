@@ -24,5 +24,6 @@ export interface Sale {
   brokerCommissionPercent?: number
   bonus?: number
   createdAt: string
+  saleDate?: string
   updatedAt?: string
 }

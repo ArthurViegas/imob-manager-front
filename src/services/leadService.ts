@@ -87,6 +87,9 @@ export interface CreateLeadPayload {
   leadOrigin?: string
   pipelineStageId: string
   notes?: string
+  receivedAt?: string
+  commissionDate?: string
+  saleDate?: string
   assignedBrokerId?: string
   gender?: string
   birthDate?: string | null
@@ -206,6 +209,8 @@ export interface GenerateSaleDTO {
   propertyCommissionPercent?: number
   brokerCommissionPercent?: number
   bonus?: number
+  saleDate?: string
+  commissionDate?: string
 
   // Customer profile fields removed - no longer needed
   // Customer is created using basic lead data (Name, Email, PhoneNumber)

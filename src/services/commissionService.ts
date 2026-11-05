@@ -30,6 +30,7 @@ export interface Commission {
   realStateCommission: number
   status: boolean
   createdAt: string
+  commissionDate?: string
   paymentStatus: PaymentStatus
   paidAmount: number
   remainingAmount: number

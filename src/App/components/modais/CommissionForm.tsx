@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useImperativeHandle, forwardRef } from 'react'
-import { Modal, Form, Input, Select, Switch, Row, Col, Button, Descriptions } from 'antd'
+import { Modal, Form, Input, Select, Switch, Row, Col, Button, Descriptions, DatePicker } from 'antd'
+import dayjs from 'dayjs'
 import type { Commission } from '../../../services/commissionService'
 import { createCommission, updateCommission, generateCommissionFromSale } from '../../../services/commissionService'
 import { getProperties, Property } from '../../../services/propertyService'
@@ -100,6 +101,7 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
             propertyCommissionPercent: initialValues.propertyCommissionPercent?.toString().replace('.', ',') || '',
             bonus: initialValues.bonus != null ? initialValues.bonus.toString().replace('.', ',') : '0',
             status: initialValues.status,
+            commissionDate: initialValues.commissionDate ? dayjs(initialValues.commissionDate) : undefined,
           })
         } else {
           form.setFieldsValue({
@@ -160,6 +162,7 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
       if (saleContext) {
         const payload = {
           userId: saleContext.brokerId,
+          commissionDate: values.commissionDate?.toISOString(),
         }
         const created = await generateCommissionFromSale(saleContext.saleId, payload)
         ui.success('Comissão gerada com sucesso!')
@@ -182,6 +185,7 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
         propertyCommissionPercent,
         vgv,
         bonus,
+        commissionDate: values.commissionDate?.toISOString(),
       }
 
       if (initialValues) {
@@ -253,6 +257,9 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
                 <Descriptions.Item label="Bônus">{formatBRL(saleContext.bonus)}</Descriptions.Item>
               )}
             </Descriptions>
+            <Form.Item name="commissionDate" label="Data da comissão">
+              <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+            </Form.Item>
           </>
         ) : (
           <>
