@@ -369,6 +369,9 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
                 onChange={val => form.setFieldValue('bonus', val)}
               />
             </Form.Item>
+            <Form.Item name="commissionDate" label="Data da comissão">
+              <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+            </Form.Item>
           </>
         )}
 
