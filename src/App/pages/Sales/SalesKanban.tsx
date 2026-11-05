@@ -23,6 +23,8 @@ import { ProfileType } from '../../../types/auth'
 import type { EntryPeriodFilter } from '../../../types/dateFilter'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import { formatCurrency } from '../../../utils/formatters'
+import { getProperties } from '../../../services/propertyService'
+import type { Property } from '../../../services/propertyService'
 import { CommissionCalculator } from '../../../utils/commissionCalculator'
 import FormSectionCard from '../../components/forms/FormSectionCard'
 import dayjs, { type Dayjs } from 'dayjs'
@@ -99,6 +101,7 @@ const SalesKanban: React.FC = () => {
   const [savingStage, setSavingStage] = useState(false)
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [savingSale, setSavingSale] = useState(false)
+  const [properties, setProperties] = useState<Property[]>([])
 
   const hasActiveFilters =
     searchTerm !== '' || customerFilter !== '' || propertyFilter !== '' || brokerFilter !== '' ||
@@ -127,7 +130,7 @@ const SalesKanban: React.FC = () => {
         const term = searchTerm.toLowerCase()
         const matchesSearch =
           sale.customerName?.toLowerCase().includes(term) ||
-          sale.propertyName?.toLowerCase().includes(term) ||
+          (sale.propertyName ?? 'Avulso').toLowerCase().includes(term) ||
           sale.brokerName?.toLowerCase().includes(term)
         if (!matchesSearch) return false
       }
@@ -136,7 +139,7 @@ const SalesKanban: React.FC = () => {
         return false
       }
 
-      if (propertyFilter && sale.propertyName?.toLowerCase().includes(propertyFilter.toLowerCase()) === false) {
+      if (propertyFilter && (sale.propertyName ?? 'Avulso').toLowerCase().includes(propertyFilter.toLowerCase()) === false) {
         return false
       }
 
@@ -267,11 +270,20 @@ const SalesKanban: React.FC = () => {
     }
   }
 
+  const loadProperties = async () => {
+    try {
+      setProperties(await getProperties())
+    } catch {
+      ui.error('Erro ao carregar empreendimentos')
+    }
+  }
+
   useEffect(() => {
     const loadAll = () => {
       loadSales()
       loadStages()
       loadRequiredStageTypes()
+      loadProperties()
     }
 
     loadAll()
@@ -954,7 +966,7 @@ const SalesKanban: React.FC = () => {
                   <div>
                     <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Imóvel</Typography.Text>
                     <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
-                      {selectedSale.propertyName || '-'}
+                      {selectedSale.propertyName || 'Avulso'}
                     </div>
                   </div>
                 </Col>
@@ -1179,6 +1191,7 @@ const SalesKanban: React.FC = () => {
       <SaleEditModal
         open={editModalOpen}
         sale={selectedSale}
+        properties={properties}
         submitting={savingSale}
         onCancel={() => setEditModalOpen(false)}
         onSubmit={handleSaveSale}

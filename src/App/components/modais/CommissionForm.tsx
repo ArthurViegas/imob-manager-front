@@ -15,7 +15,7 @@ import { formatBRL } from '../../common/helpers'
 export interface SaleContext {
   saleId: string
   customerId: string
-  propertyId: string
+  propertyId?: string
   brokerId?: string
   saleValue: number
   customerName?: string
@@ -239,7 +239,7 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
               {saleContext.companyName && (
                 <Descriptions.Item label="Construtora">{saleContext.companyName}</Descriptions.Item>
               )}
-              <Descriptions.Item label="Empreendimento">{saleContext.propertyName ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label="Empreendimento">{saleContext.propertyName ?? 'Avulso'}</Descriptions.Item>
               <Descriptions.Item label="Corretor">{saleContext.brokerName ?? '-'}</Descriptions.Item>
               <Descriptions.Item label="Cliente">{saleContext.customerName ?? '-'}</Descriptions.Item>
               <Descriptions.Item label="VGV">{formatBRL(saleContext.saleValue)}</Descriptions.Item>

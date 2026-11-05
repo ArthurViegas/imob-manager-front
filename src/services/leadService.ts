@@ -199,7 +199,7 @@ export const rejectLead = async (id: string): Promise<Lead> => {
 export interface GenerateSaleDTO {
   // Sale information
   saleValue: number
-  propertyId: string
+  propertyId?: string
   notes?: string
 
   // Commission information

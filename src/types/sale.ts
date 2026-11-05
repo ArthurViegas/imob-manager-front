@@ -5,7 +5,7 @@ export interface Sale {
   id: string
   leadId: string
   customerId: string
-  propertyId: string
+  propertyId?: string
   brokerId?: string
   saleValue: number
   pipelineStageId: string

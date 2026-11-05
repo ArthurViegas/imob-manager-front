@@ -12,6 +12,7 @@ import { parseCurrencyToNumber } from '../../common/helpers'
 import FloatingActionButton from '../FloatingActionButton/FloatingActionButton'
 
 const { Text } = Typography
+const AVULSO_PROPERTY_ID = '__AVULSO__'
 
 interface Props {
   open: boolean
@@ -88,12 +89,27 @@ const LeadConversionModal: React.FC<Props> = ({
     form.setFieldValue('propertyId', undefined)
   }
 
+  const handlePropertyChange = (propertyId: string) => {
+    if (propertyId === AVULSO_PROPERTY_ID) {
+      setSelectedCompanyId(null)
+      form.setFieldValue('companyId', undefined)
+    }
+  }
+
   const handleFinish = async (values: any) => {
     if (!lead?.id || stageTransitionPending) return
+    const isAvulso = values.propertyId === AVULSO_PROPERTY_ID
+    if (!isAvulso && (!values.companyId || !values.propertyId)) {
+      form.setFields([
+        ...(!values.companyId ? [{ name: 'companyId', errors: ['Selecione a construtora'] }] : []),
+        ...(!values.propertyId ? [{ name: 'propertyId', errors: ['Selecione o empreendimento'] }] : []),
+      ])
+      return
+    }
 
     const payload: GenerateSaleDTO = {
       saleValue: typeof values.saleValue === 'number' ? values.saleValue : 0,
-      propertyId: values.propertyId,
+      propertyId: isAvulso ? undefined : values.propertyId,
       notes: values.notes,
       propertyCommissionPercent: values.propertyCommissionPercent,
       brokerCommissionPercent: values.brokerCommissionPercent,
@@ -159,7 +175,6 @@ const LeadConversionModal: React.FC<Props> = ({
               <Form.Item
                 label="Construtora"
                 name="companyId"
-                rules={[{ required: true, message: 'Selecione a construtora' }]}
               >
                 <Select
                   placeholder="Selecionar construtora"
@@ -186,7 +201,8 @@ const LeadConversionModal: React.FC<Props> = ({
               >
                 <Select
                   placeholder="Selecionar imóvel"
-                  disabled={!selectedCompanyId}
+                  disabled={!selectedCompanyId && properties.length === 0}
+                  onChange={handlePropertyChange}
                   showSearch
                   optionFilterProp="children"
                   popupMatchSelectWidth={false}
@@ -194,6 +210,7 @@ const LeadConversionModal: React.FC<Props> = ({
                     String(option?.children ?? '').toLowerCase().includes(input.toLowerCase())
                   }
                 >
+                  <Select.Option value={AVULSO_PROPERTY_ID}>Avulso</Select.Option>
                   {filteredProperties.map((p) => (
                     <Select.Option key={p.id} value={p.id}>{p.name}</Select.Option>
                   ))}

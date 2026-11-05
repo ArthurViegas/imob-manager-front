@@ -24,6 +24,7 @@ export const updateSaleStatus = async (id: string, pipelineStageId: string): Pro
 }
 
 export interface UpdateSalePayload {
+  propertyId?: string
   saleValue: number
   vgv?: number
   propertyCommissionPercent: number
