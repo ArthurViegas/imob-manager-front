@@ -693,6 +693,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
                   showSearch
                   onChange={handleCompanyChange}
                 >
+                  <Select.Option value="A definir">A definir</Select.Option>
                   {companies.map((company) => (
                     <Select.Option key={company.id} value={company.name}>
                       {company.name}

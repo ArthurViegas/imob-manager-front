@@ -12,6 +12,8 @@ import { parseCurrencyToNumber } from '../../common/helpers'
 import FloatingActionButton from '../FloatingActionButton/FloatingActionButton'
 
 const { Text } = Typography
+const UNDEFINED_COMPANY_ID = '__A_DEFINIR__'
+const UNDEFINED_PROPERTY_ID = '__A_DEFINIR__'
 const AVULSO_PROPERTY_ID = '__AVULSO__'
 
 interface Props {
@@ -98,18 +100,24 @@ const LeadConversionModal: React.FC<Props> = ({
 
   const handleFinish = async (values: any) => {
     if (!lead?.id || stageTransitionPending) return
+    const isCompanyUndefined = values.companyId === UNDEFINED_COMPANY_ID
+    const isPropertyUndefined = values.propertyId === UNDEFINED_PROPERTY_ID
     const isAvulso = values.propertyId === AVULSO_PROPERTY_ID
-    if (!isAvulso && (!values.companyId || !values.propertyId)) {
+    const hasRealProperty = values.propertyId && !isPropertyUndefined && !isAvulso
+
+    // A sale may start without a defined company/property and be corrected
+    // later. A real property, however, must always have its company selected.
+    if (hasRealProperty && (!values.companyId || isCompanyUndefined)) {
       form.setFields([
         ...(!values.companyId ? [{ name: 'companyId', errors: ['Selecione a construtora'] }] : []),
-        ...(!values.propertyId ? [{ name: 'propertyId', errors: ['Selecione o empreendimento'] }] : []),
+        ...(isCompanyUndefined ? [{ name: 'companyId', errors: ['Selecione a construtora ou A definir'] }] : []),
       ])
       return
     }
 
     const payload: GenerateSaleDTO = {
       saleValue: typeof values.saleValue === 'number' ? values.saleValue : 0,
-      propertyId: isAvulso ? undefined : values.propertyId,
+      propertyId: hasRealProperty ? values.propertyId : undefined,
       notes: values.notes,
       propertyCommissionPercent: values.propertyCommissionPercent,
       brokerCommissionPercent: values.brokerCommissionPercent,
@@ -189,6 +197,7 @@ const LeadConversionModal: React.FC<Props> = ({
                     String(option?.children ?? '').toLowerCase().includes(input.toLowerCase())
                   }
                 >
+                  <Select.Option value={UNDEFINED_COMPANY_ID}>A definir</Select.Option>
                   {companies.map((c) => (
                     <Select.Option key={c.id} value={c.id}>{c.name}</Select.Option>
                   ))}
@@ -199,11 +208,10 @@ const LeadConversionModal: React.FC<Props> = ({
               <Form.Item
                 label="Imóvel"
                 name="propertyId"
-                rules={[{ required: true, message: 'Selecione o imóvel' }]}
               >
                 <Select
                   placeholder="Selecionar imóvel"
-                  disabled={!selectedCompanyId && properties.length === 0}
+                  disabled={loadingSaleData}
                   onChange={handlePropertyChange}
                   showSearch
                   optionFilterProp="children"
@@ -212,6 +220,7 @@ const LeadConversionModal: React.FC<Props> = ({
                     String(option?.children ?? '').toLowerCase().includes(input.toLowerCase())
                   }
                 >
+                  <Select.Option value={UNDEFINED_PROPERTY_ID}>A definir</Select.Option>
                   <Select.Option value={AVULSO_PROPERTY_ID}>Avulso</Select.Option>
                   {filteredProperties.map((p) => (
                     <Select.Option key={p.id} value={p.id}>{p.name}</Select.Option>
