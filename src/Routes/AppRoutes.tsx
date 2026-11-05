@@ -171,7 +171,6 @@ const AppRoutes: RouteType[] = [
                 state: "administracao.distribuicao-leads",
                 element: <LeadDistribution />,
                 group: "GESTÃO",
-                adminOnly: true,
                 sidebarProps: {
                     displayText: "Distribuição de Leads",
                     icon: <CirclesThree size={20} weight="regular" />,

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Modal, Form, Input, Select, Typography, Button, Space, Row, Col, InputNumber } from 'antd'
+import { Modal, Form, Input, Select, Typography, Button, Space, Row, Col, InputNumber, DatePicker } from 'antd'
 import { House, Wallet } from '@phosphor-icons/react'
 import type { Lead, LeadStatus } from '../../../types/lead'
 import type { GenerateSaleDTO } from '../../../services/leadService'
@@ -12,6 +12,7 @@ import { parseCurrencyToNumber } from '../../common/helpers'
 import FloatingActionButton from '../FloatingActionButton/FloatingActionButton'
 
 const { Text } = Typography
+const AVULSO_PROPERTY_ID = '__AVULSO__'
 
 interface Props {
   open: boolean
@@ -88,16 +89,33 @@ const LeadConversionModal: React.FC<Props> = ({
     form.setFieldValue('propertyId', undefined)
   }
 
+  const handlePropertyChange = (propertyId: string) => {
+    if (propertyId === AVULSO_PROPERTY_ID) {
+      setSelectedCompanyId(null)
+      form.setFieldValue('companyId', undefined)
+    }
+  }
+
   const handleFinish = async (values: any) => {
     if (!lead?.id || stageTransitionPending) return
+    const isAvulso = values.propertyId === AVULSO_PROPERTY_ID
+    if (!isAvulso && (!values.companyId || !values.propertyId)) {
+      form.setFields([
+        ...(!values.companyId ? [{ name: 'companyId', errors: ['Selecione a construtora'] }] : []),
+        ...(!values.propertyId ? [{ name: 'propertyId', errors: ['Selecione o empreendimento'] }] : []),
+      ])
+      return
+    }
 
     const payload: GenerateSaleDTO = {
       saleValue: typeof values.saleValue === 'number' ? values.saleValue : 0,
-      propertyId: values.propertyId,
+      propertyId: isAvulso ? undefined : values.propertyId,
       notes: values.notes,
       propertyCommissionPercent: values.propertyCommissionPercent,
       brokerCommissionPercent: values.brokerCommissionPercent,
       bonus: values.bonus,
+      saleDate: values.saleDate?.toISOString(),
+      commissionDate: values.commissionDate?.toISOString(),
     }
 
     await onSubmit(lead.id, payload)
@@ -159,7 +177,6 @@ const LeadConversionModal: React.FC<Props> = ({
               <Form.Item
                 label="Construtora"
                 name="companyId"
-                rules={[{ required: true, message: 'Selecione a construtora' }]}
               >
                 <Select
                   placeholder="Selecionar construtora"
@@ -186,7 +203,8 @@ const LeadConversionModal: React.FC<Props> = ({
               >
                 <Select
                   placeholder="Selecionar imóvel"
-                  disabled={!selectedCompanyId}
+                  disabled={!selectedCompanyId && properties.length === 0}
+                  onChange={handlePropertyChange}
                   showSearch
                   optionFilterProp="children"
                   popupMatchSelectWidth={false}
@@ -194,6 +212,7 @@ const LeadConversionModal: React.FC<Props> = ({
                     String(option?.children ?? '').toLowerCase().includes(input.toLowerCase())
                   }
                 >
+                  <Select.Option value={AVULSO_PROPERTY_ID}>Avulso</Select.Option>
                   {filteredProperties.map((p) => (
                     <Select.Option key={p.id} value={p.id}>{p.name}</Select.Option>
                   ))}
@@ -222,6 +241,18 @@ const LeadConversionModal: React.FC<Props> = ({
                   placeholder="Observações sobre a venda..."
                   style={{ resize: 'vertical' }}
                 />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Row gutter={16}>
+            <Col xs={24} md={12}>
+              <Form.Item label="Data da venda" name="saleDate">
+                <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item label="Data da comissão" name="commissionDate">
+                <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
               </Form.Item>
             </Col>
           </Row>

@@ -5,7 +5,7 @@ export interface Sale {
   id: string
   leadId: string
   customerId: string
-  propertyId: string
+  propertyId?: string
   brokerId?: string
   saleValue: number
   pipelineStageId: string
@@ -24,5 +24,6 @@ export interface Sale {
   brokerCommissionPercent?: number
   bonus?: number
   createdAt: string
+  saleDate?: string
   updatedAt?: string
 }

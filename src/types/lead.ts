@@ -60,6 +60,7 @@ export interface Lead {
   // When the lead entered its current pipeline stage (kanban column ordering)
   stageEnteredAt?: string
   createdAt: string
+  receivedAt?: string
   updatedAt?: string
   organizationId?: string
   contactInfoRestricted?: boolean

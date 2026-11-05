@@ -109,6 +109,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
       closingScheduled: initialValues.closingScheduled || false,
       closingDate: initialValues.closingDate ? dayjs(initialValues.closingDate) : undefined,
       closingDoneAt: initialValues.closingDoneAt ? dayjs(initialValues.closingDoneAt) : undefined,
+      receivedAt: initialValues.receivedAt ? dayjs(initialValues.receivedAt) : undefined,
     }
   }, [initialValues])
 
@@ -143,6 +144,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
         closingScheduled: initialValues.closingScheduled || false,
         closingDate: initialValues.closingDate ? dayjs(initialValues.closingDate) : undefined,
         closingDoneAt: initialValues.closingDoneAt ? dayjs(initialValues.closingDoneAt) : undefined,
+        receivedAt: initialValues.receivedAt ? dayjs(initialValues.receivedAt) : undefined,
       })
       setDraftBrokerId(initialValues.assignedBrokerId)
     } else if (open) {
@@ -311,6 +313,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
           closingScheduled: values.closingScheduled || false,
           closingDate: values.closingDate ? values.closingDate.toISOString() : undefined,
           closingDoneAt: values.closingDoneAt ? values.closingDoneAt.toISOString() : undefined,
+          receivedAt: values.receivedAt ? values.receivedAt.toISOString() : undefined,
         })
 
         ui.success('Lead criado com sucesso')
@@ -327,6 +330,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
         email: values.email,
         phoneNumber: values.phoneNumber,
         notes: values.notes,
+        receivedAt: values.receivedAt ? values.receivedAt.toISOString() : undefined,
       })
 
       // Update analysis fields
@@ -489,6 +493,18 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
             )}
           </FormSectionCard>
         )}
+
+        <Row gutter={16}>
+          <Col xs={24} md={12}>
+            <Form.Item
+              name="receivedAt"
+              label="Data de recebimento"
+              extra="Por padrão, usa a data de criação do lead."
+            >
+              <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+            </Form.Item>
+          </Col>
+        </Row>
 
         <FormSectionCard
           icon={<UserIcon size={16} />}

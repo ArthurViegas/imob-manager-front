@@ -139,7 +139,7 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
       <div style={contentStyle}>
         <div style={infoRowStyle}>
           <Building size={14} weight="regular" />
-          <span>{sale.propertyName ?? 'Imóvel não informado'}</span>
+          <span>{sale.propertyName ?? 'Avulso'}</span>
         </div>
 
         {sale.companyName && (

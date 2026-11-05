@@ -1,26 +1,32 @@
 import React, { useEffect, useState } from 'react'
-import { Modal, Form, Input, Row, Col, Button, Descriptions } from 'antd'
+import { Modal, Form, Input, Row, Col, Button, Descriptions, Select, DatePicker } from 'antd'
+import dayjs from 'dayjs'
 import type { Sale } from '../../../types/sale'
+import type { Property } from '../../../services/propertyService'
 import InputMoney from '../inputs/inputMoney/InputMoney'
 
 export interface SaleEditValues {
+  propertyId?: string
   saleValue: number
   vgv?: number
   propertyCommissionPercent: number
   brokerCommissionPercent: number
   bonus?: number
   notes?: string
+  saleDate?: string
 }
 
 interface SaleEditModalProps {
   open: boolean
   sale: Sale | null
+  properties: Property[]
   submitting?: boolean
   onCancel: () => void
   onSubmit: (values: SaleEditValues) => void
 }
 
 const PERCENT_PATTERN = /^\d{1,3}([.,]\d{1,2})?$/
+const AVULSO_PROPERTY_ID = '__AVULSO__'
 
 const parseBrazilianNumber = (value: string | number): number => {
   if (typeof value === 'number') return value
@@ -38,6 +44,7 @@ const percentRangeValidator = (_: unknown, value: string) => {
 const SaleEditModal: React.FC<SaleEditModalProps> = ({
   open,
   sale,
+  properties,
   submitting = false,
   onCancel,
   onSubmit,
@@ -53,9 +60,11 @@ const SaleEditModal: React.FC<SaleEditModalProps> = ({
       setVgv(sale.vgv ?? sale.saleValue ?? 0)
       setBonus(sale.bonus ?? 0)
       form.setFieldsValue({
+        propertyId: sale.propertyId ?? AVULSO_PROPERTY_ID,
         propertyCommissionPercent: sale.propertyCommissionPercent?.toString().replace('.', ',') || '',
         brokerCommissionPercent: sale.brokerCommissionPercent?.toString().replace('.', ',') || '',
         notes: sale.notes || '',
+        saleDate: sale.saleDate ? dayjs(sale.saleDate) : undefined,
       })
     }
   }, [open, sale, form])
@@ -63,12 +72,14 @@ const SaleEditModal: React.FC<SaleEditModalProps> = ({
   const handleSubmit = async () => {
     const values = await form.validateFields()
     onSubmit({
+      propertyId: values.propertyId === AVULSO_PROPERTY_ID ? undefined : values.propertyId,
       saleValue,
       vgv,
       propertyCommissionPercent: parseBrazilianNumber(values.propertyCommissionPercent),
       brokerCommissionPercent: parseBrazilianNumber(values.brokerCommissionPercent),
       bonus,
       notes: values.notes?.trim() || undefined,
+      saleDate: values.saleDate?.toISOString(),
     })
   }
 
@@ -84,12 +95,25 @@ const SaleEditModal: React.FC<SaleEditModalProps> = ({
       {sale && (
         <Descriptions column={1} size="small" style={{ marginBottom: 16 }}>
           <Descriptions.Item label="Cliente">{sale.customerName || sale.leadName || '-'}</Descriptions.Item>
-          <Descriptions.Item label="Imóvel">{sale.propertyName || '-'}</Descriptions.Item>
+          <Descriptions.Item label="Imóvel">{sale.propertyName || 'Avulso'}</Descriptions.Item>
           <Descriptions.Item label="Corretor">{sale.brokerName || '-'}</Descriptions.Item>
         </Descriptions>
       )}
 
       <Form form={form} layout="vertical" onFinish={handleSubmit}>
+        <Form.Item name="propertyId" label="Empreendimento">
+          <Select showSearch optionFilterProp="children">
+            <Select.Option value={AVULSO_PROPERTY_ID}>Avulso</Select.Option>
+            {properties.map((property) => (
+              <Select.Option key={property.id} value={property.id}>
+                {property.name}
+              </Select.Option>
+            ))}
+          </Select>
+        </Form.Item>
+        <Form.Item name="saleDate" label="Data da venda">
+          <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+        </Form.Item>
         <Row gutter={16}>
           <Col xs={24} md={12}>
             <Form.Item label="Valor da Venda" required>

@@ -16,8 +16,8 @@ export interface Commission {
   saleId?: string
   userId: string
   user: User
-  propertyId: string
-  property: Property
+  propertyId?: string
+  property?: Property
   customerId: string
   customer: Customer
   // Commission data from Sale entity (for display purposes)
@@ -30,6 +30,7 @@ export interface Commission {
   realStateCommission: number
   status: boolean
   createdAt: string
+  commissionDate?: string
   paymentStatus: PaymentStatus
   paidAmount: number
   remainingAmount: number

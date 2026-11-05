@@ -24,12 +24,14 @@ export const updateSaleStatus = async (id: string, pipelineStageId: string): Pro
 }
 
 export interface UpdateSalePayload {
+  propertyId?: string
   saleValue: number
   vgv?: number
   propertyCommissionPercent: number
   brokerCommissionPercent: number
   bonus?: number
   notes?: string
+  saleDate?: string
 }
 
 export const updateSale = async (id: string, payload: UpdateSalePayload): Promise<Sale> => {
