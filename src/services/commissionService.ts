@@ -18,6 +18,7 @@ export interface Commission {
   user: User
   propertyId?: string
   property?: Property
+  companyId?: string
   customerId: string
   customer: Customer
   // Commission data from Sale entity (for display purposes)
@@ -34,6 +35,9 @@ export interface Commission {
   paymentStatus: PaymentStatus
   paidAmount: number
   remainingAmount: number
+  customerName?: string
+  propertyName?: string
+  companyName?: string
 }
 
 export const getCommissions = async (
@@ -69,6 +73,7 @@ export const deleteCommission = async (id: string): Promise<void> => {
 
 export interface GenerateCommissionFromSalePayload {
   userId?: string
+  commissionDate?: string
 }
 
 export const generateCommissionFromSale = async (
