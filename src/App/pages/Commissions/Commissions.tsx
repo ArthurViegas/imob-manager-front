@@ -272,11 +272,15 @@ const CommissionsManagement: React.FC = () => {
         key: 'brokerCommission',
         render: (_: any, record: Commission) => formatBRL(record.brokerCommission ?? 0),
       },
-      {
-        title: 'Comissão Imobiliária',
-        key: 'realStateCommission',
-        render: (_: any, record: Commission) => formatBRL(record.realStateCommission ?? 0),
-      },
+      ...(isAdmin
+        ? [
+            {
+              title: 'Comissão Imobiliária',
+              key: 'realStateCommission',
+              render: (_: any, record: Commission) => formatBRL(record.realStateCommission ?? 0),
+            },
+          ]
+        : []),
       {
         title: 'Status Pagamento',
         key: 'paymentStatus',
@@ -354,15 +358,17 @@ const CommissionsManagement: React.FC = () => {
               <span>
                 <strong>Corretor:</strong> {formatBRL(record.totalBrokerCommission)}
               </span>
-              <span>
-                <strong>Imob.:</strong> {formatBRL(record.totalRealStateCommission)}
-              </span>
+              {isAdmin && (
+                <span>
+                  <strong>Imob.:</strong> {formatBRL(record.totalRealStateCommission)}
+                </span>
+              )}
             </div>
           </div>
         ),
       },
     ]
-  }, [])
+  }, [isAdmin])
 
   const handleFetchAllCommissions = async () => {
     setLoading(true)
