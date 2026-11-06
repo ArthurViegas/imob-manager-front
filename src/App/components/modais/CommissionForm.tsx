@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useImperativeHandle, forwardRef } from 'react'
-import { Modal, Form, Input, Select, Switch, Row, Col, Button, Descriptions, DatePicker } from 'antd'
+import { Modal, Form, Input, Select, Row, Col, Button, Descriptions, DatePicker } from 'antd'
 import dayjs from 'dayjs'
 import type { Commission } from '../../../services/commissionService'
 import { createCommission, updateCommission, generateCommissionFromSale } from '../../../services/commissionService'
@@ -89,11 +89,8 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
       } else {
         fetchSelectData()
         if (initialValues) {
-          setSelectedCompanyId(initialValues.property?.companyId?.toString() || null)
-          loadPropertiesForCompany(initialValues.property?.companyId?.toString())
           form.setFieldsValue({
             userId: isBroker ? currentUser?.id : initialValues.userId,
-            companyId: initialValues.property?.companyId,
             propertyId: initialValues.propertyId,
             customerId: initialValues.customerId,
             vgv: initialValues.vgv ?? 0,
@@ -117,16 +114,37 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
   const fetchSelectData = async () => {
     setLoading(true)
     try {
-      const [comps, custs, usersData] = await Promise.all([
+      // Each list is fetched independently so that one failing/unauthorized
+      // request (e.g. the admin-only user list for brokers) doesn't prevent
+      // the others from loading.
+      const [compsResult, custsResult, usersResult, propertiesResult] = await Promise.allSettled([
         getCompanies(),
         getCustomers(),
-        getUsers()
+        isAdmin ? getUsers() : Promise.resolve([] as User[]),
+        getProperties(),
       ])
+
+      const comps = compsResult.status === 'fulfilled' ? compsResult.value : []
+      const custs = custsResult.status === 'fulfilled' ? custsResult.value : []
+      const usersData = usersResult.status === 'fulfilled' ? usersResult.value : []
+      const propertiesData = propertiesResult.status === 'fulfilled' ? propertiesResult.value : []
+
+      if (compsResult.status === 'rejected') console.error(compsResult.reason)
+      if (custsResult.status === 'rejected') console.error(custsResult.reason)
+      if (usersResult.status === 'rejected') console.error(usersResult.reason)
+      if (propertiesResult.status === 'rejected') console.error(propertiesResult.reason)
+
       setCompanies(comps)
       setCustomers(custs)
       setUsers(usersData)
-    } catch (e) {
-      console.error(e)
+      setProperties(propertiesData)
+
+      if (initialValues) {
+        const selectedProperty = propertiesData.find(property => property.id === initialValues.propertyId)
+        const companyId = initialValues.companyId ?? selectedProperty?.companyId ?? initialValues.property?.companyId
+        setSelectedCompanyId(companyId?.toString() || null)
+        form.setFieldsValue({ companyId })
+      }
     } finally {
       setLoading(false)
     }
@@ -186,6 +204,7 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
         vgv,
         bonus,
         commissionDate: values.commissionDate?.toISOString(),
+        status: initialValues?.status ?? true,
       }
 
       if (initialValues) {
@@ -282,6 +301,11 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
                 {companies.map(c => (
                   <Select.Option key={c.id} value={c.id}>{c.name}</Select.Option>
                 ))}
+                {initialValues?.companyName &&
+                  selectedCompanyId &&
+                  !companies.some(company => company.id === selectedCompanyId) && (
+                    <Select.Option value={selectedCompanyId}>{initialValues.companyName}</Select.Option>
+                  )}
               </Select>
             </Form.Item>
             <Form.Item name="propertyId" label="Empreendimento" rules={[{ required: true, message: 'Selecione o empreendimento' }]}>
@@ -289,6 +313,11 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
                 {properties.map(p => (
                   <Select.Option key={p.id} value={p.id}>{p.name}</Select.Option>
                 ))}
+                {initialValues?.propertyName &&
+                  initialValues?.propertyId &&
+                  !properties.some(property => property.id === initialValues.propertyId) && (
+                    <Select.Option value={initialValues.propertyId}>{initialValues.propertyName}</Select.Option>
+                  )}
               </Select>
             </Form.Item>
             <Form.Item name="customerId" label="Cliente" rules={[{ required: true, message: 'Selecione o cliente' }]}>
@@ -302,15 +331,21 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
                     {customers.map(c => (
                       <Select.Option key={c.id} value={c.id}>{c.name}</Select.Option>
                     ))}
+                    {initialValues?.customerName &&
+                      !customers.some(customer => customer.id === initialValues.customerId) && (
+                        <Select.Option value={initialValues.customerId}>{initialValues.customerName}</Select.Option>
+                      )}
                   </Select>
                 </Col>
-                <Col>
-                  <Button
-                    type="link"
-                    icon={<PersonAddIcon />}
-                    onClick={onOpenCustomerModal}
-                  />
-                </Col>
+                {!initialValues && (
+                  <Col>
+                    <Button
+                      type="link"
+                      icon={<PersonAddIcon />}
+                      onClick={onOpenCustomerModal}
+                    />
+                  </Col>
+                )}
               </Row>
             </Form.Item>
             <Form.Item name="vgv" label="VGV" rules={[{ required: true, message: 'Informe o VGV' }]}>
@@ -373,12 +408,6 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
               <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
             </Form.Item>
           </>
-        )}
-
-        {!saleContext && (
-          <Form.Item name="status" label="Status" valuePropName="checked">
-            <Switch defaultChecked={true} />
-          </Form.Item>
         )}
 
         <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>

@@ -21,6 +21,9 @@ const { Title } = Typography
 const formatDate = (iso?: string) =>
   iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '-'
 
+const getCommissionDisplayDate = (commission: Commission) =>
+  commission.commissionDate ?? commission.createdAt
+
 // ===== Group helpers =====
 const monthKeyFromIso = (iso?: string) => {
   if (!iso) return 'unknown'
@@ -190,7 +193,7 @@ const CommissionsManagement: React.FC = () => {
   const groupedRows: MonthGroupRow[] = useMemo(() => {
     const map = new Map<string, Commission[]>()
     for (const c of commissions) {
-      const key = monthKeyFromIso(c.createdAt)
+      const key = monthKeyFromIso(getCommissionDisplayDate(c))
       map.set(key, [...(map.get(key) ?? []), c])
     }
 
@@ -230,9 +233,9 @@ const CommissionsManagement: React.FC = () => {
     return [
       {
         title: 'Data',
-        dataIndex: 'createdAt',
-        key: 'createdAt',
-        render: (value: string) => formatDate(value),
+        dataIndex: 'commissionDate',
+        key: 'commissionDate',
+        render: (_: string | undefined, record: Commission) => formatDate(getCommissionDisplayDate(record)),
       },
       ...(isAdmin
         ? [
@@ -272,11 +275,15 @@ const CommissionsManagement: React.FC = () => {
         key: 'brokerCommission',
         render: (_: any, record: Commission) => formatBRL(record.brokerCommission ?? 0),
       },
-      {
-        title: 'Comissão Imobiliária',
-        key: 'realStateCommission',
-        render: (_: any, record: Commission) => formatBRL(record.realStateCommission ?? 0),
-      },
+      ...(isAdmin
+        ? [
+            {
+              title: 'Comissão Imobiliária',
+              key: 'realStateCommission',
+              render: (_: any, record: Commission) => formatBRL(record.realStateCommission ?? 0),
+            },
+          ]
+        : []),
       {
         title: 'Status Pagamento',
         key: 'paymentStatus',
@@ -354,15 +361,17 @@ const CommissionsManagement: React.FC = () => {
               <span>
                 <strong>Corretor:</strong> {formatBRL(record.totalBrokerCommission)}
               </span>
-              <span>
-                <strong>Imob.:</strong> {formatBRL(record.totalRealStateCommission)}
-              </span>
+              {isAdmin && (
+                <span>
+                  <strong>Imob.:</strong> {formatBRL(record.totalRealStateCommission)}
+                </span>
+              )}
             </div>
           </div>
         ),
       },
     ]
-  }, [])
+  }, [isAdmin])
 
   const handleFetchAllCommissions = async () => {
     setLoading(true)
