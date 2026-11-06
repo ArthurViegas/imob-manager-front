@@ -712,6 +712,18 @@ const LeadsKanban: React.FC = () => {
       return
     }
 
+    // Reaching "Assinado Construtora" starts the sale conversion flow. Keep the
+    // lead in its current stage until the sale form is successfully submitted.
+    if (targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.CompanySigned) {
+      if (!activeLead.closingDoneAt) {
+        ui.error('O lead precisa concluir a etapa de Fechamento antes de ir para Assinado Construtora')
+        return
+      }
+
+      maybeOpenSaleModalForEntry(activeLead, targetStage)
+      return
+    }
+
     // Entry-stage lock applies only to leads that have not been accepted.
     // Manually created leads assigned to a broker are already accepted and
     // may be moved normally even if their selected initial stage is LEAD_ENTRY.

@@ -17,6 +17,7 @@ import dayjs from 'dayjs'
 import InputMoney from '../inputs/inputMoney/InputMoney'
 import { CommissionPaymentStatusBadge } from '../commission-payment-status'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
+import { StatusBadge } from '../../components/management'
 
 const { Title, Text } = Typography
 
@@ -156,7 +157,12 @@ const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit
       key: 'paymentMethod',
       render: (v: PaymentMethod) => (v === PaymentMethod.PIX ? 'PIX' : 'Dinheiro'),
     },
-    { title: 'Status', dataIndex: 'status', key: 'status', render: (v: boolean) => (v ? 'Ativo' : 'Inativo') },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (v: boolean) => <StatusBadge status={v ? 'active' : 'inactive'} />,
+    },
     { title: 'Obs.', dataIndex: 'notes', key: 'notes', ellipsis: true },
     ...(isAdmin
       ? [

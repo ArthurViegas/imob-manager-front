@@ -257,7 +257,7 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
                 <Descriptions.Item label="Bônus">{formatBRL(saleContext.bonus)}</Descriptions.Item>
               )}
             </Descriptions>
-            <Form.Item name="commissionDate" label="Data da comissão">
+            <Form.Item name="commissionDate" label="Data da comissão" initialValue={dayjs()}>
               <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
             </Form.Item>
           </>
@@ -369,7 +369,7 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
                 onChange={val => form.setFieldValue('bonus', val)}
               />
             </Form.Item>
-            <Form.Item name="commissionDate" label="Data da comissão">
+            <Form.Item name="commissionDate" label="Data da comissão" initialValue={dayjs()}>
               <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
             </Form.Item>
           </>

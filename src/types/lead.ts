@@ -200,14 +200,16 @@ export const LEAD_STATUS_COLORS: Record<LeadStatus, string> = {
 /**
  * Returns true when the given user is allowed to see the lead's contact data
  * (phone, email, notes and personal info). Mirrors the API masking rule:
- * ADMIN always sees; a BROKER only sees after the lead is accepted and
- * assigned to them. When in doubt, prefer `lead.contactInfoRestricted`
- * returned by the API — this helper is a client-side convenience for
- * enabling/disabling UI actions.
+ * ADMIN always sees; a BROKER sees after the lead is accepted and assigned to
+ * them, or at any time when they are the lead's owner (e.g. it came through
+ * their own integration), even while a roulette has it with a teammate. When
+ * in doubt, prefer `lead.contactInfoRestricted` returned by the API — this
+ * helper is a client-side convenience for enabling/disabling UI actions.
  */
-export function canViewLeadContact(lead: Pick<Lead, 'acceptedAt' | 'assignedBrokerId' | 'contactInfoRestricted'>, user?: User | null): boolean {
+export function canViewLeadContact(lead: Pick<Lead, 'acceptedAt' | 'assignedBrokerId' | 'ownerBrokerId' | 'contactInfoRestricted'>, user?: User | null): boolean {
   if (lead.contactInfoRestricted) return false
   if (!user) return false
   if ((user?.profileType === ProfileType.ADMIN || user?.profileType === ProfileType.REGIONAL_MASTER)) return true
+  if (lead.ownerBrokerId === user.id) return true
   return !!lead.acceptedAt && !!lead.assignedBrokerId && lead.assignedBrokerId === user.id
 }

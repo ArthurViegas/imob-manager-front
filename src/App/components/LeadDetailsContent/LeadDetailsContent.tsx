@@ -9,6 +9,7 @@ import {
   User as UserIcon,
 } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
+import { getBusinessStatusTagColor } from '../../../utils/statusTagColors'
 import dayjs from 'dayjs'
 import FormSectionCard from '../forms/FormSectionCard'
 import { formatBRL, formatPhoneNumber, toTitleCase } from '../../common/helpers'
@@ -64,7 +65,7 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
   const businessStatusNode = !lead.sentToAnalysisAt ? (
     <Tag>Não enviado para análise</Tag>
   ) : lead.businessStatus ? (
-    <Tag color={token.colorPrimary}>{`${lead.businessStatus.order} - ${lead.businessStatus.name}`}</Tag>
+    <Tag color={getBusinessStatusTagColor(lead.businessStatus.order)}>{`${lead.businessStatus.order} - ${lead.businessStatus.name}`}</Tag>
   ) : (
     '-'
   )

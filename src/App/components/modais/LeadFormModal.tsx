@@ -11,6 +11,7 @@ import {
   Button,
   Radio,
   Typography,
+  Tag,
 } from 'antd'
 import { User as UserIcon, Briefcase, Building, House } from '@phosphor-icons/react'
 import dayjs from 'dayjs'
@@ -30,6 +31,7 @@ import { getCompanies, type Company } from '../../../services/companyService'
 import { getProperties, type Property } from '../../../services/propertyService'
 import { getUsers } from '../../../services/userService'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
+import { getBusinessStatusTagColor } from '../../../utils/statusTagColors'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import { useAuth } from '../../../contexts/AuthContext'
 import type { User } from '../../../types/auth'
@@ -151,6 +153,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
       form.resetFields()
       setDraftBrokerId(undefined)
       setSelectedCompanyId(null)
+      form.setFieldValue('receivedAt', dayjs())
     }
 
     setDiscardReason(undefined)
@@ -499,7 +502,6 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
             <Form.Item
               name="receivedAt"
               label="Data de recebimento"
-              extra="Por padrão, usa a data de criação do lead."
             >
               <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
             </Form.Item>
@@ -630,7 +632,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
                   >
                     {businessStatuses.map((status) => (
                       <Select.Option key={status.id} value={status.id} label={`${status.order} - ${status.name}`}>
-                        {status.order} - {status.name}
+                        <Tag color={getBusinessStatusTagColor(status.order)} style={{ margin: 0 }}>
+                          {status.order} - {status.name}
+                        </Tag>
                       </Select.Option>
                     ))}
                   </Select>
@@ -693,6 +697,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
                   showSearch
                   onChange={handleCompanyChange}
                 >
+                  <Select.Option value="A definir">A definir</Select.Option>
                   {companies.map((company) => (
                     <Select.Option key={company.id} value={company.name}>
                       {company.name}

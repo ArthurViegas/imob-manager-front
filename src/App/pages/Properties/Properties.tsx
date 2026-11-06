@@ -30,6 +30,7 @@ import ImageCarousel from '../../components/ImageCarousel/ImageCarousel'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import dayjs from 'dayjs'
 import 'dayjs/locale/pt-br'
+import { getStatusTagColor } from '../../../utils/statusTagColors'
 
 dayjs.locale('pt-br')
 
@@ -202,7 +203,12 @@ const PropertiesManagement: React.FC = () => {
       key: 'price',
       render: (value: number | undefined) => (value != null ? formatBRL(value) : '-'),
     },
-    { title: 'Status', dataIndex: 'status', key: 'status', render: (value: string | undefined) => value || '-' },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (value: string | undefined) => value ? <Tag color={getStatusTagColor(value)}>{value}</Tag> : '-',
+    },
   ]
 
   const handleOpenPdfModal = (property: Property) => {

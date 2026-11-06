@@ -112,6 +112,25 @@ Avoid:
 
 ---
 
+## Status tag standard
+
+- Status values should render as colored tags/badges rather than plain text
+  when presented in tables, details, or operational cards.
+- Reuse `StatusBadge` for generic boolean/entity states such as `Ativo`,
+  `Inativo`, `Bloqueado`, and `Pendente`.
+- Reuse `src/utils/statusTagColors.ts` for free-text or ordered business
+  statuses so the same semantic color is used across screens.
+- Prefer Ant Design semantic colors (`success`, `processing`, `warning`,
+  `error`, `default`) and keep the mapping theme-compatible.
+- Do not use color as the only meaning: always render the status label and
+  preserve keyboard/contrast accessibility.
+
+When migrating a status column, replace the plain text renderer with the
+shared badge/status-color helper; do not create a screen-specific color map
+unless the status has a genuinely local meaning.
+
+---
+
 ## Typography hierarchy
 
 Current baseline:

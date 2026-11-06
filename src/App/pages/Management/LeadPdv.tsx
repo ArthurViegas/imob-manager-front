@@ -18,6 +18,7 @@ import { useThemeMode } from '../../../contexts/ThemeContext'
 import { useBreakpoint } from '../../../hooks/useBreakpoint'
 import { DataTable, EmptyState } from '../../components/management'
 import LeadTagsDisplay from '../../components/LeadTags/LeadTagsDisplay'
+import { getBusinessStatusTagColor } from '../../../utils/statusTagColors'
 
 const { Text } = Typography
 
@@ -93,7 +94,14 @@ const LeadPdv: React.FC = () => {
 
   const businessStatusOptions = useMemo(() => [...businessStatuses]
     .sort((left, right) => left.order - right.order)
-    .map((status) => ({ value: status.id, label: `${status.order} - ${status.name}` })), [businessStatuses])
+    .map((status) => {
+      const text = `${status.order} - ${status.name}`
+      return {
+        value: status.id,
+        label: <Tag color={getBusinessStatusTagColor(status.order)} style={{ margin: 0 }}>{text}</Tag>,
+        searchLabel: text,
+      }
+    }), [businessStatuses])
 
   const brokerMinWidth = useMemo(() => {
     const longestName = Math.max(
@@ -105,7 +113,7 @@ const LeadPdv: React.FC = () => {
   }, [brokers, leads])
 
   const statusColumnWidth = useMemo(() => {
-    const longestLabel = Math.max(6, ...businessStatusOptions.map((status) => status.label.length))
+    const longestLabel = Math.max(6, ...businessStatusOptions.map((status) => status.searchLabel.length))
     return Math.max(128, Math.min(220, longestLabel * 8 + 32))
   }, [businessStatusOptions])
 
@@ -195,7 +203,7 @@ const LeadPdv: React.FC = () => {
           loading={isSaving}
           disabled={isSaving}
           showSearch
-          optionFilterProp="label"
+          optionFilterProp="searchLabel"
           popupMatchSelectWidth={false}
           onChange={(value) => void saveCell(lead, 'status', { businessStatusId: value ?? null })}
           onBlur={() => setEditingCell(null)}
@@ -208,7 +216,7 @@ const LeadPdv: React.FC = () => {
 
     return (
       <Tag
-        color={token.colorPrimary}
+        color={getBusinessStatusTagColor(lead.businessStatus?.order)}
         tabIndex={0}
         onClick={() => setEditingCell({ leadId: lead.id, field: 'status' })}
         onKeyDown={(event) => {
@@ -232,13 +240,30 @@ const LeadPdv: React.FC = () => {
           open
           mode="multiple"
           value={tagDraft}
-          options={tags.map((tag) => ({ value: tag.id, label: tag.name }))}
+          options={tags.map((tag) => ({
+            value: tag.id,
+            label: <Tag color={tag.color} style={{ margin: 0 }}>{tag.name}</Tag>,
+            searchLabel: tag.name,
+          }))}
           loading={isSaving}
           disabled={isSaving}
           showSearch
-          optionFilterProp="label"
+          optionFilterProp="searchLabel"
           popupMatchSelectWidth={false}
           maxTagCount="responsive"
+          tagRender={(props) => {
+            const tag = tags.find((item) => item.id === props.value)
+            return (
+              <Tag
+                color={tag?.color}
+                closable={props.closable}
+                onClose={props.onClose}
+                style={{ marginInlineEnd: 4 }}
+              >
+                {tag?.name ?? props.label}
+              </Tag>
+            )
+          }}
           onChange={(value) => {
             setTagDraft(value)
             tagDraftRef.current = value
@@ -444,11 +469,28 @@ const LeadPdv: React.FC = () => {
           allowClear
           value={filters.tagIds}
           onChange={(value) => setFilters((current) => ({ ...current, tagIds: value }))}
-          options={tags.map((tag) => ({ value: tag.id, label: tag.name }))}
+          options={tags.map((tag) => ({
+            value: tag.id,
+            label: <Tag color={tag.color} style={{ margin: 0 }}>{tag.name}</Tag>,
+            searchLabel: tag.name,
+          }))}
           showSearch
-          optionFilterProp="label"
+          optionFilterProp="searchLabel"
           popupMatchSelectWidth={false}
           maxTagCount="responsive"
+          tagRender={(props) => {
+            const tag = tags.find((item) => item.id === props.value)
+            return (
+              <Tag
+                color={tag?.color}
+                closable={props.closable}
+                onClose={props.onClose}
+                style={{ marginInlineEnd: 4 }}
+              >
+                {tag?.name ?? props.label}
+              </Tag>
+            )
+          }}
           style={{ width: isMobile ? '100%' : 220 }}
         />
         <Select
@@ -459,9 +501,22 @@ const LeadPdv: React.FC = () => {
           onChange={(value) => setFilters((current) => ({ ...current, businessStatusIds: value }))}
           options={businessStatusOptions}
           showSearch
-          optionFilterProp="label"
+          optionFilterProp="searchLabel"
           popupMatchSelectWidth={false}
           maxTagCount="responsive"
+          tagRender={(props) => {
+            const status = businessStatuses.find((item) => item.id === props.value)
+            return (
+              <Tag
+                color={getBusinessStatusTagColor(status?.order)}
+                closable={props.closable}
+                onClose={props.onClose}
+                style={{ marginInlineEnd: 4 }}
+              >
+                {status ? `${status.order} - ${status.name}` : props.label}
+              </Tag>
+            )
+          }}
           style={{ width: isMobile ? '100%' : 220 }}
         />
         <DatePicker.RangePicker
