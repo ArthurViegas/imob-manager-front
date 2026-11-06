@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Modal, Form, Input, Select, Typography, Button, Space, Row, Col, InputNumber, DatePicker } from 'antd'
+import dayjs from 'dayjs'
 import { House, Wallet } from '@phosphor-icons/react'
 import type { Lead, LeadStatus } from '../../../types/lead'
 import type { GenerateSaleDTO } from '../../../services/leadService'
@@ -91,13 +92,6 @@ const LeadConversionModal: React.FC<Props> = ({
     form.setFieldValue('propertyId', undefined)
   }
 
-  const handlePropertyChange = (propertyId: string) => {
-    if (propertyId === AVULSO_PROPERTY_ID) {
-      setSelectedCompanyId(null)
-      form.setFieldValue('companyId', undefined)
-    }
-  }
-
   const handleFinish = async (values: any) => {
     if (!lead?.id || stageTransitionPending) return
     const isCompanyUndefined = values.companyId === UNDEFINED_COMPANY_ID
@@ -185,6 +179,7 @@ const LeadConversionModal: React.FC<Props> = ({
               <Form.Item
                 label="Construtora"
                 name="companyId"
+                rules={[{ required: true, message: 'Selecione a construtora' }]}
               >
                 <Select
                   placeholder="Selecionar construtora"
@@ -208,11 +203,11 @@ const LeadConversionModal: React.FC<Props> = ({
               <Form.Item
                 label="Imóvel"
                 name="propertyId"
+                rules={[{ required: true, message: 'Selecione o imóvel' }]}
               >
                 <Select
                   placeholder="Selecionar imóvel"
                   disabled={loadingSaleData}
-                  onChange={handlePropertyChange}
                   showSearch
                   optionFilterProp="children"
                   popupMatchSelectWidth={false}
@@ -255,12 +250,12 @@ const LeadConversionModal: React.FC<Props> = ({
           </Row>
           <Row gutter={16}>
             <Col xs={24} md={12}>
-              <Form.Item label="Data da venda" name="saleDate">
+              <Form.Item label="Data da venda" name="saleDate" initialValue={dayjs()}>
                 <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
-              <Form.Item label="Data da comissão" name="commissionDate">
+              <Form.Item label="Data da comissão" name="commissionDate" initialValue={dayjs()}>
                 <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
               </Form.Item>
             </Col>

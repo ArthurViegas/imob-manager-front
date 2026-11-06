@@ -151,6 +151,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
       form.resetFields()
       setDraftBrokerId(undefined)
       setSelectedCompanyId(null)
+      form.setFieldValue('receivedAt', dayjs())
     }
 
     setDiscardReason(undefined)
@@ -499,7 +500,6 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
             <Form.Item
               name="receivedAt"
               label="Data de recebimento"
-              extra="Por padrão, usa a data de criação do lead."
             >
               <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
             </Form.Item>
