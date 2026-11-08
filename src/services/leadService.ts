@@ -126,6 +126,10 @@ export const deleteLead = async (id: string): Promise<void> => {
   await api.delete(`/leads/${id}`)
 }
 
+export const permanentlyDeleteLead = async (id: string): Promise<void> => {
+  await api.delete(`/leads/${id}/permanent`)
+}
+
 export const updateLeadStatus = async (id: string, status: LeadStatus): Promise<Lead> => {
   const { data } = await api.patch<Lead>(`/leads/${id}/status`, { status })
   return data
