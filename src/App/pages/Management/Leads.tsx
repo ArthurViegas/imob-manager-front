@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { Button, Modal, Input, Tooltip, Space, Typography, Select, DatePicker, theme, Tag, Tabs } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { EditOutlined, ReloadOutlined, SearchOutlined, EyeOutlined, UndoOutlined } from '@ant-design/icons'
+import { DeleteOutlined, EditOutlined, ReloadOutlined, SearchOutlined, EyeOutlined, UndoOutlined } from '@ant-design/icons'
 import { Plus } from '@phosphor-icons/react'
-import { getLeads, setLeadTags, getPendingDiscardedLeads, reactivateDiscardedLead, inactivateDiscardedLead, updateLeadResponseStatus } from '../../../services/leadService'
+import { getLeads, permanentlyDeleteLead, setLeadTags, getPendingDiscardedLeads, reactivateDiscardedLead, inactivateDiscardedLead, updateLeadResponseStatus } from '../../../services/leadService'
 import { getTags } from '../../../services/tagService'
 import type { Tag as TagModel } from '../../../types/tag'
 import { getBrokers } from '../../../services/userService'
@@ -154,6 +154,30 @@ const LeadsManagement: React.FC = () => {
     }
     setEditingLead(lead)
     setEditModalOpen(true)
+  }
+
+  const handlePermanentDelete = (lead: Lead) => {
+    if (!isAdmin) return
+
+    ui.confirm({
+      title: 'Excluir lead definitivamente?',
+      content: 'Esta ação remove o lead e seu histórico de atribuições. Leads vinculados a vendas não podem ser excluídos.',
+      okText: 'Excluir definitivamente',
+      okType: 'danger',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        try {
+          await permanentlyDeleteLead(lead.id)
+          setLeads((current) => current.filter((item) => item.id !== lead.id))
+          setDiscardedLeads((current) => current.filter((item) => item.id !== lead.id))
+          setSelectedLead((current) => current?.id === lead.id ? null : current)
+          setDetailsModalOpen((open) => open && selectedLead?.id !== lead.id)
+          ui.success('Lead excluído definitivamente')
+        } catch {
+          ui.error('Não foi possível excluir o lead. Verifique se ele possui uma venda vinculada.')
+        }
+      },
+    })
   }
 
   const handleLeadSaved = async () => {
@@ -376,6 +400,17 @@ const LeadsManagement: React.FC = () => {
           <Tooltip title="Visualizar detalhes">
             <Button type="text" icon={<EyeOutlined />} onClick={() => handleViewDetails(record)} />
           </Tooltip>
+          {isAdmin && (
+            <Tooltip title="Excluir definitivamente">
+              <Button
+                type="text"
+                danger
+                icon={<DeleteOutlined />}
+                onClick={() => handlePermanentDelete(record)}
+                aria-label="Excluir definitivamente"
+              />
+            </Tooltip>
+          )}
         </Space>
       ),
     },
@@ -518,6 +553,21 @@ const LeadsManagement: React.FC = () => {
                   handleReactivateResponse(record)
                 }}
                 style={{ color: isDark ? 'var(--app-base-text)' : undefined }}
+              />
+            </Tooltip>
+          )}
+          {isAdmin && (
+            <Tooltip title="Excluir definitivamente">
+              <Button
+                type="text"
+                danger
+                icon={<DeleteOutlined />}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handlePermanentDelete(record)
+                }}
+                aria-label="Excluir definitivamente"
+                style={{ color: isDark ? 'var(--app-danger)' : undefined }}
               />
             </Tooltip>
           )}
