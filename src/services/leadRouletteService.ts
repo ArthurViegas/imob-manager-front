@@ -23,6 +23,10 @@ export const deleteLeadRoulette = async (id: string): Promise<void> => {
 export interface LeadRouletteConfigurationRequest {
   acceptanceTimeoutMinutes: number
   participantIds: string[]
+  dispatchWindowEnabled: boolean
+  dispatchStartLocalTime: string
+  dispatchEndLocalTime: string
+  dispatchTimeZoneId: string
 }
 
 export interface LeadRouletteConfigurationResponse {

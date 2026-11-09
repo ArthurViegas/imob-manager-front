@@ -4,6 +4,7 @@ import type { ColumnsType } from 'antd/es/table'
 import { Users, CheckCircle, XCircle, Clock, Info, Plus, PencilSimple, Trash, Copy } from '@phosphor-icons/react'
 import dayjs from 'dayjs'
 import { useThemeMode } from '../../../contexts/ThemeContext'
+import { useAuth } from '../../../contexts/AuthContext'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import {
   listLeadRoulettes,
@@ -47,6 +48,9 @@ const getInitials = (name?: string): string => {
 
 interface LocalRouletteState {
   timeout: number
+  dispatchWindowEnabled: boolean
+  dispatchStartLocalTime: string
+  dispatchEndLocalTime: string
   selectedBrokerIds: Set<string>
 }
 
@@ -54,6 +58,7 @@ const LeadDistribution: React.FC = () => {
   const { mode } = useThemeMode()
   const { token } = theme.useToken()
   const ui = useUiFeedback()
+  const { user } = useAuth()
 
   // Roulette list state
   const [roulettes, setRoulettes] = useState<LeadRoulette[]>([])
@@ -66,7 +71,13 @@ const LeadDistribution: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('')
 
   // Local editing state
-  const [localState, setLocalState] = useState<LocalRouletteState>({ timeout: 15, selectedBrokerIds: new Set() })
+  const [localState, setLocalState] = useState<LocalRouletteState>({
+    timeout: 15,
+    dispatchWindowEnabled: true,
+    dispatchStartLocalTime: '07:55',
+    dispatchEndLocalTime: '20:45',
+    selectedBrokerIds: new Set(),
+  })
   const [isDirty, setIsDirty] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
 
@@ -92,6 +103,8 @@ const LeadDistribution: React.FC = () => {
   }
 
   const selectedRoulette = roulettes.find(r => r.id === selectedRouletteId)
+  const canEditConfiguration = user?.profileType === ProfileType.ADMIN ||
+    user?.profileType === ProfileType.REGIONAL_MASTER
 
   // Load roulettes
   const loadRoulettes = useCallback(async () => {
@@ -134,6 +147,9 @@ const LeadDistribution: React.FC = () => {
       if (selectedRoulette) {
         setLocalState({
           timeout: selectedRoulette.acceptanceTimeoutMinutes,
+          dispatchWindowEnabled: selectedRoulette.dispatchWindowEnabled,
+          dispatchStartLocalTime: selectedRoulette.dispatchStartLocalTime,
+          dispatchEndLocalTime: selectedRoulette.dispatchEndLocalTime,
           selectedBrokerIds: new Set(),
         })
         setIsDirty(false)
@@ -180,6 +196,12 @@ const LeadDistribution: React.FC = () => {
     }
   }
 
+  const handleDispatchTimeChange = (field: 'dispatchStartLocalTime' | 'dispatchEndLocalTime', value: string) => {
+    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) return
+    setLocalState(prev => ({ ...prev, [field]: value }))
+    setIsDirty(true)
+  }
+
   // Handle broker selection
   const handleBrokerToggle = (brokerId: string, checked: boolean) => {
     setLocalState(prev => {
@@ -203,6 +225,10 @@ const LeadDistribution: React.FC = () => {
       const config: LeadRouletteConfigurationRequest = {
         acceptanceTimeoutMinutes: localState.timeout,
         participantIds: Array.from(localState.selectedBrokerIds),
+        dispatchWindowEnabled: localState.dispatchWindowEnabled,
+        dispatchStartLocalTime: localState.dispatchStartLocalTime,
+        dispatchEndLocalTime: localState.dispatchEndLocalTime,
+        dispatchTimeZoneId: selectedRoulette?.dispatchTimeZoneId ?? 'America/Sao_Paulo',
       }
       const result = await updateLeadRouletteConfiguration(selectedRouletteId, config)
       setAllParticipants(result.participants)
@@ -580,7 +606,7 @@ const LeadDistribution: React.FC = () => {
                   Cada corretor terá esse tempo para aceitar um Lead antes da redistribuição automática.
                 </Typography.Text>
 
-                <Form layout="inline" requiredMark={false}>
+                  <Form layout="inline" requiredMark={false} disabled={!canEditConfiguration}>
                   <Form.Item
                     label="Tempo de Aceite"
                     style={{ marginBottom: 0 }}
@@ -595,7 +621,45 @@ const LeadDistribution: React.FC = () => {
                       size="small"
                     />
                   </Form.Item>
-                </Form>
+                  </Form>
+                  <div style={{ marginTop: 16, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-end' }}>
+                    <Form.Item label="Disparos automáticos" style={{ marginBottom: 0 }}>
+                      <Switch
+                        checked={localState.dispatchWindowEnabled}
+                        onChange={(checked) => {
+                          setLocalState(prev => ({ ...prev, dispatchWindowEnabled: checked }))
+                          setIsDirty(true)
+                        }}
+                        disabled={!canEditConfiguration}
+                      />
+                    </Form.Item>
+                    <Form.Item label="Início dos disparos" style={{ marginBottom: 0 }}>
+                      <Input
+                        value={localState.dispatchStartLocalTime}
+                        onChange={(event) => handleDispatchTimeChange('dispatchStartLocalTime', event.target.value)}
+                        placeholder="07:55"
+                        maxLength={5}
+                        disabled={!canEditConfiguration || !localState.dispatchWindowEnabled}
+                        style={{ width: 90 }}
+                      />
+                    </Form.Item>
+                    <Form.Item label="Fim dos disparos" style={{ marginBottom: 0 }}>
+                      <Input
+                        value={localState.dispatchEndLocalTime}
+                        onChange={(event) => handleDispatchTimeChange('dispatchEndLocalTime', event.target.value)}
+                        placeholder="20:45"
+                        maxLength={5}
+                        disabled={!canEditConfiguration || !localState.dispatchWindowEnabled}
+                        style={{ width: 90 }}
+                      />
+                    </Form.Item>
+                    <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                      Horário local · America/Sao_Paulo
+                    </Typography.Text>
+                  </div>
+                  <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 11 }}>
+                    Fora dessa janela, o contador de aceite fica pausado. Horários iguais representam operação 24 horas.
+                  </Typography.Text>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, minWidth: 180 }}>
