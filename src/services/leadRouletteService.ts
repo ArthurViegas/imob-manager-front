@@ -1,19 +1,27 @@
 import api from './api'
 import type { LeadRoulette, LeadRouletteParticipantRow } from '../types/leadDistribution'
 
+const normalizeLeadRoulette = (roulette: LeadRoulette): LeadRoulette => ({
+  ...roulette,
+  dispatchWindowEnabled: roulette.dispatchWindowEnabled ?? true,
+  dispatchStartLocalTime: roulette.dispatchStartLocalTime ?? '07:55',
+  dispatchEndLocalTime: roulette.dispatchEndLocalTime ?? '20:45',
+  dispatchTimeZoneId: roulette.dispatchTimeZoneId ?? 'America/Sao_Paulo',
+})
+
 export const listLeadRoulettes = async (): Promise<LeadRoulette[]> => {
   const { data } = await api.get<LeadRoulette[]>('/lead-roulettes')
-  return data
+  return data.map(normalizeLeadRoulette)
 }
 
 export const createLeadRoulette = async (name: string): Promise<LeadRoulette> => {
   const { data } = await api.post<LeadRoulette>('/lead-roulettes', { name })
-  return data
+  return normalizeLeadRoulette(data)
 }
 
 export const renameLeadRoulette = async (id: string, name: string): Promise<LeadRoulette> => {
   const { data } = await api.patch<LeadRoulette>(`/lead-roulettes/${id}`, { name })
-  return data
+  return normalizeLeadRoulette(data)
 }
 
 export const deleteLeadRoulette = async (id: string): Promise<void> => {
@@ -42,5 +50,8 @@ export const updateLeadRouletteConfiguration = async (
     `/lead-roulettes/${rouletteId}/configuration`,
     config
   )
-  return data
+  return {
+    ...data,
+    roulette: normalizeLeadRoulette(data.roulette),
+  }
 }

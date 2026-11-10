@@ -147,9 +147,11 @@ const LeadDistribution: React.FC = () => {
       if (selectedRoulette) {
         setLocalState({
           timeout: selectedRoulette.acceptanceTimeoutMinutes,
-          dispatchWindowEnabled: selectedRoulette.dispatchWindowEnabled,
-          dispatchStartLocalTime: selectedRoulette.dispatchStartLocalTime,
-          dispatchEndLocalTime: selectedRoulette.dispatchEndLocalTime,
+          // Keep older API responses compatible while all environments are
+          // migrating the roulette columns. The intended default is enabled.
+          dispatchWindowEnabled: selectedRoulette.dispatchWindowEnabled ?? true,
+          dispatchStartLocalTime: selectedRoulette.dispatchStartLocalTime ?? '07:55',
+          dispatchEndLocalTime: selectedRoulette.dispatchEndLocalTime ?? '20:45',
           selectedBrokerIds: new Set(),
         })
         setIsDirty(false)
@@ -596,15 +598,27 @@ const LeadDistribution: React.FC = () => {
           <Card style={cardStyle} bodyStyle={{ padding: 16 }}>
             <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
                   <Clock size={20} weight="regular" style={{ color: token.colorPrimary }} />
                   <Typography.Title level={5} style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
                     Configuração de {selectedRoulette.name}
                   </Typography.Title>
+                  <Tooltip
+                    title={
+                      <div>
+                        <div>Cada corretor terá esse tempo para aceitar um Lead antes da redistribuição automática.</div>
+                        <div style={{ marginTop: 4 }}>Fora da janela de disparo, o contador de aceite fica pausado. Horários iguais representam operação 24 horas.</div>
+                      </div>
+                    }
+                  >
+                    <Info
+                      size={16}
+                      weight="regular"
+                      style={{ color: metaColor, cursor: 'help' }}
+                      aria-label="Sobre a configuração da roleta"
+                    />
+                  </Tooltip>
                 </div>
-                <Typography.Text style={{ fontSize: 12, color: metaColor, display: 'block', marginBottom: 16 }}>
-                  Cada corretor terá esse tempo para aceitar um Lead antes da redistribuição automática.
-                </Typography.Text>
 
                   <Form layout="inline" requiredMark={false} disabled={!canEditConfiguration}>
                   <Form.Item
@@ -623,7 +637,7 @@ const LeadDistribution: React.FC = () => {
                   </Form.Item>
                   </Form>
                   <div style={{ marginTop: 16, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-end' }}>
-                    <Form.Item label="Disparos automáticos" style={{ marginBottom: 0 }}>
+                    <Form.Item label="Janela de disparo ativa" style={{ marginBottom: 0 }}>
                       <Switch
                         checked={localState.dispatchWindowEnabled}
                         onChange={(checked) => {
@@ -653,12 +667,9 @@ const LeadDistribution: React.FC = () => {
                         style={{ width: 90 }}
                       />
                     </Form.Item>
-                    <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-                      Horário local · America/Sao_Paulo
-                    </Typography.Text>
                   </div>
                   <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 11 }}>
-                    Fora dessa janela, o contador de aceite fica pausado. Horários iguais representam operação 24 horas.
+                    Horário local · America/Sao_Paulo
                   </Typography.Text>
               </div>
 
