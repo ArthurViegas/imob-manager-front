@@ -45,6 +45,7 @@ interface KanbanColumnProps {
   onMarkResponse?: (lead: Lead) => void
   onReactivateResponse?: (lead: Lead) => void
   onAbandonLead?: (lead: Lead) => void
+  onDeleteLead?: (lead: Lead) => void
   responseUpdatingLeadId?: string | null
   expiredLeads?: ExpiredLeadCardData[]
   expiredLeadCount?: number
@@ -57,7 +58,7 @@ interface KanbanColumnProps {
   headerExtra?: React.ReactNode
 }
 
-const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onExport, onEditTags, availableTags, onQuickTagsChange, isAdmin, headerExtra, responseFilter, onResponseFilterChange, onMarkResponse, onReactivateResponse, onAbandonLead, responseUpdatingLeadId, expiredLeads = [], expiredLeadCount = 0, showExpiredFilter = false, expiredLoading = false, expiredPage = 1, onExpiredPageChange }) => {
+const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onExport, onEditTags, availableTags, onQuickTagsChange, isAdmin, headerExtra, responseFilter, onResponseFilterChange, onMarkResponse, onReactivateResponse, onAbandonLead, onDeleteLead, responseUpdatingLeadId, expiredLeads = [], expiredLeadCount = 0, showExpiredFilter = false, expiredLoading = false, expiredPage = 1, onExpiredPageChange }) => {
   const { setNodeRef, isOver } = useDroppable({
     id: stage.id,
   })
@@ -395,6 +396,8 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
                 onMarkResponse={onMarkResponse}
                 onReactivateResponse={onReactivateResponse}
                 onAbandonLead={onAbandonLead}
+                onDeleteLead={onDeleteLead}
+                canDeleteLead={(isAdmin || lead.ownerBrokerId === currentUserId) && !lead.saleId}
                 responseUpdating={responseUpdatingLeadId === lead.id}
               />
             ))}
