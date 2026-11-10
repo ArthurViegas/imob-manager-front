@@ -7,7 +7,7 @@ import { Lead, LeadStatus, canViewLeadContact, type LeadResponseStatus } from '.
 import { PipelineStage } from '../../../types/pipelineStage'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
 import { LEAD_ORIGIN_OPTIONS } from '../../../constants/leadConstants'
-import { getLeads, getExpiredLeads, moveLeadToStage, generateSaleFromLead, updateLead, updateLeadResponseStatus, acceptLead, rejectLead, setLeadTags, discardLead, type GenerateSaleDTO, type UpdateLeadResponseStatusPayload, type MoveLeadToStageVisitPayload, type MoveLeadToStageClosingPayload, type MoveLeadToStageQualificationPayload, type LeadDiscardReason, type ExpiredLeadCard as ExpiredLeadCardData } from '../../../services/leadService'
+import { getLeads, getExpiredLeads, moveLeadToStage, generateSaleFromLead, updateLead, updateLeadResponseStatus, acceptLead, rejectLead, setLeadTags, discardLead, deleteLead, type GenerateSaleDTO, type UpdateLeadResponseStatusPayload, type MoveLeadToStageVisitPayload, type MoveLeadToStageClosingPayload, type MoveLeadToStageQualificationPayload, type LeadDiscardReason, type ExpiredLeadCard as ExpiredLeadCardData } from '../../../services/leadService'
 import type { RequiredStageType } from '../../../types/requiredStageType'
 import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
@@ -1051,6 +1051,25 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
+  const handleDeleteLead = (lead: Lead) => {
+    ui.confirm({
+      title: 'Excluir este lead?',
+      content: 'Esta ação remove o lead e seu histórico de atribuições permanentemente. Não pode ser desfeita.',
+      okText: 'Excluir',
+      okType: 'danger',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        try {
+          await deleteLead(lead.id)
+          setLeads((prev) => prev.filter((item) => item.id !== lead.id))
+          ui.success('Lead excluído')
+        } catch {
+          ui.error('Não foi possível excluir o lead. Verifique se ele possui uma venda vinculada.')
+        }
+      },
+    })
+  }
+
   const handleNoResponseModalSubmit = async (payload: Omit<UpdateLeadResponseStatusPayload, 'status'>) => {
     if (!noResponseModalLead) return
     const leadId = noResponseModalLead.id
@@ -1521,6 +1540,7 @@ const LeadsKanban: React.FC = () => {
               onMarkResponse={handleMarkResponse}
               onReactivateResponse={handleReactivateResponse}
               onAbandonLead={setAbandonModalLead}
+              onDeleteLead={handleDeleteLead}
               responseUpdatingLeadId={responseUpdatingLeadId}
               headerExtra={
                 stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit ? (
@@ -1585,6 +1605,7 @@ const LeadsKanban: React.FC = () => {
               onMarkResponse={handleMarkResponse}
               onReactivateResponse={handleReactivateResponse}
               onAbandonLead={setAbandonModalLead}
+              onDeleteLead={handleDeleteLead}
               responseUpdatingLeadId={responseUpdatingLeadId}
             />
           )}

@@ -156,8 +156,11 @@ const LeadsManagement: React.FC = () => {
     setEditModalOpen(true)
   }
 
+  const canDeleteLead = (lead: Lead) =>
+    (isAdmin || lead.ownerBrokerId === user?.id) && !lead.saleId
+
   const handlePermanentDelete = (lead: Lead) => {
-    if (!isAdmin) return
+    if (!canDeleteLead(lead)) return
 
     ui.confirm({
       title: 'Excluir lead definitivamente?',
@@ -556,7 +559,7 @@ const LeadsManagement: React.FC = () => {
               />
             </Tooltip>
           )}
-          {isAdmin && (
+          {canDeleteLead(record) && (
             <Tooltip title="Excluir definitivamente">
               <Button
                 type="text"

@@ -147,17 +147,22 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({
             const width = isMobile
               ? `${100 - (100 - (minFunnelWidth / maxFunnelWidth) * 100) * progress}%`
               : `${maxFunnelWidth - (maxFunnelWidth - minFunnelWidth) * progress}px`
+            const hasNoResponse = level.noResponseCount > 0
+            const hasStoppedResponding = level.stoppedRespondingCount > 0
+            // Fixed-size markers: their width never scales with the count, so
+            // they cannot grow the bar or push the centered main number.
+            const markerWidth = 48
 
             return (
               <div
                 key={`funnel-level-${index}`}
                 style={{
+                  position: 'relative',
                   width,
                   height: levelHeight,
                   backgroundColor: level.color,
                   borderRadius: 6,
                   display: 'flex',
-                  flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
                   color: '#fff',
@@ -165,85 +170,65 @@ const DashboardFunnel: React.FC<DashboardFunnelProps> = ({
                   fontWeight: 600,
                   boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.3)' : '0 2px 8px rgba(0,0,0,0.1)',
                   transition: 'transform 0.2s ease',
+                  overflow: 'hidden',
                 }}
               >
-                <div
-                  style={{
-                    display: 'flex',
-                    width: '100%',
-                    height: '100%',
-                    alignItems: 'stretch',
-                    justifyContent: 'center',
-                  }}
-                >
-                  {level.unmarkedCount > 0 && (
-                    <div
-                      style={{
-                        flex: level.unmarkedCount,
-                        minWidth: 34,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        padding: '0 8px',
-                        fontSize: 16,
-                        fontWeight: 700,
-                      }}
-                    >
-                      {level.unmarkedCount}
-                    </div>
-                  )}
-                  {level.noResponseCount > 0 && (
-                    <div
-                      style={{
-                        flex: level.noResponseCount,
-                        minWidth: 34,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        padding: '0 8px',
-                        backgroundColor: level.color,
-                        filter: 'brightness(1.18) saturate(0.8)',
-                        fontSize: 16,
-                        fontWeight: 700,
-                      }}
-                      title={`${level.noResponseCount} sem resposta`}
-                    >
-                      {level.noResponseCount}
-                    </div>
-                  )}
-                  {level.stoppedRespondingCount > 0 && (
-                    <div
-                      style={{
-                        flex: level.stoppedRespondingCount,
-                        minWidth: 34,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        padding: '0 8px',
-                        backgroundColor: 'rgba(0, 0, 0, 0.28)',
-                        fontSize: 16,
-                        fontWeight: 700,
-                      }}
-                      title={`${level.stoppedRespondingCount} pararam de responder`}
-                    >
-                      {level.stoppedRespondingCount}
-                    </div>
-                  )}
-                  {level.count === 0 && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        width: '100%',
-                        fontSize: 16,
-                        fontWeight: 700,
-                      }}
-                    >
-                      0
-                    </div>
-                  )}
+                {/* Main number always centered in the bar, regardless of markers */}
+                <div style={{ fontSize: 16, fontWeight: 700 }}>
+                  {level.count === 0 ? 0 : level.unmarkedCount}
                 </div>
+
+                {(hasNoResponse || hasStoppedResponding) && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      right: 0,
+                      top: 0,
+                      bottom: 0,
+                      display: 'flex',
+                      alignItems: 'stretch',
+                      gap: 0,
+                    }}
+                  >
+                    {hasNoResponse && (
+                      <div
+                        style={{
+                          width: markerWidth,
+                          flexShrink: 0,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: level.color,
+                          filter: 'brightness(1.18) saturate(0.8)',
+                          borderRadius: 0,
+                          fontSize: 13,
+                          fontWeight: 700,
+                        }}
+                        title={`${level.noResponseCount} sem resposta`}
+                      >
+                        {level.noResponseCount}
+                      </div>
+                    )}
+                    {hasStoppedResponding && (
+                      <div
+                        style={{
+                          width: markerWidth,
+                          flexShrink: 0,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: 'rgba(0, 0, 0, 0.48)',
+                          borderRadius: 0,
+                          fontSize: 13,
+                          fontWeight: 700,
+                        }}
+                        title={`${level.stoppedRespondingCount} pararam de responder`}
+                      >
+                        {level.stoppedRespondingCount}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )
           })}
