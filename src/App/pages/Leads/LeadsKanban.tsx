@@ -65,6 +65,7 @@ const LeadsKanban: React.FC = () => {
   const isDark = mode === 'dark'
   const isAdminEquivalent =
     user?.profileType === ProfileType.ADMIN || user?.profileType === ProfileType.REGIONAL_MASTER
+  const isRegionalMaster = user?.profileType === ProfileType.REGIONAL_MASTER
   const [leads, setLeads] = useState<Lead[]>([])
   const [expiredLeads, setExpiredLeads] = useState<ExpiredLeadCardData[]>([])
   const [expiredPage, setExpiredPage] = useState(1)
@@ -189,12 +190,17 @@ const LeadsKanban: React.FC = () => {
 
     setSearchTerm(typeof stored?.searchTerm === 'string' ? stored.searchTerm : '')
     setOriginFilter(stored?.originFilter ?? null)
+    // A regional master is connected to a store through the active tenant in
+    // the JWT and must see that store's full pipeline by default. Never carry
+    // the home user's id as an implicit broker filter into the active store.
     setBrokerFilter(
-      stored && 'brokerFilter' in stored
-        ? (stored.brokerFilter ?? null)
-        : isAdminEquivalent
-          ? user.id
-          : null,
+      isRegionalMaster
+        ? null
+        : stored && 'brokerFilter' in stored
+          ? (stored.brokerFilter ?? null)
+          : isAdminEquivalent
+            ? user.id
+            : null,
     )
     setEntryPeriod(stored?.entryPeriod)
     const restoredResponseFilters = stored?.responseFilters ?? {}
@@ -207,7 +213,7 @@ const LeadsKanban: React.FC = () => {
     setClosingFilter(stored?.closingFilter ?? 'all')
     setQualificationFilter(stored?.qualificationFilter ?? 'all')
     setRestoredFilterScope(filterScope)
-  }, [filterScope, isAdminEquivalent, tenant?.organizationId, user])
+  }, [filterScope, isAdminEquivalent, isRegionalMaster, tenant?.organizationId, user])
 
   useEffect(() => {
     if (!filterScope || restoredFilterScope !== filterScope || !user) return
@@ -447,10 +453,19 @@ const LeadsKanban: React.FC = () => {
   const loadExpiredLeads = async (
     period: EntryPeriodFilter | undefined = entryPeriod,
     page = expiredPage,
+    selectedBrokerId = brokerFilter,
   ) => {
+    // Admin-equivalent users must explicitly select a broker before the
+    // expired history is queried. Without that selection, keep it hidden.
+    if (isAdminEquivalent && !selectedBrokerId) {
+      setExpiredLeads([])
+      setExpiredTotal(0)
+      return
+    }
+
     setExpiredLoading(true)
     try {
-      const result = await getExpiredLeads(page, 20, period)
+      const result = await getExpiredLeads(page, 20, period, selectedBrokerId ?? undefined)
       setExpiredLeads(result.items)
       setExpiredTotal(result.totalItems)
     } catch {
@@ -465,7 +480,7 @@ const LeadsKanban: React.FC = () => {
 
     if (value === 'expired') {
       setExpiredPage(1)
-      void loadExpiredLeads(entryPeriod, 1)
+      void loadExpiredLeads(entryPeriod, 1, brokerFilter)
     } else if (responseFilters[stageId] === 'expired') {
       setExpiredLeads([])
       setExpiredTotal(0)
@@ -475,7 +490,7 @@ const LeadsKanban: React.FC = () => {
 
   const handleExpiredPageChange = (page: number) => {
     setExpiredPage(page)
-    void loadExpiredLeads(entryPeriod, page)
+    void loadExpiredLeads(entryPeriod, page, brokerFilter)
   }
 
   const handleEntryPeriodChange = (dates: [Dayjs | null, Dayjs | null] | null) => {
@@ -1438,7 +1453,23 @@ const LeadsKanban: React.FC = () => {
                   size={isMobile ? 'large' : 'middle'}
                   placeholder="Filtrar por Corretor"
                   value={brokerFilter}
-                  onChange={(value) => setBrokerFilter(value ?? null)}
+                  onChange={(value) => {
+                    const nextBrokerId = value ?? null
+                    setBrokerFilter(nextBrokerId)
+
+                    const entryStageId = stages.find(
+                      (stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry,
+                    )?.id
+                    if (entryStageId && responseFilters[entryStageId] === 'expired') {
+                      setExpiredPage(1)
+                      if (nextBrokerId) {
+                        void loadExpiredLeads(entryPeriod, 1, nextBrokerId)
+                      } else {
+                        setExpiredLeads([])
+                        setExpiredTotal(0)
+                      }
+                    }
+                  }}
                   allowClear
                   style={selectStyle}
                 >
