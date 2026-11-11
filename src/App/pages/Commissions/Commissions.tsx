@@ -1,7 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Table, Button, Modal, Row, Col, Typography, Tooltip } from 'antd'
+import { Table, Button, Row, Col, Typography, Tooltip, Card, Select, DatePicker, Space } from 'antd'
+import dayjs from 'dayjs'
+import type { Dayjs } from 'dayjs'
 import { getCommissions, deleteCommission, Commission } from '../../../services/commissionService'
 import { getCustomers, Customer } from '../../../services/customerService'
+import { getBrokers } from '../../../services/userService'
+import { getCompanies, Company } from '../../../services/companyService'
+import { getProperties, Property } from '../../../services/propertyService'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType } from '../../../types/auth'
 import { formatBRL } from '../../common/helpers'
@@ -17,6 +22,7 @@ import { EyeOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 
 const { Title } = Typography
+const { RangePicker } = DatePicker
 
 const formatDate = (iso?: string) =>
   iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '-'
@@ -66,6 +72,9 @@ const CommissionsManagement: React.FC = () => {
 
   const [commissions, setCommissions] = useState<Commission[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
+  const [brokers, setBrokers] = useState<{ id: string; name: string }[]>([])
+  const [companies, setCompanies] = useState<Company[]>([])
+  const [properties, setProperties] = useState<Property[]>([])
   const [loading, setLoading] = useState(false)
 
   const [modalOpen, setModalOpen] = useState(false)
@@ -111,6 +120,50 @@ const CommissionsManagement: React.FC = () => {
     }
     fetchCustomers()
   }, [])
+
+  useEffect(() => {
+    const fetchFilterOptions = async () => {
+      try {
+        const [brokerList, companyList, propertyList] = await Promise.all([
+          getBrokers(),
+          getCompanies(),
+          getProperties(),
+        ])
+        setBrokers(brokerList)
+        setCompanies(companyList)
+        setProperties(propertyList)
+      } catch (e) {
+        console.error(e)
+      }
+    }
+    fetchFilterOptions()
+  }, [])
+
+  const handlePeriodChange = (values: null | [Dayjs | null, Dayjs | null]) => {
+    const [start, end] = values ?? []
+    setFilter(current => ({
+      ...current,
+      page: 1,
+      startDate: start ? start.startOf('day').toISOString() : undefined,
+      endDate: end ? end.endOf('day').toISOString() : undefined,
+    }))
+    setPagination(current => ({ ...current, current: 1 }))
+  }
+
+  const clearFilters = () => {
+    setFilter(current => ({
+      page: 1,
+      pageSize: current.pageSize,
+      orderBy: current.orderBy,
+      isDesc: current.isDesc,
+    }))
+    setPagination(current => ({ ...current, current: 1 }))
+  }
+
+  const selectedPeriod: [Dayjs | null, Dayjs | null] | undefined =
+    filter.startDate || filter.endDate
+      ? [filter.startDate ? dayjs(filter.startDate) : null, filter.endDate ? dayjs(filter.endDate) : null]
+      : undefined
 
   const handleEdit = async (commission: Commission) => {
     if (isBroker && commission.userId !== user?.id) {
@@ -404,6 +457,77 @@ const CommissionsManagement: React.FC = () => {
 
   return (
     <>
+      <Card size="small" style={{ marginBottom: 16 }}>
+        <Space wrap style={{ width: '100%' }}>
+          {isAdmin && (
+            <Select
+              allowClear
+              showSearch
+              placeholder="Corretor"
+              optionFilterProp="label"
+              style={{ minWidth: 190 }}
+              value={filter.brokerId}
+              options={brokers.map(broker => ({ value: broker.id, label: broker.name }))}
+              onChange={brokerId => {
+                setFilter(current => ({ ...current, page: 1, brokerId: brokerId || undefined }))
+                setPagination(current => ({ ...current, current: 1 }))
+              }}
+            />
+          )}
+          <Select
+            allowClear
+            showSearch
+            placeholder="Construtora"
+            optionFilterProp="label"
+            style={{ minWidth: 190 }}
+            value={filter.companyName}
+            options={companies.map(company => ({ value: company.name, label: company.name }))}
+            onChange={companyName => {
+              setFilter(current => ({ ...current, page: 1, companyName: companyName || undefined }))
+              setPagination(current => ({ ...current, current: 1 }))
+            }}
+          />
+          <Select
+            allowClear
+            showSearch
+            placeholder="Empreendimento"
+            optionFilterProp="label"
+            style={{ minWidth: 220 }}
+            value={filter.propertyName}
+            options={properties.map(property => ({ value: property.name, label: property.name }))}
+            onChange={propertyName => {
+              setFilter(current => ({ ...current, page: 1, propertyName: propertyName || undefined }))
+              setPagination(current => ({ ...current, current: 1 }))
+            }}
+          />
+          <Select
+            allowClear
+            showSearch
+            placeholder="Cidade"
+            optionFilterProp="label"
+            style={{ minWidth: 170 }}
+            value={filter.cityName}
+            options={Array.from(new Set(
+              properties
+                .map(property => property.city?.trim())
+                .filter((city): city is string => Boolean(city))
+            ))
+              .sort()
+              .map(city => ({ value: city, label: city }))}
+            onChange={cityName => {
+              setFilter(current => ({ ...current, page: 1, cityName: cityName || undefined }))
+              setPagination(current => ({ ...current, current: 1 }))
+            }}
+          />
+          <RangePicker
+            value={selectedPeriod}
+            format="DD/MM/YYYY"
+            placeholder={['Data inicial', 'Data final']}
+            onChange={handlePeriodChange}
+          />
+          <Button onClick={clearFilters}>Limpar filtros</Button>
+        </Space>
+      </Card>
       <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
         <Col>
           <div style={{ display: 'flex', gap: 8 }}>
