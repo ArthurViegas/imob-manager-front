@@ -16,6 +16,7 @@ export interface UserFormPayload {
   email: string
   password?: string
   profileType: number
+  status?: boolean
   phoneNumber?: string
   creci?: string
   photo?: File | null
@@ -26,6 +27,7 @@ const toUserFormData = (user: UserFormPayload): FormData => {
   formData.append('name', user.name)
   formData.append('email', user.email)
   formData.append('profileType', String(user.profileType))
+  if (user.status !== undefined) formData.append('status', String(user.status))
   if (user.password) formData.append('password', user.password)
   if (user.phoneNumber) formData.append('phoneNumber', user.phoneNumber)
   if (user.creci) formData.append('creci', user.creci)

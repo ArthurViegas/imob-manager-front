@@ -42,6 +42,7 @@ const UsersManagement: React.FC = () => {
       email: user.email,
       password: '',
       profileType: user.profileType,
+      status: user.status,
       phoneNumber: user.phoneNumber,
       creci: user.creci,
     })
@@ -424,6 +425,14 @@ const UsersManagement: React.FC = () => {
               <Select.Option value={ProfileType.REGIONAL_MASTER}>REGIONAL_MASTER</Select.Option>
             </Select>
           </Form.Item>
+          {editingUser && (
+            <Form.Item name="status" label="Status" rules={[{ required: true, message: 'Selecione o status' }]}>
+              <Select>
+                <Select.Option value={true}>ATIVO</Select.Option>
+                <Select.Option value={false}>INATIVO</Select.Option>
+              </Select>
+            </Form.Item>
+          )}
         </Form>
         {!editingUser && <OrganizationRegistrationLinkCard />}
       </Modal>
