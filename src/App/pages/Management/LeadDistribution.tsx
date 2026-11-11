@@ -199,7 +199,9 @@ const LeadDistribution: React.FC = () => {
   }
 
   const handleDispatchTimeChange = (field: 'dispatchStartLocalTime' | 'dispatchEndLocalTime', value: string) => {
-    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) return
+    // Let the browser time control finish editing a value (including clearing
+    // it temporarily); the API remains the final validation boundary.
+    if (value && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) return
     setLocalState(prev => ({ ...prev, [field]: value }))
     setIsDirty(true)
   }
@@ -649,6 +651,7 @@ const LeadDistribution: React.FC = () => {
                     </Form.Item>
                     <Form.Item label="Início dos disparos" style={{ marginBottom: 0 }}>
                       <Input
+                        type="time"
                         value={localState.dispatchStartLocalTime}
                         onChange={(event) => handleDispatchTimeChange('dispatchStartLocalTime', event.target.value)}
                         placeholder="07:55"
@@ -659,6 +662,7 @@ const LeadDistribution: React.FC = () => {
                     </Form.Item>
                     <Form.Item label="Fim dos disparos" style={{ marginBottom: 0 }}>
                       <Input
+                        type="time"
                         value={localState.dispatchEndLocalTime}
                         onChange={(event) => handleDispatchTimeChange('dispatchEndLocalTime', event.target.value)}
                         placeholder="20:45"

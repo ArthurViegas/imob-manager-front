@@ -8,4 +8,7 @@ export interface CommissionSearchParameter {
   brokerId?: string;
   companyName?: string;
   propertyName?: string;
+  cityName?: string;
+  startDate?: string;
+  endDate?: string;
 }

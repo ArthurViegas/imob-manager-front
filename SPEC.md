@@ -1,9 +1,9 @@
 # IMOB Manager - Main Project Specification (MAIN_SPEC.md)
 
-**Last Updated**: 2026-11-01T00:00:00Z
-**Version**: 2.7.2
+**Last Updated**: 2026-11-11T18:36:23Z
+**Version**: 2.7.5
 **Status**: Active
-**Last Synced**: 2026-11-01T00:00:00Z
+**Last Synced**: 2026-11-11T18:36:23Z
 **Location**: `D:\projects\MAIN_SPEC.md` (Root project specification)
 
 ---
@@ -21,7 +21,7 @@
 4. "Last Synced" timestamp is updated in all files
 5. Changes are committed in both repositories
 
-**Last Synced**: 2026-11-01T00:00:00Z
+**Last Synced**: 2026-11-11T18:36:23Z
 
 ---
 
@@ -488,7 +488,7 @@ This section contains comprehensive documentation of all implemented features.
 - `DINHEIRO` (2): Cash payment
 
 **API Endpoints**:
-- `GET /api/commissions` - List commissions (with filtering: page, pageSize, orderBy, customerName, brokerName, brokerId, companyName, propertyName)
+- `GET /api/commissions` - List commissions (with filtering: page, pageSize, orderBy, customerName, brokerName, brokerId, companyName, propertyName, cityName, startDate, endDate; the period uses `CommissionDate`, falling back to `CreatedAt`)
 - `POST /api/commissions` - Create a standalone/legacy commission when applicable
 - `PUT /api/commissions` - Update commission
 - `DELETE /api/commissions/{id}` - Delete commission (ADMIN only)
@@ -537,6 +537,11 @@ This section contains comprehensive documentation of all implemented features.
 - `StageEnteredAt` is server-managed: stamped on every `PipelineStageId` transition (creation, acceptance, stage move, sale generation, distribution/expiration resets). Editing a lead does not change its position in the column
 - **Entry period filters**: Lead Kanban, Management Leads, and Sales Kanban expose an inclusive date-range filter based on record `CreatedAt`. The filter is sent to the backend (`startDate`/`endDate`) and combines with the existing role, organization, search, broker, source, tag, customer, property, and stage filters. It is not a filter by current-stage entry; `StageEnteredAt` remains an ordering field. The Lead PDV additionally supports an independent inclusive `SentToAnalysisAt` period filter; Management Leads does not show this filter.
 - **Stage names and order are presentation data**: business logic must use `RequiredStageType.Code`
+- **Commercial progression gate**: a lead must have a completed closing
+  (`ClosingDoneAt`) before it can enter `COMPANY_SIGNED` or generate a sale.
+  Scheduling a closing or merely entering the `LEAD_CLOSING` column is not
+  sufficient; the closing must be registered as performed first. This rule is
+  enforced in both the Kanban and backend APIs.
 - A required stage type can only be assigned to **one** stage per (Organization, PipelineType)
 
 **Entities**:
@@ -556,7 +561,7 @@ This section contains comprehensive documentation of all implemented features.
 | `LEAD_VISIT` | Visita | Lead (0) | Dragging a lead here opens a modal requiring the visit to be scheduled (date+time → `VisitScheduled`/`VisitDate`) or registered as already performed (`VisitDoneAt`). Exiting with a scheduled, unconfirmed visit opens a confirmation modal ("Visita realizada" stamps `VisitDoneAt`; "Não realizada" preserves the schedule data). Moving to `LEAD_LOST` skips the modal. The column shows an internal filter (Todas / Agendadas / Realizadas) |
 | `LEAD_CLOSING` | Fechamento | Lead (0) | Dragging a lead here opens a modal requiring a closing to be scheduled (date+time → `ClosingScheduled`/`ClosingDate`) or registered as already performed (`ClosingDoneAt`). Exiting with a scheduled, unconfirmed closing opens a confirmation modal; moving to `LEAD_LOST` skips it. The column shows an internal filter (Todas / Agendados / Realizados). This marker does not generate a sale automatically |
 | `QUALIFICATION` | Qualificação | Lead (0) | Dragging a lead here opens a modal requiring the broker to mark the lead as Apto or Não apto. Não apto requires `QualificationReason`. The column shows an internal filter (Todas / Aptos / Não aptos), also applied to lead exports |
-| `COMPANY_SIGNED` | Assinado Construtora | any (null) | The sale modal opens immediately when a move to this stage begins, before the stage API response; submit stays disabled until the move succeeds and failure rolls the stage back/closes the modal. Direct creation here opens the modal after creation succeeds. "GERAR VENDA" remains a manual fallback; a sold lead remains here and becomes immovable |
+| `COMPANY_SIGNED` | Assinado Construtora | any (null) | Requires a completed `LEAD_CLOSING` (`ClosingDoneAt`) before entry. The sale modal opens when a valid move to this stage begins; sale generation is the only operation that finalizes entry, and a sold lead remains here and becomes immovable |
 | `LEAD_LOST` | Lead Perdido | Lead (0) | Lead is considered lost when moved to a stage with this function; sets `Lead.IsLost` and `Lead.LostAt` |
 | `EM_PROCESSO` | Em Processo | Sale (1) | Newly generated sales land here in the Sale pipeline |
 
@@ -566,10 +571,11 @@ This section contains comprehensive documentation of all implemented features.
 3. Contatado (optional)
 4. Visita Agendada (optional)
 5. Em Análise → `LEAD_IN_ANALYSIS` (mandatory)
-6. Proposta Enviada (optional)
-7. Assinado Construtora → `COMPANY_SIGNED` (mandatory)
-8. Perdido → `LEAD_LOST` (mandatory)
-9. Aguardando Revisão do Gerente (optional)
+6. Fechamento → `LEAD_CLOSING` (mandatory)
+7. Proposta Enviada (optional)
+8. Assinado Construtora → `COMPANY_SIGNED` (mandatory)
+9. Perdido → `LEAD_LOST` (mandatory)
+10. Aguardando Revisão do Gerente (optional)
 
 **Default Stages** (auto-seeded per organization for `Sale` pipeline):
 1. Assinado Construtora (optional)
@@ -855,6 +861,27 @@ export const REQUIRED_STAGE_CODES = {
 - The action lives in the Kanban card quick-action menu as **Abandonar lead** — always the last item, separated by a divider and rendered with the danger (red) variant.
 - It opens the dedicated `LeadAbandonModal` (not the full edit modal): lead name context, reason radio, required notes textarea with character count, cancel and danger confirm buttons, and a subtle red border/shadow on the modal shell to signal a destructive action.
 - After confirmation the lead is removed from the local Kanban state without a page reload.
+
+### Lead Deletion (Excluir Lead)
+
+**Overview**: Permanent, hard deletion of a lead — distinct from "Abandonar lead" (soft discard). Unlike disposition, this permanently removes the record and its attribution history; there is no historical trace afterward.
+
+**Business Rules**:
+- Allowed for ADMIN/REGIONAL_MASTER for any lead in their organization, and for a BROKER only when `Lead.OwnerBrokerId` equals the authenticated broker — i.e. the broker who originated the lead through their own integration token, regardless of who the lead is currently assigned to (roulette participant) or its pipeline stage.
+- A BROKER who is merely the current `AssignedBrokerId` (via roulette distribution) but not the `OwnerBrokerId` cannot delete the lead.
+- Deletion is blocked whenever the lead has `SaleId` set or any `Sale` row references it — sold leads are locked as historical CRM data, same rule as the existing admin-only permanent delete.
+- Deletion removes `LeadAssignment` and `LeadTag` rows for the lead (FK `Restrict`) before removing the `Lead` itself, in a single transaction.
+- Permission and sale-lock checks are enforced server-side in `LeadsService.PermanentlyDeleteAsync`, not only via the `[Authorize]` attribute — a non-owner broker gets `403 Forbidden` regardless of client-side UI state.
+
+**API Endpoints**:
+- `DELETE /api/leads/{id}` (ADMIN, BROKER, REGIONAL_MASTER) — ownership-checked permanent delete.
+- `DELETE /api/leads/{id}/permanent` (ADMIN, BROKER, REGIONAL_MASTER) — same underlying operation, kept for the existing Management Leads "Excluir definitivamente" action.
+- Both endpoints call the same `LeadsService.PermanentlyDeleteAsync(organizationId, leadId, isAdmin, actorId)`; there is no longer a separate soft/no-op delete path.
+
+**Frontend**:
+- Kanban card quick-action menu: **Excluir lead** — always the last item (after "Abandonar lead" when both are visible), danger-styled, confirmed via `ui.confirm`. Visible when `(isAdmin || lead.ownerBrokerId === currentUserId) && !lead.saleId`.
+- Management Leads table ("Ações" column): the existing **Excluir definitivamente** button is no longer admin-only — it is shown under the same `canDeleteLead` rule (admin, or broker owner, and no sale).
+- Both surfaces remove the lead from local state immediately on success (no page reload) and surface the backend's sale-lock message on failure.
 
 ### Lead Business Status (Operational Status)
 
@@ -1186,15 +1213,15 @@ public enum PipelineType
 5. If identifier is empty/null, or extracted from `AdName` and unresolved, use the organization's default roulette (not an error; no admin notification is sent)
 
 **API Endpoints**:
-- GET /api/lead-roulettes - List roulettes for organization (ADMIN, BROKER)
-- POST /api/lead-roulettes - Create new roulette (ADMIN only)
-- PATCH /api/lead-roulettes/{id} - Rename roulette (ADMIN only)
-- DELETE /api/lead-roulettes/{id} - Delete roulette (ADMIN only; not the default; blocked only while a lead still awaits acceptance)
-- PUT /api/lead-roulettes/{id}/configuration - Update timeout and participants atomically (ADMIN only)
-- GET /api/lead-distribution/participants?leadRouletteId={id} - List participants for roulette
-- POST /api/lead-distribution/participants - Add participant to roulette (requires leadRouletteId)
-- PATCH /api/lead-distribution/participants/{id} - Update participant status
-- DELETE /api/lead-distribution/participants/{id} - Remove participant from roulette
+- GET /api/lead-roulettes - List roulettes for organization (ADMIN, BROKER; brokers receive only their own participant roulettes, never the admin default)
+- POST /api/lead-roulettes - Create new roulette (ADMIN, BROKER; broker-created roulettes auto-include the owner as participant)
+- PATCH /api/lead-roulettes/{id} - Rename roulette (ADMIN, BROKER scoped to own roulettes)
+- DELETE /api/lead-roulettes/{id} - Delete roulette (ADMIN, BROKER scoped to own roulettes; not the default; blocked only while a lead still awaits acceptance)
+- PUT /api/lead-roulettes/{id}/configuration - Update timeout and participants atomically (ADMIN, BROKER scoped to own roulettes)
+- GET /api/lead-distribution/participants?leadRouletteId={id} - List participants for roulette (ADMIN, BROKER scoped to own roulettes)
+- POST /api/lead-distribution/participants - Add participant to roulette (requires leadRouletteId; ADMIN, BROKER scoped to own roulettes)
+- PATCH /api/lead-distribution/participants/{id} - Update participant status (ADMIN, BROKER scoped to own roulettes)
+- DELETE /api/lead-distribution/participants/{id} - Remove participant from roulette (ADMIN, BROKER scoped to own roulettes; owner cannot remove self)
 - POST /api/integrations/leads - Create lead with rouletteIdentifier (optional, supports name or GUID). Every payload is persisted to `IntegrationLeadLogs` before processing, returns `200` with `{ status, reason }` instead of hard-failing, and triggers an admin notification only on failure (`QueueIntegrationLeadIssueNotification`).
 - GET /api/integration-lead-logs - List integration ingestion logs (ADMIN only; query: `status`, `page`, `pageSize`). Organization-scoped via the tenant query filter.
 
@@ -1230,10 +1257,10 @@ public enum PipelineType
 - Roulette identifier (webhook) can be name or GUID
 
 **Access Control**:
-- **Roulette Read**: ADMIN and BROKER
-- **Roulette Write** (create/update/delete): ADMIN only
-- **Participant Management**: ADMIN only
-- **Lead Assignment**: Automatic via webhook with rouletteIdentifier
+- **Roulette Read**: ADMIN sees all organization roulettes; BROKER sees only roulettes in which they are an active participant — the administrative default roulette is never listed for brokers
+- **Roulette Write** (create/update/delete): ADMIN for any organization roulette; BROKER may create and manage their own roulettes — a broker-created roulette automatically includes the owner as an active participant and the owner cannot remove themselves
+- **Participant Management**: ADMIN for any roulette; BROKER may add/remove other brokers on their own participant roulettes
+- **Lead Assignment**: Automatic via webhook with rouletteIdentifier; broker-owned integration tokens fall back to direct assignment to the token owner (never to the admin default roulette)
 
 **Multi-Tenant Isolation**:
 - All roulette operations scoped by OrganizationId from JWT token
@@ -1940,7 +1967,11 @@ The production deploy is triggered by merging `develop` into the production bran
 - The runtime version displayed in the Sidebar comes from `GET /api/auth/health`, which reports the backend assembly version. Set the release version explicitly in `imob-manager/imob-manager.csproj` (`<Version>`). The `Version` field at the top of this file is the specification version, not the application version.
 - Every new deployable release must use Semantic Versioning and bump the application version **before building/merging/deploying**, so the deployed artifact reports the release version.
 - Choose the bump by impact, not file count: `PATCH` for fixes and small UI/polish changes; `MINOR` for backward-compatible features or workflow enhancements; `MAJOR` for breaking API/data contracts or incompatible behavior.
-- Promoting the same built artifact from non-production to production is the same release and keeps its version. A different release artifact requires a new bump.
+- A published application version is immutable: it identifies one exact release artifact and must never receive additional functional commits. If `develop` contains commits not yet present in production and its declared version is already deployed in production, bump the application version before publishing `develop` to `nonprod`.
+- Before publishing `develop` to `nonprod`, compare `origin/develop` with the production branches (`origin/master` for backend and `origin/main` for frontend). If the declared application version equals the version currently deployed in production but the branch content differs, treat that as a versioning failure and bump both applications first.
+- Backend and frontend release versions must stay aligned for a shared release. Update `imob-manager/imob-manager.csproj` (`<Version>`, `<AssemblyVersion>`, `<FileVersion>`, `<InformationalVersion>`) and `imob-manager-front/package.json` + `package-lock.json` in the same release.
+- `develop` is the integration branch, `nonprod` is the release-candidate branch, and the production branch is the promoted release. Publishing a release candidate to `nonprod` must carry the newly bumped version; promoting the same `nonprod` content to production keeps that same version.
+- Never reuse or overwrite a version that already exists in production. If new work lands on `develop` after a version was deployed, the next `nonprod`/production release must use the next SemVer number.
 - After deployment, verify `/api/auth/health` and the Sidebar report the expected version, and record the version/impact in the release PR and Implementation History. A version change made only after deployment requires a subsequent build/deploy to appear in the running system.
 
 **Frontend - Vercel**:
@@ -2760,3 +2791,270 @@ contract or behavior change (application version `1.10.3` → `1.11.0`).
 
 **Version impact:** `MINOR` — additive UI consistency change, no breaking
 contract or behavior change (application version `1.11.0` → `1.12.0`).
+
+---
+
+## Recent Changes (v1.13.0 - 2026-11-05)
+
+### Broker-owned lead integrations with roulette distribution
+
+**Backend** (`imob-manager`):
+1. Brokers can access the lead roulette management endpoints and create,
+   configure, rename, and manage participant membership for their own
+   organization-scoped roulettes. Broker-created roulettes automatically
+   include their owner as an active participant.
+2. Broker-owned integration tokens continue to assign leads directly to the
+   token owner when no roulette identifier is provided; brokers do not use or
+   create the organization's administrative default roulette.
+3. When a broker-owned integration sends `rouletteIdentifier` (or an
+   identifier extracted from `adName`), the lead is routed only through a
+   roulette in which that broker is an active participant and can be assigned
+   to the configured participant brokers.
+4. The roulette identifier remains organization-scoped and is resolved by
+   stable identifier, normalized name, or GUID according to the existing
+   integration contract.
+5. A broker cannot view or modify administrative/default roulettes, cannot
+   remove themselves from a roulette they own, and an invalid roulette
+   identifier falls back to direct assignment to the integration owner.
+
+**Frontend** (`imob-manager-front`):
+1. The `Distribuição de Leads` management route is no longer restricted to
+   administrators, allowing brokers to create and configure their own
+   roulette workflow.
+2. The existing integration documentation continues to expose
+   `rouletteIdentifier` as the field used to select the roulette.
+
+**Deployment requirements**:
+- No database migration is required.
+- Backend and frontend changes must be deployed together so the broker
+  interface and API authorization remain aligned.
+
+**Version impact:** `MINOR` — additive broker integration and roulette access
+  (application version `1.12.0` → `1.13.0`).
+
+---
+
+## Recent Changes (v1.14.0 - 2026-11-05)
+
+### Custom business dates and sale property correction
+
+**Backend** (`imob-manager`):
+1. Added organization-scoped business dates alongside immutable audit
+   timestamps: `Lead.ReceivedAt`, `Sale.SaleDate`, and
+   `Commission.CommissionDate`. Existing records are backfilled from
+   `CreatedAt`, while new records default to their creation timestamp unless a
+   custom business date is provided.
+2. Lead, sale, commission, funnel, ranking, trend, campaign, and sales
+   dashboard queries now use the corresponding business date with `CreatedAt`
+   as a fallback.
+3. Sale commercial updates can change the sale property, including clearing it
+   for `Avulso` sales, and the sale-generation flow can set custom sale and
+   commission dates.
+
+**Frontend** (`imob-manager-front`):
+1. Lead creation/editing exposes an optional `Data de recebimento` field.
+2. Sale generation and editing expose `Data da venda`; commission creation,
+   editing, and generation expose `Data da comissão`.
+3. The sale edit modal can correct the selected property or switch the sale to
+   `Avulso`.
+
+**Deployment requirements**:
+- Apply migration `20261106000000_AddBusinessDates` or the equivalent SQL to
+  populate `ReceivedAt`, `SaleDate`, and `CommissionDate` before testing.
+- Deploy backend and frontend together.
+
+**Version impact:** `MINOR` — backward-compatible business-date fields and
+workflow enhancements (application version `1.13.0` → `1.14.0`).
+
+---
+
+## Recent Changes (v1.15.0 - 2026-11-06)
+
+### Broker-owned lead visibility and contact masking
+
+**Backend** (`imob-manager`):
+1. `GET /api/leads` broker filtering now returns leads where
+   `AssignedBrokerId` **or** `OwnerBrokerId` equals the authenticated broker.
+   The broker who owns a lead via their own integration token keeps it visible
+   in the Kanban even while a roulette assignment is pending with a colleague.
+2. Contact-data masking (`PrivateLeadDTO.MaskSensitiveData`, surfaced as
+   `contactInfoRestricted`) grants unmasked data to exactly three parties:
+   admin-equivalent profiles (`ADMIN`, `REGIONAL_MASTER`), the accepted
+   assignee (`AcceptedAt` set and `AssignedBrokerId` = current user), and the
+   lead owner (`OwnerBrokerId` = current user). Roulette participants who are
+   not the owner only see contact data after accepting the lead.
+3. `PrivateLeadDTO` maps `OwnerBrokerId` so the frontend can apply the same
+   visibility rule.
+4. The administrative default roulette (`IsDefault`) is never listed for or
+   resolved by brokers: broker roulette queries exclude it and broker-owned
+   integrations with an unresolved `rouletteIdentifier` fall back to direct
+   assignment to the token owner, never to the organization default.
+
+**Frontend** (`imob-manager-front`):
+1. `canViewLeadContact` (`src/types/lead.ts`) accepts `ownerBrokerId` in the
+   lead shape and returns `true` for the lead owner — fixing contact data
+   staying hidden from the owner while the lead awaited acceptance.
+   `contactInfoRestricted` remains an absolute veto: backend masking is
+   authoritative and the helper never widens access beyond it.
+2. Broker roulette management screens no longer display the administrative
+   default roulette.
+
+**Operational note**:
+- `LeadExpiration__EnableAutoExpiration` is enabled in
+  `appsettings.Development.json` (with `EnableNightPause` disabled for local
+  testing). Production `appsettings.json` still has auto-expiration disabled;
+  enabling it is a deliberate production decision — `MaxReassignmentAgeHours`
+  already protects against replaying historical expired assignments.
+
+**Deployment requirements**:
+- No database migration is required.
+- Deploy backend and frontend together so the `ownerBrokerId` contract and
+  the masking rules stay aligned.
+
+**Version impact:** `PATCH` — ownership visibility and masking corrections
+(application version `1.14.0` → `1.15.0`).
+
+---
+
+## Recent Changes (v1.20.0 - 2026-11-09)
+
+### Per-roulette dispatch window
+
+**Backend** (`imob-manager`):
+1. `LeadRoulette` gained `DispatchWindowEnabled`, `DispatchStartLocalTime`,
+   `DispatchEndLocalTime`, and `DispatchTimeZoneId`, so each roulette controls
+   its own daily lead-dispatch window instead of sharing the global night
+   pause. Defaults (`true`, `07:55`, `20:45`, `America/Sao_Paulo`) reproduce
+   the previous global behavior.
+2. `LeadAssignment` snapshots the same four fields when an assignment is
+   created; legacy assignments with `NULL` are normalized by the expiration
+   worker on their next cycle using the roulette's current schedule.
+3. `LeadDispatchWindowOptions.FromRoulette`/`FromAssignment` translate the
+   dispatch window into the existing pause model (dispatch `end→start`
+   becomes the pause `start→end`); the worker loop no longer reads the global
+   `EnableNightPause`/pause times — the database is authoritative, with
+   `TimeZoneId` falling back to `appsettings` only when the DB value is
+   empty.
+4. `PUT /api/lead-roulettes/{id}/configuration` accepts the window fields;
+   `LeadRouletteDTO` exposes them. The worker is still gated globally by
+   `LeadExpiration__EnableAutoExpiration`, now enabled in production
+   `appsettings.json`.
+5. SQL-only rollout: `SQL/20261108_AddPerRouletteDispatchWindow.sql`
+   (idempotent `IF NOT EXISTS`) must run before the new backend deploy; the
+   matching EF migration `20261107000000_AddPerRouletteDispatchWindow` exists
+   for consistency but is not required at runtime.
+
+**Frontend** (`imob-manager-front`):
+1. The roulette management screen (`Distribuição de Leads`) exposes the
+   dispatch window controls per roulette.
+2. `leadRouletteService` normalizes responses missing the new fields to the
+   documented defaults so older API versions degrade gracefully during the
+   rollout.
+
+### Lead deletion for ADMIN and the broker who owns the lead via their own integration
+
+**Backend** (`imob-manager`):
+1. `LeadsService.PermanentlyDeleteAsync` now takes `isAdmin`/`actorId` and
+   enforces ownership: admin-equivalent users may delete any organization
+   lead; a BROKER may only delete a lead where `OwnerBrokerId` equals their
+   own user id (the broker who originated it through their own integration
+   token) — a non-owner throws `ForbiddenException` (`403`), independent of
+   who currently holds `AssignedBrokerId` via roulette distribution.
+2. The sale-lock rule is unchanged: a lead with `SaleId` or any linked `Sale`
+   cannot be deleted.
+3. `DELETE /api/leads/{id}` was fixed — it previously called the generic
+   soft-delete base method, which was a no-op (no `Active` flag was ever
+   set) and had no organization scoping. It now calls the same ownership- and
+   sale-checked `PermanentlyDeleteAsync` as `DELETE /api/leads/{id}/permanent`,
+   both now authorized for `ADMIN`, `BROKER`, `REGIONAL_MASTER`.
+
+**Frontend** (`imob-manager-front`):
+1. Kanban card quick-action menu (`LeadCard`) gained **Excluir lead** —
+   danger-styled, always the last item, confirmed via `ui.confirm`. Visible
+   when `(isAdmin || lead.ownerBrokerId === currentUserId) && !lead.saleId`,
+   threaded through `KanbanColumn` as `onDeleteLead`/`canDeleteLead`.
+2. Management Leads' existing **Excluir definitivamente** action is no longer
+   admin-only; it now follows the same ownership rule as the Kanban action.
+3. Both surfaces remove the lead from local state immediately on success and
+   surface the backend's sale-lock error message on failure.
+
+### Funnel visual and analytics-marker corrections
+
+**Frontend** (`imob-manager-front`):
+1. `DashboardFunnel` keeps the main stage total centered in each pyramid bar;
+   the "sem resposta" and "pararam de responder" counts render as fixed-size
+   (48px) markers pinned to the bar's right edge — they never stretch the bar
+   or shift the centered number.
+
+**Backend** (`imob-manager`):
+1. `LeadsService.UpdateLeadAnalysisAsync` no longer silently clears
+   `VisitScheduled`, `VisitDate`, `VisitDoneAt`, `ClosingScheduled`,
+   `ClosingDate`, or `ClosingDoneAt` when the edit omits them; `MoveToStageAsync`
+   also backfills `ClosingDate` from `ClosingDoneAt` so leads recorded as
+   already-performed count toward the funnel-relationship milestones
+   (VISITA / APROVADO / FECHAMENTO).
+
+**Configuration**:
+- `LeadExpiration__EnableAutoExpiration` set to `true` in production
+  `appsettings.json` — the expiration/redistribution worker now runs in
+  production, driven per-roulette by the dispatch window columns.
+
+**Deployment requirements**:
+- Run `SQL/20261108_AddPerRouletteDispatchWindow.sql` in production BEFORE
+  deploying the backend (idempotent `IF NOT EXISTS`, safe to re-run).
+- Optionally register `20261107000000_AddPerRouletteDispatchWindow` in
+  `__EFMigrationsHistory` so future `database update` runs skip it.
+- Deploy backend and frontend together so the dispatch-window DTO contract,
+  `ownerBrokerId` delete rule, and UI stay aligned.
+
+**Version impact:** `MINOR` — additive dispatch-window configuration and
+broker lead-deletion permission plus funnel/marker corrections (application
+version `1.19.0` → `1.20.0`).
+
+---
+
+## Recent Changes (v1.21.0 - 2026-11-11)
+
+### Broker-scoped expired leads, management filters, and user-status editing
+
+**Backend** (`imob-manager`):
+1. `GET /api/leads/expired` now accepts `brokerId` for admin-equivalent
+   profiles. `ADMIN` and `REGIONAL_MASTER` must select a broker before the
+   endpoint returns expired-lead history; `BROKER` remains restricted to the
+   authenticated user. All results remain scoped to the organization in the
+   active JWT.
+2. Commission listing now supports city and commission-period filters. The
+   period uses `CommissionDate` with `CreatedAt` as the fallback.
+3. User updates preserve the existing status when a payload does not include
+   a status field.
+
+**Frontend** (`imob-manager-front`):
+1. `REGIONAL_MASTER` opens the active store's full lead pipeline by default;
+   the user's own id is no longer applied as an implicit broker filter after
+   switching organizations.
+2. In the Leads Pipeline, `ADMIN` and `REGIONAL_MASTER` can select a broker
+   and inspect that broker's expired leads. Expired results are not loaded or
+   displayed when no broker is selected; changing or clearing the broker
+   refreshes/clears the history.
+3. The Commissions screen now filters by broker, company, property, city,
+   and commission period.
+4. The administrative user form can explicitly edit user status.
+5. Roulette dispatch-window time fields remain editable when the user clears
+   or replaces a time.
+
+**Versioning policy hardening**:
+- The Application Versioning Policy now explicitly requires a new SemVer
+  number before publishing additional functional commits under a version
+  already deployed to production. `develop` must be compared with the
+  production branches before a `nonprod` release candidate is published.
+- Backend and frontend application versions must stay aligned for shared
+  releases.
+
+**Deployment requirements**:
+- No database migration is required.
+- Deploy backend and frontend together so the expired-lead `brokerId`
+  contract, filters, and profile visibility remain aligned.
+
+**Version impact:** `MINOR` — backward-compatible filters and workflow
+enhancements plus profile-visibility corrections (application version
+`1.20.0` → `1.21.0`).

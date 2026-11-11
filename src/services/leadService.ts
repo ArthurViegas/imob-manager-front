@@ -34,9 +34,10 @@ export const getExpiredLeads = async (
   page = 1,
   pageSize = 20,
   period?: LeadDateFilter,
+  brokerId?: string,
 ): Promise<PagedExpiredLeads> => {
   const { data } = await api.get<PagedExpiredLeads>('/leads/expired', {
-    params: { page, pageSize, ...(period ?? {}) },
+    params: { page, pageSize, ...(period ?? {}), ...(brokerId ? { brokerId } : {}) },
   })
   return data
 }
