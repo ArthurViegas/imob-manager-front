@@ -1918,8 +1918,10 @@ if (string.IsNullOrWhiteSpace(connectionString))
 - **`develop`** (Both repositories): Active development branch
   - Backend: `https://github.com/ArthurViegas/imob-manager/tree/develop`
   - Frontend: `https://github.com/ArthurViegas/imob-manager-front/tree/develop`
-  - **Always work on `develop` branch for new features**
-  - Merged to `master`/`main` when ready for production
+  - **`develop` is also the NonProd branch/environment** for both repositories.
+  - Render (backend) and Vercel (frontend) NonProd deployments follow `origin/develop`.
+  - **Always work on `develop` branch for new features and NonProd validation.**
+  - Merged to `master`/`main` when ready for production.
 
 ### Development Workflow
 
@@ -1970,7 +1972,7 @@ The production deploy is triggered by merging `develop` into the production bran
 - A published application version is immutable: it identifies one exact release artifact and must never receive additional functional commits. If `develop` contains commits not yet present in production and its declared version is already deployed in production, bump the application version before publishing `develop` to `nonprod`.
 - Before publishing `develop` to `nonprod`, compare `origin/develop` with the production branches (`origin/master` for backend and `origin/main` for frontend). If the declared application version equals the version currently deployed in production but the branch content differs, treat that as a versioning failure and bump both applications first.
 - Backend and frontend release versions must stay aligned for a shared release. Update `imob-manager/imob-manager.csproj` (`<Version>`, `<AssemblyVersion>`, `<FileVersion>`, `<InformationalVersion>`) and `imob-manager-front/package.json` + `package-lock.json` in the same release.
-- `develop` is the integration branch, `nonprod` is the release-candidate branch, and the production branch is the promoted release. Publishing a release candidate to `nonprod` must carry the newly bumped version; promoting the same `nonprod` content to production keeps that same version.
+- `develop` is the integration and NonProd deployment branch. `master` (backend) / `main` (frontend) are the production branches. There is no separate `nonprod` release branch in the deployment flow; NonProd always follows `origin/develop`.
 - Never reuse or overwrite a version that already exists in production. If new work lands on `develop` after a version was deployed, the next `nonprod`/production release must use the next SemVer number.
 - After deployment, verify `/api/auth/health` and the Sidebar report the expected version, and record the version/impact in the release PR and Implementation History. A version change made only after deployment requires a subsequent build/deploy to appear in the running system.
 
