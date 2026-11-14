@@ -299,7 +299,7 @@ const Integration: React.FC = () => {
       name: 'city',
       type: 'string',
       required: false,
-      description: 'Cidade do lead',
+      description: 'Cidade do lead. Catálogo fechado - envie apenas um dos valores: ALVORADA, CACHOEIRINHA, CANOAS, ELDORADO_DO_SUL, ESTEIO, GRAVATAI, GUAIBA, NOVA_HARTZ, NOVO_HAMBURGO, POA_ZN, POA_ZS, SAO_LEOPOLDO, SAPUCAIA_DO_SUL, VIAMAO, OUTRAS',
     },
     {
       key: 'birthDate',
@@ -320,14 +320,14 @@ const Integration: React.FC = () => {
       name: 'employmentType',
       type: 'string',
       required: false,
-      description: 'Tipo de vínculo empregatício do lead (texto livre, ex: "CLT", "Autônomo")',
+      description: 'Tipo de vínculo empregatício do lead. Catálogo fechado - envie apenas um dos valores: CLT, EMPRESARIO, AUTONOMO_MB, FUNCIONARIO_P, ESTAGIO, MILITAR, RENDA_MISTA, ASSISTIDA, AUTONOMO_IRPF, APOSENTADO_PENSIONISTA',
     },
     {
       key: 'gender',
       name: 'gender',
       type: 'string',
       required: false,
-      description: 'Gênero do lead (texto livre)',
+      description: 'Gênero do lead. Catálogo fechado - envie apenas um dos valores: MASCULINO, FEMININO, CASAL',
     },
     {
       key: 'notes',
@@ -485,11 +485,11 @@ const Integration: React.FC = () => {
                       campaignId: 'camp_123',
                       campaignName: 'Campanha de Verão',
                       externalLeadId: 'lead_456',
-                      city: 'Canoas',
+                      city: 'CANOAS',
                       birthDate: '1990-05-12',
                       monthlyIncome: 6500.0,
                       employmentType: 'CLT',
-                      gender: 'F',
+                      gender: 'MASCULINO',
                       notes: 'Busca apartamento de dois quartos',
                       builderName: 'Construtora Exemplo',
                       projectName: 'Residencial Jardim',
@@ -545,6 +545,12 @@ const Integration: React.FC = () => {
                     Um valor inválido em um campo de perfil (ex: renda negativa ou data de nascimento no futuro) é
                     descartado com aviso nos logs - o lead ainda é criado normalmente com os demais dados válidos. A
                     requisição só falha quando nenhuma informação de contato (nome, e-mail ou telefone) é enviada.
+                  </li>
+                  <li>
+                    Os campos <code>city</code>, <code>employmentType</code> e <code>gender</code> usam catálogos
+                    fechados (mesmos valores do formulário de lead e dos relatórios). Envie apenas os códigos
+                    listados na tabela de campos - valores fora do catálogo são gravados como recebidos, mas não
+                    serão reconhecidos pelos filtros e agrupamentos do sistema.
                   </li>
                   <li>
                     O campo <code>leadOrigin</code> (Origem do Lead) não é aceito neste payload: ele continua sendo
