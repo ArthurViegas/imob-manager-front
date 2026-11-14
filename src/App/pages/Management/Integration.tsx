@@ -294,6 +294,62 @@ const Integration: React.FC = () => {
       required: false,
       description: 'Identificador da roleta para distribuição de leads',
     },
+    {
+      key: 'city',
+      name: 'city',
+      type: 'string',
+      required: false,
+      description: 'Cidade do lead',
+    },
+    {
+      key: 'birthDate',
+      name: 'birthDate',
+      type: 'string (ISO 8601)',
+      required: false,
+      description: 'Data de nascimento do lead (ex: "1990-05-12"). Não pode ser uma data futura; a idade é derivada deste campo, não existe um campo separado de idade. Valores inválidos são descartados com aviso, sem falhar a requisição.',
+    },
+    {
+      key: 'monthlyIncome',
+      name: 'monthlyIncome',
+      type: 'number',
+      required: false,
+      description: 'Renda mensal do lead em reais (BRL), como número (ex: 6500.00), não como texto formatado. Deve ser maior ou igual a zero; valores negativos são descartados com aviso, sem falhar a requisição.',
+    },
+    {
+      key: 'employmentType',
+      name: 'employmentType',
+      type: 'string',
+      required: false,
+      description: 'Tipo de vínculo empregatício do lead (texto livre, ex: "CLT", "Autônomo")',
+    },
+    {
+      key: 'gender',
+      name: 'gender',
+      type: 'string',
+      required: false,
+      description: 'Gênero do lead (texto livre)',
+    },
+    {
+      key: 'notes',
+      name: 'notes',
+      type: 'string',
+      required: false,
+      description: 'Observações livres sobre o lead',
+    },
+    {
+      key: 'builderName',
+      name: 'builderName',
+      type: 'string',
+      required: false,
+      description: 'Nome da construtora/incorporadora de interesse do lead',
+    },
+    {
+      key: 'projectName',
+      name: 'projectName',
+      type: 'string',
+      required: false,
+      description: 'Nome do empreendimento/imóvel de interesse do lead',
+    },
   ]
 
   const columns = [
@@ -429,6 +485,14 @@ const Integration: React.FC = () => {
                       campaignId: 'camp_123',
                       campaignName: 'Campanha de Verão',
                       externalLeadId: 'lead_456',
+                      city: 'Canoas',
+                      birthDate: '1990-05-12',
+                      monthlyIncome: 6500.0,
+                      employmentType: 'CLT',
+                      gender: 'F',
+                      notes: 'Busca apartamento de dois quartos',
+                      builderName: 'Construtora Exemplo',
+                      projectName: 'Residencial Jardim',
                     },
                     null,
                     2
@@ -477,6 +541,20 @@ const Integration: React.FC = () => {
                     Se receber um erro 401 ou 403, verifique o token e seu status. Se ele foi revogado, crie um novo e atualize a integração
                   </li>
                   <li>Todos os campos opcionais podem ser omitidos</li>
+                  <li>
+                    Um valor inválido em um campo de perfil (ex: renda negativa ou data de nascimento no futuro) é
+                    descartado com aviso nos logs - o lead ainda é criado normalmente com os demais dados válidos. A
+                    requisição só falha quando nenhuma informação de contato (nome, e-mail ou telefone) é enviada.
+                  </li>
+                  <li>
+                    O campo <code>leadOrigin</code> (Origem do Lead) não é aceito neste payload: ele continua sendo
+                    derivado automaticamente do campo <code>source</code>.
+                  </li>
+                  <li>
+                    Os campos <code>vgv</code>, <code>analysisNotes</code>, <code>brokerName</code> e <code>cca</code>{' '}
+                    não são aceitos por este endpoint - são preenchidos internamente pela equipe durante a análise e
+                    atribuição do lead.
+                  </li>
                 </ul>
               }
               type="info"
@@ -519,6 +597,11 @@ const Integration: React.FC = () => {
                   adId: '2. Ad ID',
                   adName: '2. Ad name',
                   formId: '2. Form ID',
+                  city: '2. Field data: City',
+                  birthDate: '2. Field data: Date of birth',
+                  monthlyIncome: '2. Field data: Income',
+                  employmentType: '2. Field data: Employment type',
+                  gender: '2. Field data: Gender',
                 },
                 null,
                 2
