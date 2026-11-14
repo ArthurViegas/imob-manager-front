@@ -1918,8 +1918,10 @@ if (string.IsNullOrWhiteSpace(connectionString))
 - **`develop`** (Both repositories): Active development branch
   - Backend: `https://github.com/ArthurViegas/imob-manager/tree/develop`
   - Frontend: `https://github.com/ArthurViegas/imob-manager-front/tree/develop`
-  - **Always work on `develop` branch for new features**
-  - Merged to `master`/`main` when ready for production
+  - **`develop` is also the NonProd branch/environment** for both repositories.
+  - Render (backend) and Vercel (frontend) NonProd deployments follow `origin/develop`.
+  - **Always work on `develop` branch for new features and NonProd validation.**
+  - Merged to `master`/`main` when ready for production.
 
 ### Development Workflow
 
@@ -1970,7 +1972,7 @@ The production deploy is triggered by merging `develop` into the production bran
 - A published application version is immutable: it identifies one exact release artifact and must never receive additional functional commits. If `develop` contains commits not yet present in production and its declared version is already deployed in production, bump the application version before publishing `develop` to `nonprod`.
 - Before publishing `develop` to `nonprod`, compare `origin/develop` with the production branches (`origin/master` for backend and `origin/main` for frontend). If the declared application version equals the version currently deployed in production but the branch content differs, treat that as a versioning failure and bump both applications first.
 - Backend and frontend release versions must stay aligned for a shared release. Update `imob-manager/imob-manager.csproj` (`<Version>`, `<AssemblyVersion>`, `<FileVersion>`, `<InformationalVersion>`) and `imob-manager-front/package.json` + `package-lock.json` in the same release.
-- `develop` is the integration branch, `nonprod` is the release-candidate branch, and the production branch is the promoted release. Publishing a release candidate to `nonprod` must carry the newly bumped version; promoting the same `nonprod` content to production keeps that same version.
+- `develop` is the integration and NonProd deployment branch. `master` (backend) / `main` (frontend) are the production branches. There is no separate `nonprod` release branch in the deployment flow; NonProd always follows `origin/develop`.
 - Never reuse or overwrite a version that already exists in production. If new work lands on `develop` after a version was deployed, the next `nonprod`/production release must use the next SemVer number.
 - After deployment, verify `/api/auth/health` and the Sidebar report the expected version, and record the version/impact in the release PR and Implementation History. A version change made only after deployment requires a subsequent build/deploy to appear in the running system.
 
@@ -2295,8 +2297,9 @@ CREATE TABLE "IntegrationTokenMetadata" (
 - `AdName` may contain `|| 115` or `|| NomeDaRoleta`; the text after `||` is used as the roulette identifier.
 - Unresolved roulette identifiers (explicit or extracted) fall back to the organization's default roulette; no error is returned and no WhatsApp notification is sent — the mismatch is recorded only in the integration log.
 - The campaign dashboard (`/api/campaigns-dashboard`) aggregates leads by `Campaign > AdSet > Ad` and is ADMIN-only.
+- `ExternalLeadDTO` also accepts optional lead profile/qualification fields — `notes`, `gender`, `birthDate`, `city`, `monthlyIncome`, `employmentType` — mapped onto the same `Lead` columns used by manual creation/edit. An invalid individual value (negative `monthlyIncome`, future `birthDate`, or a string over 500 characters) is dropped/truncated with a logged warning instead of failing the request; the request only fails outright when no usable contact information is present. `city`, `employmentType`, and `gender` use the same closed catalogs as the manual lead form (`CITY_OPTIONS`, `EMPLOYMENT_TYPE_OPTIONS`, `GENDER_OPTIONS` in `leadConstants.ts`) — integrations must send only the canonical codes listed in `EXTERNAL_LEAD_INTEGRATION.md`; out-of-catalog values are stored as received but do not match form options or dashboard groupings. `leadOrigin` is intentionally not accepted here — it stays derived from `source` via `LeadOriginResolver`. `vgv`, `analysisNotes`, `brokerName`, `cca`, `builderName`, and `projectName` are intentionally excluded from this contract: they are internal analysis/assignment/linkage fields with no safe external-write use case (values sent are preserved only in the raw integration log, never written to the `Lead`). (Spec: `specs/active/leads/2026-11-13-external-lead-enrichment-fields.md`)
 
-**Deployment Note**: New `Lead` columns (`AdSetId`, `AdSetName`) are added via the manual SQL script `SQL/20260828_AddAdSetFieldsToLead.sql`.
+**Deployment Note**: New `Lead` columns (`AdSetId`, `AdSetName`) are added via the manual SQL script `SQL/20260828_AddAdSetFieldsToLead.sql`. The lead enrichment fields above reuse pre-existing `Lead` columns — no new migration required.
 
 ---
 

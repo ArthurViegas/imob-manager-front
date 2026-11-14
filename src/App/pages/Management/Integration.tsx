@@ -294,6 +294,48 @@ const Integration: React.FC = () => {
       required: false,
       description: 'Identificador da roleta para distribuição de leads',
     },
+    {
+      key: 'city',
+      name: 'city',
+      type: 'string',
+      required: false,
+      description: 'Cidade do lead. Catálogo fechado - envie apenas um dos valores: ALVORADA, CACHOEIRINHA, CANOAS, ELDORADO_DO_SUL, ESTEIO, GRAVATAI, GUAIBA, NOVA_HARTZ, NOVO_HAMBURGO, POA_ZN, POA_ZS, SAO_LEOPOLDO, SAPUCAIA_DO_SUL, VIAMAO, OUTRAS',
+    },
+    {
+      key: 'birthDate',
+      name: 'birthDate',
+      type: 'string (ISO 8601)',
+      required: false,
+      description: 'Data de nascimento do lead (ex: "1990-05-12"). Não pode ser uma data futura; a idade é derivada deste campo, não existe um campo separado de idade. Valores inválidos são descartados com aviso, sem falhar a requisição.',
+    },
+    {
+      key: 'monthlyIncome',
+      name: 'monthlyIncome',
+      type: 'number',
+      required: false,
+      description: 'Renda mensal do lead em reais (BRL), como número (ex: 6500.00), não como texto formatado. Deve ser maior ou igual a zero; valores negativos são descartados com aviso, sem falhar a requisição.',
+    },
+    {
+      key: 'employmentType',
+      name: 'employmentType',
+      type: 'string',
+      required: false,
+      description: 'Tipo de vínculo empregatício do lead. Catálogo fechado - envie apenas um dos valores: CLT, EMPRESARIO, AUTONOMO_MB, FUNCIONARIO_P, ESTAGIO, MILITAR, RENDA_MISTA, ASSISTIDA, AUTONOMO_IRPF, APOSENTADO_PENSIONISTA',
+    },
+    {
+      key: 'gender',
+      name: 'gender',
+      type: 'string',
+      required: false,
+      description: 'Gênero do lead. Catálogo fechado - envie apenas um dos valores: MASCULINO, FEMININO, CASAL',
+    },
+    {
+      key: 'notes',
+      name: 'notes',
+      type: 'string',
+      required: false,
+      description: 'Observações livres sobre o lead',
+    },
   ]
 
   const columns = [
@@ -429,6 +471,12 @@ const Integration: React.FC = () => {
                       campaignId: 'camp_123',
                       campaignName: 'Campanha de Verão',
                       externalLeadId: 'lead_456',
+                      city: 'CANOAS',
+                      birthDate: '1990-05-12',
+                      monthlyIncome: 6500.0,
+                      employmentType: 'CLT',
+                      gender: 'MASCULINO',
+                      notes: 'Busca apartamento de dois quartos',
                     },
                     null,
                     2
@@ -477,6 +525,27 @@ const Integration: React.FC = () => {
                     Se receber um erro 401 ou 403, verifique o token e seu status. Se ele foi revogado, crie um novo e atualize a integração
                   </li>
                   <li>Todos os campos opcionais podem ser omitidos</li>
+                  <li>
+                    Um valor inválido em um campo de perfil (ex: renda negativa ou data de nascimento no futuro) é
+                    descartado com aviso nos logs - o lead ainda é criado normalmente com os demais dados válidos. A
+                    requisição só falha quando nenhuma informação de contato (nome, e-mail ou telefone) é enviada.
+                  </li>
+                  <li>
+                    Os campos <code>city</code>, <code>employmentType</code> e <code>gender</code> usam catálogos
+                    fechados (mesmos valores do formulário de lead e dos relatórios). Envie apenas os códigos
+                    listados na tabela de campos - valores fora do catálogo são gravados como recebidos, mas não
+                    serão reconhecidos pelos filtros e agrupamentos do sistema.
+                  </li>
+                  <li>
+                    O campo <code>leadOrigin</code> (Origem do Lead) não é aceito neste payload: ele continua sendo
+                    derivado automaticamente do campo <code>source</code>.
+                  </li>
+                  <li>
+                    Os campos <code>vgv</code>, <code>analysisNotes</code>, <code>brokerName</code>, <code>cca</code>,{' '}
+                    <code>builderName</code> e <code>projectName</code> não são aceitos por este endpoint - são
+                    preenchidos internamente pela equipe durante a análise, atribuição e vinculação do lead. Valores
+                    enviados ficam preservados apenas no log bruto da integração, sem efeito no lead.
+                  </li>
                 </ul>
               }
               type="info"
@@ -519,6 +588,11 @@ const Integration: React.FC = () => {
                   adId: '2. Ad ID',
                   adName: '2. Ad name',
                   formId: '2. Form ID',
+                  city: '2. Field data: City',
+                  birthDate: '2. Field data: Date of birth',
+                  monthlyIncome: '2. Field data: Income',
+                  employmentType: '2. Field data: Employment type',
+                  gender: '2. Field data: Gender',
                 },
                 null,
                 2
