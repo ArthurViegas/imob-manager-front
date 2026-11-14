@@ -48,6 +48,7 @@ const getInitials = (name?: string): string => {
 
 interface LocalRouletteState {
   timeout: number
+  requiresAcceptance: boolean
   dispatchWindowEnabled: boolean
   dispatchStartLocalTime: string
   dispatchEndLocalTime: string
@@ -73,6 +74,7 @@ const LeadDistribution: React.FC = () => {
   // Local editing state
   const [localState, setLocalState] = useState<LocalRouletteState>({
     timeout: 15,
+    requiresAcceptance: true,
     dispatchWindowEnabled: true,
     dispatchStartLocalTime: '07:55',
     dispatchEndLocalTime: '20:45',
@@ -149,6 +151,7 @@ const LeadDistribution: React.FC = () => {
           timeout: selectedRoulette.acceptanceTimeoutMinutes,
           // Keep older API responses compatible while all environments are
           // migrating the roulette columns. The intended default is enabled.
+          requiresAcceptance: selectedRoulette.requiresAcceptance ?? true,
           dispatchWindowEnabled: selectedRoulette.dispatchWindowEnabled ?? true,
           dispatchStartLocalTime: selectedRoulette.dispatchStartLocalTime ?? '07:55',
           dispatchEndLocalTime: selectedRoulette.dispatchEndLocalTime ?? '20:45',
@@ -228,6 +231,7 @@ const LeadDistribution: React.FC = () => {
     try {
       const config: LeadRouletteConfigurationRequest = {
         acceptanceTimeoutMinutes: localState.timeout,
+        requiresAcceptance: localState.requiresAcceptance,
         participantIds: Array.from(localState.selectedBrokerIds),
         dispatchWindowEnabled: localState.dispatchWindowEnabled,
         dispatchStartLocalTime: localState.dispatchStartLocalTime,
@@ -524,7 +528,7 @@ const LeadDistribution: React.FC = () => {
                       display: 'block',
                     }}
                   >
-                    {roulette.activeParticipantCount} ativo{roulette.activeParticipantCount !== 1 ? 's' : ''} • {roulette.acceptanceTimeoutMinutes}min
+                    {roulette.activeParticipantCount} ativo{roulette.activeParticipantCount !== 1 ? 's' : ''} • {roulette.requiresAcceptance === false ? 'Sem aceite' : `${roulette.acceptanceTimeoutMinutes}min`}
                   </Typography.Text>
                   <Typography.Text
                     code
@@ -624,6 +628,18 @@ const LeadDistribution: React.FC = () => {
 
                   <Form layout="inline" requiredMark={false} disabled={!canEditConfiguration}>
                   <Form.Item
+                    label="Exige aceite do corretor"
+                    style={{ marginBottom: 0 }}
+                  >
+                    <Switch
+                      checked={localState.requiresAcceptance}
+                      onChange={(checked) => {
+                        setLocalState(prev => ({ ...prev, requiresAcceptance: checked }))
+                        setIsDirty(true)
+                      }}
+                    />
+                  </Form.Item>
+                  <Form.Item
                     label="Tempo de Aceite"
                     style={{ marginBottom: 0 }}
                   >
@@ -635,9 +651,15 @@ const LeadDistribution: React.FC = () => {
                       addonAfter="min"
                       style={{ width: 120 }}
                       size="small"
+                      disabled={!localState.requiresAcceptance}
                     />
                   </Form.Item>
                   </Form>
+                  {!localState.requiresAcceptance && (
+                    <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 11 }}>
+                      Leads distribuídos por esta roleta entram direto como aceitos para o corretor — sem timer e sem etapa de aceite. Ideal para roletas com um único corretor dedicado.
+                    </Typography.Text>
+                  )}
                   <div style={{ marginTop: 16, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-end' }}>
                     <Form.Item label="Janela de disparo ativa" style={{ marginBottom: 0 }}>
                       <Switch
@@ -709,7 +731,7 @@ const LeadDistribution: React.FC = () => {
             />
             <DashboardMetricCard
               title="Timeout"
-              value={`${localState.timeout} min`}
+              value={localState.requiresAcceptance ? `${localState.timeout} min` : 'Sem aceite'}
               icon={<Clock size={20} weight="regular" />}
               color={token.colorWarning}
             />

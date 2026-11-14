@@ -4,6 +4,7 @@ export interface LeadRoulette {
   identifier: string
   isDefault: boolean
   acceptanceTimeoutMinutes: number
+  requiresAcceptance: boolean
   dispatchWindowEnabled: boolean
   dispatchStartLocalTime: string
   dispatchEndLocalTime: string

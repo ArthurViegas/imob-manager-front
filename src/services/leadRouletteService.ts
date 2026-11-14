@@ -3,6 +3,7 @@ import type { LeadRoulette, LeadRouletteParticipantRow } from '../types/leadDist
 
 const normalizeLeadRoulette = (roulette: LeadRoulette): LeadRoulette => ({
   ...roulette,
+  requiresAcceptance: roulette.requiresAcceptance ?? true,
   dispatchWindowEnabled: roulette.dispatchWindowEnabled ?? true,
   dispatchStartLocalTime: roulette.dispatchStartLocalTime ?? '07:55',
   dispatchEndLocalTime: roulette.dispatchEndLocalTime ?? '20:45',
@@ -30,6 +31,7 @@ export const deleteLeadRoulette = async (id: string): Promise<void> => {
 
 export interface LeadRouletteConfigurationRequest {
   acceptanceTimeoutMinutes: number
+  requiresAcceptance: boolean
   participantIds: string[]
   dispatchWindowEnabled: boolean
   dispatchStartLocalTime: string
