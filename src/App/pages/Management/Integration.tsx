@@ -336,20 +336,6 @@ const Integration: React.FC = () => {
       required: false,
       description: 'Observações livres sobre o lead',
     },
-    {
-      key: 'builderName',
-      name: 'builderName',
-      type: 'string',
-      required: false,
-      description: 'Nome da construtora/incorporadora de interesse do lead',
-    },
-    {
-      key: 'projectName',
-      name: 'projectName',
-      type: 'string',
-      required: false,
-      description: 'Nome do empreendimento/imóvel de interesse do lead',
-    },
   ]
 
   const columns = [
@@ -491,8 +477,6 @@ const Integration: React.FC = () => {
                       employmentType: 'CLT',
                       gender: 'MASCULINO',
                       notes: 'Busca apartamento de dois quartos',
-                      builderName: 'Construtora Exemplo',
-                      projectName: 'Residencial Jardim',
                     },
                     null,
                     2
@@ -557,9 +541,10 @@ const Integration: React.FC = () => {
                     derivado automaticamente do campo <code>source</code>.
                   </li>
                   <li>
-                    Os campos <code>vgv</code>, <code>analysisNotes</code>, <code>brokerName</code> e <code>cca</code>{' '}
-                    não são aceitos por este endpoint - são preenchidos internamente pela equipe durante a análise e
-                    atribuição do lead.
+                    Os campos <code>vgv</code>, <code>analysisNotes</code>, <code>brokerName</code>, <code>cca</code>,{' '}
+                    <code>builderName</code> e <code>projectName</code> não são aceitos por este endpoint - são
+                    preenchidos internamente pela equipe durante a análise, atribuição e vinculação do lead. Valores
+                    enviados ficam preservados apenas no log bruto da integração, sem efeito no lead.
                   </li>
                 </ul>
               }
