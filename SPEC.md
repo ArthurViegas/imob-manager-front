@@ -1199,6 +1199,7 @@ public enum PipelineType
 - OrganizationId: Organization scope
 - IsDefault: Boolean - one per organization
 - AcceptanceTimeoutMinutes: Integer - timeout for lead acceptance (default 15)
+- RequiresAcceptance: Boolean (default `true`) — when `false`, leads distributed through this roulette skip the accept/reject step entirely: `AssignLeadToNextBrokerAsync` creates the `LeadAssignment` already `Accepted` (no `Pending`, no `ExpiresAt`/`TimerStartsAt`, no timeout), sets `Lead.Status = Accepted` + `AcceptedAt`, and notifies via `QueueDirectIntegrationLeadNotification` instead of the acceptance-request notification. Intended for single-dedicated-broker roulettes. Configurable via `PUT /api/lead-roulettes/{id}/configuration` (`requiresAcceptance`, admin-managed — brokers cannot toggle it, same as the dispatch window) and surfaced in `LeadDistribution.tsx` as an "Exige aceite do corretor" switch that disables the timeout input when off.
 - CreatedAt, UpdatedAt: Audit timestamps
 
 **Database Constraints**:
