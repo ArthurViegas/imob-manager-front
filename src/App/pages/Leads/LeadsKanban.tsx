@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useRef } from 'react'
+import React, { useEffect, useState, useMemo, useRef, useDeferredValue } from 'react'
 import dayjs, { type Dayjs } from 'dayjs'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useDndContext, useSensor, useSensors } from '@dnd-kit/core'
 import { Input, Select, Button, Modal, Spin, theme, Segmented, DatePicker, Dropdown, Tooltip, type MenuProps } from 'antd'
@@ -105,6 +105,9 @@ const LeadsKanban: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('')
   const [originFilter, setOriginFilter] = useState<string | null>(null)
   const [brokerFilter, setBrokerFilter] = useState<string | null>(null)
+  // Keep the Select responsive while the board applies a potentially large
+  // filter change (clearing the broker can add every lead back to the board).
+  const deferredBrokerFilter = useDeferredValue(brokerFilter)
   const [entryPeriod, setEntryPeriod] = useState<EntryPeriodFilter | undefined>()
   const [brokers, setBrokers] = useState<User[]>([])
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
@@ -309,11 +312,11 @@ const LeadsKanban: React.FC = () => {
 
       if (originFilter !== null && (lead.leadOrigin ?? null) !== originFilter) return false
 
-      if (brokerFilter !== null && lead.assignedBrokerId !== brokerFilter) return false
+      if (deferredBrokerFilter !== null && lead.assignedBrokerId !== deferredBrokerFilter) return false
 
       return true
     })
-  }, [leads, searchTerm, originFilter, brokerFilter])
+  }, [leads, searchTerm, originFilter, deferredBrokerFilter])
 
   const handleAcceptLead = (lead: Lead) => {
     ui.confirm({
