@@ -486,11 +486,6 @@ const LeadsKanban: React.FC = () => {
   }
 
   const handleResponseFilterChange = (stageId: string, value: ResponseFilter) => {
-    if (value === 'expired' && isAdminEquivalent && !brokerFilter) {
-      ui.warning('Selecione um corretor antes de consultar os leads expirados.')
-      return
-    }
-
     setResponseFilters((previous) => ({ ...previous, [stageId]: value }))
 
     if (value === 'expired') {
