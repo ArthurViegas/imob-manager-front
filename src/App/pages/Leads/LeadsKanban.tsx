@@ -204,9 +204,19 @@ const LeadsKanban: React.FC = () => {
     )
     setEntryPeriod(stored?.entryPeriod)
     const restoredResponseFilters = stored?.responseFilters ?? {}
+    const restoredBrokerFilter = isRegionalMaster
+      ? null
+      : stored && 'brokerFilter' in stored
+        ? (stored.brokerFilter ?? null)
+        : isAdminEquivalent
+          ? user.id
+          : null
     setResponseFilters(
       Object.fromEntries(
-        Object.entries(restoredResponseFilters).filter(([, value]) => value !== 'expired'),
+        Object.entries(restoredResponseFilters).filter(
+          ([, value]) =>
+            value !== 'expired' || (isAdminEquivalent && restoredBrokerFilter !== null),
+        ),
       ),
     )
     setVisitFilter(stored?.visitFilter ?? 'all')
@@ -503,7 +513,7 @@ const LeadsKanban: React.FC = () => {
       void loadLeads(period)
       if (responseFilters[stages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id ?? ''] === 'expired') {
         setExpiredPage(1)
-        void loadExpiredLeads(period, 1)
+        void loadExpiredLeads(period, 1, brokerFilter)
       }
       return
     }
@@ -512,7 +522,7 @@ const LeadsKanban: React.FC = () => {
     void loadLeads({})
     if (responseFilters[stages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id ?? ''] === 'expired') {
       setExpiredPage(1)
-      void loadExpiredLeads({}, 1)
+      void loadExpiredLeads({}, 1, brokerFilter)
     }
   }
 
@@ -521,6 +531,12 @@ const LeadsKanban: React.FC = () => {
     setOriginFilter(null)
     setBrokerFilter(null)
     setEntryPeriod(undefined)
+    const entryStageId = stages.find(
+      (stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry,
+    )?.id
+    if (entryStageId) {
+      setResponseFilters((previous) => ({ ...previous, [entryStageId]: 'all' }))
+    }
     setExpiredLeads([])
     setExpiredTotal(0)
     setExpiredPage(1)
@@ -1465,6 +1481,7 @@ const LeadsKanban: React.FC = () => {
                       if (nextBrokerId) {
                         void loadExpiredLeads(entryPeriod, 1, nextBrokerId)
                       } else {
+                        setResponseFilters((previous) => ({ ...previous, [entryStageId]: 'all' }))
                         setExpiredLeads([])
                         setExpiredTotal(0)
                       }
@@ -1562,7 +1579,8 @@ const LeadsKanban: React.FC = () => {
                   : undefined
               }
               showExpiredFilter={
-                user?.profileType === ProfileType.BROKER &&
+                (user?.profileType === ProfileType.BROKER ||
+                  (isAdminEquivalent && brokerFilter !== null)) &&
                 stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
               }
               expiredLoading={expiredLoading}
