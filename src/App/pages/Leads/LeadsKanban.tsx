@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useMemo, useRef } from 'react'
+import React, { useEffect, useState, useMemo, useRef, useDeferredValue } from 'react'
 import dayjs, { type Dayjs } from 'dayjs'
-import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
+import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useDndContext, useSensor, useSensors } from '@dnd-kit/core'
 import { Input, Select, Button, Modal, Spin, theme, Segmented, DatePicker, Dropdown, Tooltip, type MenuProps } from 'antd'
 import { MagnifyingGlass, Funnel, Plus, Tag as TagIcon, DotsThreeVertical } from '@phosphor-icons/react'
 import { Lead, LeadStatus, canViewLeadContact, type LeadResponseStatus } from '../../../types/lead'
@@ -56,6 +56,36 @@ type PersistedLeadKanbanFilters = {
 const getLeadKanbanFiltersKey = (organizationId: string, userId: string) =>
   `imob-manager:leads-kanban-filters:${organizationId}:${userId}`
 
+interface ActiveLeadOverlayProps {
+  leads: Lead[]
+  onEdit: (lead: Lead) => void
+  onGenerateSale: (lead: Lead) => void
+  generatingSaleId: string | null
+}
+
+const ActiveLeadOverlay: React.FC<ActiveLeadOverlayProps> = ({
+  leads,
+  onEdit,
+  onGenerateSale,
+  generatingSaleId,
+}) => {
+  const { active } = useDndContext()
+  const activeLead = active ? leads.find((lead) => lead.id === active.id) : undefined
+
+  return (
+    <DragOverlay>
+      {activeLead ? (
+        <LeadCard
+          lead={activeLead}
+          onEdit={onEdit}
+          onGenerateSale={onGenerateSale}
+          generatingSaleId={generatingSaleId}
+        />
+      ) : null}
+    </DragOverlay>
+  )
+}
+
 const LeadsKanban: React.FC = () => {
   const ui = useUiFeedback()
   const { user, tenant } = useAuth()
@@ -75,9 +105,11 @@ const LeadsKanban: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('')
   const [originFilter, setOriginFilter] = useState<string | null>(null)
   const [brokerFilter, setBrokerFilter] = useState<string | null>(null)
+  // Keep the Select responsive while the board applies a potentially large
+  // filter change (clearing the broker can add every lead back to the board).
+  const deferredBrokerFilter = useDeferredValue(brokerFilter)
   const [entryPeriod, setEntryPeriod] = useState<EntryPeriodFilter | undefined>()
   const [brokers, setBrokers] = useState<User[]>([])
-  const [activeId, setActiveId] = useState<string | null>(null)
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
   const [editModalOpen, setEditModalOpen] = useState(false)
@@ -156,7 +188,6 @@ const LeadsKanban: React.FC = () => {
 
   const POLL_INTERVAL_MS = 10000
   const isDraggingRef = useRef(false)
-  isDraggingRef.current = !!activeId
   const leadsRef = useRef<Lead[]>(leads)
   leadsRef.current = leads
   const entryPeriodRef = useRef<EntryPeriodFilter | undefined>(entryPeriod)
@@ -204,9 +235,19 @@ const LeadsKanban: React.FC = () => {
     )
     setEntryPeriod(stored?.entryPeriod)
     const restoredResponseFilters = stored?.responseFilters ?? {}
+    const restoredBrokerFilter = isRegionalMaster
+      ? null
+      : stored && 'brokerFilter' in stored
+        ? (stored.brokerFilter ?? null)
+        : isAdminEquivalent
+          ? user.id
+          : null
     setResponseFilters(
       Object.fromEntries(
-        Object.entries(restoredResponseFilters).filter(([, value]) => value !== 'expired'),
+        Object.entries(restoredResponseFilters).filter(
+          ([, value]) =>
+            value !== 'expired' || (isAdminEquivalent && restoredBrokerFilter !== null),
+        ),
       ),
     )
     setVisitFilter(stored?.visitFilter ?? 'all')
@@ -271,11 +312,11 @@ const LeadsKanban: React.FC = () => {
 
       if (originFilter !== null && (lead.leadOrigin ?? null) !== originFilter) return false
 
-      if (brokerFilter !== null && lead.assignedBrokerId !== brokerFilter) return false
+      if (deferredBrokerFilter !== null && lead.assignedBrokerId !== deferredBrokerFilter) return false
 
       return true
     })
-  }, [leads, searchTerm, originFilter, brokerFilter])
+  }, [leads, searchTerm, originFilter, deferredBrokerFilter])
 
   const handleAcceptLead = (lead: Lead) => {
     ui.confirm({
@@ -366,24 +407,14 @@ const LeadsKanban: React.FC = () => {
     grouped[orphanStage.id] = []
 
     const stageMap = new Map(stages.map(s => [s.id, s]))
-    const debugInfo: Record<string, number> = {}
-
     filteredLeads.forEach((lead) => {
       if (grouped[lead.pipelineStageId]) {
         grouped[lead.pipelineStageId].push(lead)
-        debugInfo[lead.pipelineStageId] = (debugInfo[lead.pipelineStageId] || 0) + 1
       } else {
         // Lead belongs to a stage that was deleted/renamed or not loaded
         grouped[orphanStage.id].push(lead)
-        debugInfo['__orphan__'] = (debugInfo['__orphan__'] || 0) + 1
-        console.warn(`[LeadsKanban] Lead ${lead.id} (${lead.name}) has unknown stage: ${lead.pipelineStageId}`)
       }
     })
-
-    // Log debug info
-    console.log('[LeadsKanban] Leads by stage:', debugInfo)
-    console.log('[LeadsKanban] Available stages:', stages.map(s => ({ id: s.id, name: s.name })))
-    console.log('[LeadsKanban] Filtered leads:', filteredLeads.map(l => ({ id: l.id, name: l.name, stageId: l.pipelineStageId, stageName: l.pipelineStageName })))
 
     // Order every column by stage-entry recency: the last lead to enter a
     // stage stays on top. In the LEAD_ACCEPTED stage this equals the order of
@@ -503,7 +534,7 @@ const LeadsKanban: React.FC = () => {
       void loadLeads(period)
       if (responseFilters[stages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id ?? ''] === 'expired') {
         setExpiredPage(1)
-        void loadExpiredLeads(period, 1)
+        void loadExpiredLeads(period, 1, brokerFilter)
       }
       return
     }
@@ -512,7 +543,7 @@ const LeadsKanban: React.FC = () => {
     void loadLeads({})
     if (responseFilters[stages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id ?? ''] === 'expired') {
       setExpiredPage(1)
-      void loadExpiredLeads({}, 1)
+      void loadExpiredLeads({}, 1, brokerFilter)
     }
   }
 
@@ -521,6 +552,12 @@ const LeadsKanban: React.FC = () => {
     setOriginFilter(null)
     setBrokerFilter(null)
     setEntryPeriod(undefined)
+    const entryStageId = stages.find(
+      (stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry,
+    )?.id
+    if (entryStageId) {
+      setResponseFilters((previous) => ({ ...previous, [entryStageId]: 'all' }))
+    }
     setExpiredLeads([])
     setExpiredTotal(0)
     setExpiredPage(1)
@@ -679,13 +716,15 @@ const LeadsKanban: React.FC = () => {
     return true
   }
 
-  const handleDragStart = (event: DragStartEvent) => {
-    setActiveId(event.active.id as string)
+  const handleDragStart = (_event: DragStartEvent) => {
+    // Keep drag state out of the board component. The overlay subscribes to
+    // dnd-kit directly, so starting a drag does not rerender every card.
+    isDraggingRef.current = true
   }
 
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event
-    setActiveId(null)
+    isDraggingRef.current = false
 
     if (!over) return
 
@@ -1245,8 +1284,6 @@ const LeadsKanban: React.FC = () => {
     return broker?.name
   }
 
-  const activeLead = leads.find((l) => l.id === activeId)
-
   const handleOpenCreateStage = () => {
     setEditingStage(null)
     setStageModalOpen(true)
@@ -1465,6 +1502,7 @@ const LeadsKanban: React.FC = () => {
                       if (nextBrokerId) {
                         void loadExpiredLeads(entryPeriod, 1, nextBrokerId)
                       } else {
+                        setResponseFilters((previous) => ({ ...previous, [entryStageId]: 'all' }))
                         setExpiredLeads([])
                         setExpiredTotal(0)
                       }
@@ -1521,6 +1559,9 @@ const LeadsKanban: React.FC = () => {
           collisionDetection={closestCorners}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
+          onDragCancel={() => {
+            isDraggingRef.current = false
+          }}
         >
           {stages.map((stage, index) => (
             <KanbanColumn
@@ -1562,7 +1603,8 @@ const LeadsKanban: React.FC = () => {
                   : undefined
               }
               showExpiredFilter={
-                user?.profileType === ProfileType.BROKER &&
+                (user?.profileType === ProfileType.BROKER ||
+                  (isAdminEquivalent && brokerFilter !== null)) &&
                 stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
               }
               expiredLoading={expiredLoading}
@@ -1641,16 +1683,12 @@ const LeadsKanban: React.FC = () => {
             />
           )}
 
-          <DragOverlay>
-            {activeId && activeLead ? (
-              <LeadCard
-                lead={activeLead}
-                onEdit={handleEdit}
-                onGenerateSale={handleGenerateSale}
-                generatingSaleId={generatingSaleCardId}
-              />
-            ) : null}
-          </DragOverlay>
+          <ActiveLeadOverlay
+            leads={leads}
+            onEdit={handleEdit}
+            onGenerateSale={handleGenerateSale}
+            generatingSaleId={generatingSaleCardId}
+          />
         </DndContext>
       </div>
 
