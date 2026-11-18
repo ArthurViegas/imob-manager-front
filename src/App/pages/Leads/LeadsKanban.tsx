@@ -1600,7 +1600,8 @@ const LeadsKanban: React.FC = () => {
                   : undefined
               }
               showExpiredFilter={
-                (user?.profileType === ProfileType.BROKER || isAdminEquivalent) &&
+                (user?.profileType === ProfileType.BROKER ||
+                  (isAdminEquivalent && brokerFilter !== null)) &&
                 stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
               }
               expiredLoading={expiredLoading}
