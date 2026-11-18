@@ -155,7 +155,6 @@ const ManagementDashboard: React.FC = () => {
         <DashboardMetricCard
           title="Leads Recebidos"
           value={kpis?.leadsReceivedThisMonth ?? kpis?.leadsThisMonth ?? 0}
-          subtitle="Mês Atual"
           secondaryMetric={`${kpis?.leadsReceivedToday ?? kpis?.leadsToday ?? 0} hoje`}
           icon={<UsersThree size={18} weight="bold" />}
           color="#60A5FA"
@@ -164,7 +163,6 @@ const ManagementDashboard: React.FC = () => {
         <DashboardMetricCard
           title="Leads Aceitos"
           value={kpis?.leadsAccepted ?? 0}
-          subtitle="Mês Atual"
           icon={<Target size={18} weight="bold" />}
           color="#4ADE80"
           loading={loading}
@@ -172,7 +170,6 @@ const ManagementDashboard: React.FC = () => {
         <DashboardMetricCard
           title="Leads Expirados"
           value={kpis?.leadsExpired ?? 0}
-          subtitle="Mês Atual"
           icon={<ClockCounterClockwise size={18} weight="bold" />}
           color="#F59E0B"
           loading={loading}
@@ -180,7 +177,6 @@ const ManagementDashboard: React.FC = () => {
         <DashboardMetricCard
           title="Leads Pendentes"
           value={kpis?.leadsPending ?? 0}
-          subtitle="Mês Atual"
           icon={<ClockCounterClockwise size={18} weight="bold" />}
           color="#A78BFA"
           loading={loading}
@@ -188,7 +184,6 @@ const ManagementDashboard: React.FC = () => {
         <DashboardMetricCard
           title="Vendas"
           value={kpis?.salesThisMonth ?? 0}
-          subtitle="Mês Atual"
           icon={<Handshake size={18} weight="bold" />}
           color="#FF7A18"
           loading={loading}
@@ -196,7 +191,6 @@ const ManagementDashboard: React.FC = () => {
         <DashboardMetricCard
           title="VGV"
           value={kpis ? formatBRL(kpis.vgvThisMonth) : formatBRL(0)}
-          subtitle="Mês Atual"
           icon={<CurrencyDollar size={18} weight="bold" />}
           color="#C084FC"
           loading={loading}

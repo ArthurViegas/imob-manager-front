@@ -161,7 +161,6 @@ const BrokerDashboardV1: React.FC = () => {
         <DashboardMetricCard
           title="Leads Recebidos"
           value={kpis?.leadsReceivedThisMonth ?? 0}
-          subtitle="Mês Atual"
           secondaryMetric={`${kpis?.leadsReceivedToday ?? 0} hoje`}
           icon={<UsersThree size={18} weight="bold" />}
           color="#60A5FA"
@@ -170,7 +169,6 @@ const BrokerDashboardV1: React.FC = () => {
         <DashboardMetricCard
           title="Leads Aceitos"
           value={kpis?.leadsAccepted ?? 0}
-          subtitle="Mês Atual"
           secondaryMetric={kpis ? formatPercent(kpis.acceptanceRate, 1) : '0%'}
           icon={<Target size={18} weight="bold" />}
           color="#4ADE80"
@@ -179,7 +177,6 @@ const BrokerDashboardV1: React.FC = () => {
         <DashboardMetricCard
           title="Leads Expirados"
           value={kpis?.leadsExpired ?? 0}
-          subtitle="Mês Atual"
           icon={<ClockCounterClockwise size={18} weight="bold" />}
           color="#F59E0B"
           loading={loading}
@@ -187,7 +184,6 @@ const BrokerDashboardV1: React.FC = () => {
         <DashboardMetricCard
           title="Leads Pendentes"
           value={kpis?.leadsPending ?? 0}
-          subtitle="Mês Atual"
           icon={<ClockCounterClockwise size={18} weight="bold" />}
           color="#A78BFA"
           loading={loading}
@@ -195,7 +191,7 @@ const BrokerDashboardV1: React.FC = () => {
         <DashboardMetricCard
           title="Vendas"
           value={kpis?.salesThisMonth ?? 0}
-          subtitle={kpis && kpis.monthlyGoalPercentage > 0 ? `${formatPercent(kpis.monthlyGoalPercentage, 1)} da meta` : 'Mês Atual'}
+          subtitle={kpis && kpis.monthlyGoalPercentage > 0 ? `${formatPercent(kpis.monthlyGoalPercentage, 1)} da meta` : undefined}
           icon={<Handshake size={18} weight="bold" />}
           color="#FF7A18"
           loading={loading}
