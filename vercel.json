@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/relatorio/canoas",
+      "destination": "/relatorio-canoas.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
