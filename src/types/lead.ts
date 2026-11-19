@@ -68,6 +68,7 @@ export interface Lead {
   gender?: string
   birthDate?: string
   city?: string
+  hasDependents?: boolean | null
   // Financial Information
   monthlyIncome?: number
   employmentType?: string

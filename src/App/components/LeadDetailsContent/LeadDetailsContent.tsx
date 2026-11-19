@@ -126,10 +126,15 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
           </Col>
         </Row>
         <Row gutter={16} style={{ marginTop: '16px' }}>
-          <Col xs={24} md={12}>
+          <Col xs={24} md={8}>
+            <Field label="Possui dependentes">
+              {lead.hasDependents == null ? '-' : lead.hasDependents ? 'Sim' : 'Não'}
+            </Field>
+          </Col>
+          <Col xs={24} md={8}>
             <Field label="Renda mensal">{lead.monthlyIncome != null ? formatBRL(lead.monthlyIncome) : '-'}</Field>
           </Col>
-          <Col xs={24} md={12}>
+          <Col xs={24} md={8}>
             <Field label="Tipo de Emprego">{getLabelFromValue(EMPLOYMENT_TYPE_OPTIONS, lead.employmentType)}</Field>
           </Col>
         </Row>

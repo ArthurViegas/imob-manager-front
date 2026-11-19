@@ -95,6 +95,7 @@ export interface CreateLeadPayload {
   gender?: string
   birthDate?: string | null
   city?: string
+  hasDependents?: boolean | null
   monthlyIncome?: number | null
   employmentType?: string
   analysisStatus?: string
@@ -230,6 +231,7 @@ export interface UpdateLeadAnalysisDTO {
   gender?: string
   birthDate?: string | null
   city?: string
+  hasDependents?: boolean | null
   monthlyIncome?: number | null
   employmentType?: string
   leadOrigin?: number

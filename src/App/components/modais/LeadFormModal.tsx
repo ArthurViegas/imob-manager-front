@@ -97,6 +97,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
       gender: initialValues.gender,
       birthDate: initialValues.birthDate ? dayjs(initialValues.birthDate) : undefined,
       city: initialValues.city,
+      hasDependents: initialValues.hasDependents,
       monthlyIncome: initialValues.monthlyIncome,
       employmentType: initialValues.employmentType,
       leadOrigin: initialValues.leadOrigin,
@@ -131,6 +132,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
         gender: initialValues.gender,
         birthDate: initialValues.birthDate ? dayjs(initialValues.birthDate) : undefined,
         city: initialValues.city,
+        hasDependents: initialValues.hasDependents,
         monthlyIncome: initialValues.monthlyIncome,
         employmentType: initialValues.employmentType,
         leadOrigin: initialValues.leadOrigin,
@@ -303,6 +305,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
           gender: values.gender,
           birthDate: values.birthDate ? values.birthDate.toISOString() : undefined,
           city: values.city,
+          hasDependents: values.hasDependents,
           monthlyIncome: values.monthlyIncome,
           employmentType: values.employmentType,
           vgv: values.vgv ? values.vgv.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : undefined,
@@ -341,6 +344,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
         gender: values.gender,
         birthDate: values.birthDate ? values.birthDate.toISOString() : undefined,
         city: values.city,
+        hasDependents: values.hasDependents,
         monthlyIncome: values.monthlyIncome,
         employmentType: values.employmentType,
         leadOrigin: values.leadOrigin,
@@ -548,7 +552,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
           </Row>
 
           <Row gutter={16}>
-            <Col xs={24} md={12}>
+            <Col xs={24} md={8}>
               <Form.Item name="birthDate" label="Data de nascimento" style={{ marginBottom: 0 }} rules={analysisRequiredRules('Data de nascimento é obrigatória')}>
                 <DatePicker
                   format="DD/MM/YYYY"
@@ -559,7 +563,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
                 />
               </Form.Item>
             </Col>
-            <Col xs={24} md={12}>
+            <Col xs={24} md={8}>
               <Form.Item name="city" label="Cidade" rules={analysisRequiredRules('Cidade é obrigatória')}>
                 <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
                   {CITY_OPTIONS.map((option) => (
@@ -567,6 +571,14 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
                       {option.label}
                     </Select.Option>
                   ))}
+                </Select>
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item name="hasDependents" label="Possui dependentes">
+                <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
+                  <Select.Option value={true}>Sim</Select.Option>
+                  <Select.Option value={false}>Não</Select.Option>
                 </Select>
               </Form.Item>
             </Col>
