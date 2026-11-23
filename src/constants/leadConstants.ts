@@ -34,6 +34,7 @@ export const EMPLOYMENT_TYPE_OPTIONS = [
   { value: 'ASSISTIDA', label: 'Assistida' },
   { value: 'AUTONOMO_IRPF', label: 'Autônomo IRPF' },
   { value: 'APOSENTADO_PENSIONISTA', label: 'Aposentado - Pensionista' },
+  { value: 'MOTORISTA_APLICATIVO', label: 'Motorista de aplicativo' },
 ]
 
 // Single source of truth for "Origem do Lead": used by the pipeline/management
@@ -98,6 +99,7 @@ export const CCA_OPTIONS = [
   { value: 'EVERTON', label: 'Everton' },
   { value: 'PRIORIZA', label: 'Prioriza' },
   { value: 'REALIZAR', label: 'Realizar' },
+  { value: 'EVELYN', label: 'Evelyn' },
   { value: 'CENTRO', label: 'Centro' },
   { value: 'CASA_NOVA', label: 'Casa Nova' },
   { value: 'CONSTRUTORA', label: 'Construtora' },

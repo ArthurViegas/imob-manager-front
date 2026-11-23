@@ -320,7 +320,7 @@ const Integration: React.FC = () => {
       name: 'employmentType',
       type: 'string',
       required: false,
-      description: 'Tipo de vínculo empregatício do lead. Catálogo fechado - envie apenas um dos valores: CLT, EMPRESARIO, AUTONOMO_MB, FUNCIONARIO_P, ESTAGIO, MILITAR, RENDA_MISTA, ASSISTIDA, AUTONOMO_IRPF, APOSENTADO_PENSIONISTA',
+      description: 'Tipo de vínculo empregatício do lead. Catálogo fechado - envie apenas um dos valores: CLT, EMPRESARIO, AUTONOMO_MB, FUNCIONARIO_P, ESTAGIO, MILITAR, RENDA_MISTA, ASSISTIDA, AUTONOMO_IRPF, APOSENTADO_PENSIONISTA, MOTORISTA_APLICATIVO',
     },
     {
       key: 'gender',
