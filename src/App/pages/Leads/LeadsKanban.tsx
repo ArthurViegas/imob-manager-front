@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useRef, useDeferredValue } from 'react'
+import React, { useCallback, useEffect, useState, useMemo, useRef, useDeferredValue } from 'react'
 import dayjs, { type Dayjs } from 'dayjs'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useDndContext, useSensor, useSensors } from '@dnd-kit/core'
 import { Input, Select, Button, Modal, Spin, theme, Segmented, DatePicker, Dropdown, Tooltip, type MenuProps } from 'antd'
@@ -57,6 +57,27 @@ type PersistedLeadKanbanFilters = {
 
 const getLeadKanbanFiltersKey = (organizationId: string, userId: string) =>
   `imob-manager:leads-kanban-filters:${organizationId}:${userId}`
+
+// Shared empty list so `leads={leadsByStage[id] ?? EMPTY_LEADS}` keeps a stable
+// reference and memoized columns don't re-render over a fresh [] literal.
+const EMPTY_LEADS: Lead[] = []
+
+// Reuses previous lead object references when the fetched payload is
+// identical, so memoized cards/columns skip re-rendering on poll refreshes.
+// When nothing changed, returns the same array reference and React bails out.
+const mergeLeadsPreservingRefs = (previous: Lead[], next: Lead[]): Lead[] => {
+  const previousById = new Map(previous.map((lead) => [lead.id, lead]))
+  let changed = next.length !== previous.length
+  const merged = next.map((lead) => {
+    const existing = previousById.get(lead.id)
+    if (existing && JSON.stringify(existing) === JSON.stringify(lead)) {
+      return existing
+    }
+    changed = true
+    return lead
+  })
+  return changed ? merged : previous
+}
 
 interface ActiveLeadOverlayProps {
   leads: Lead[]
@@ -326,7 +347,78 @@ const LeadsKanban: React.FC = () => {
     })
   }, [leads, searchTerm, originFilter, deferredBrokerFilter])
 
-  const handleAcceptLead = (lead: Lead) => {
+  const loadLeads = useCallback(async (period: EntryPeriodFilter | undefined = entryPeriod) => {
+    setLoading(true)
+    try {
+      const data = await getLeads(period)
+      setLeads((previous) => mergeLeadsPreservingRefs(previous, data))
+    } catch (error) {
+      ui.error('Erro ao carregar leads')
+    } finally {
+      setLoading(false)
+    }
+  }, [entryPeriod, ui])
+
+  const loadExpiredLeads = useCallback(async (
+    period: EntryPeriodFilter | undefined = entryPeriod,
+    page = expiredPage,
+    selectedBrokerId = brokerFilter,
+  ) => {
+    // Admin-equivalent users must explicitly select a broker before the
+    // expired history is queried. Without that selection, keep it hidden.
+    if (isAdminEquivalent && !selectedBrokerId) {
+      setExpiredLeads([])
+      setExpiredTotal(0)
+      return
+    }
+
+    setExpiredLoading(true)
+    try {
+      const result = await getExpiredLeads(page, 20, period, selectedBrokerId ?? undefined)
+      setExpiredLeads(result.items)
+      setExpiredTotal(result.totalItems)
+    } catch {
+      ui.error('Erro ao carregar leads expirados')
+    } finally {
+      setExpiredLoading(false)
+    }
+  }, [entryPeriod, expiredPage, brokerFilter, isAdminEquivalent, ui])
+
+  const loadLockedLeads = useCallback(async (
+    period: EntryPeriodFilter | undefined = entryPeriod,
+    page = lockedPage,
+    selectedBrokerId = brokerFilter,
+  ) => {
+    if (isAdminEquivalent && !selectedBrokerId) {
+      setLockedLeads([])
+      setLockedTotal(0)
+      return
+    }
+    setLockedLoading(true)
+    try {
+      const result = await getLockedLeads(page, 20, period, selectedBrokerId ?? undefined)
+      setLockedLeads(result.items)
+      setLockedTotal(result.totalItems)
+    } catch {
+      ui.error('Erro ao carregar leads comprados em outro funil')
+    } finally {
+      setLockedLoading(false)
+    }
+  }, [entryPeriod, lockedPage, brokerFilter, isAdminEquivalent, ui])
+
+  const loadStages = useCallback(async () => {
+    setStagesLoading(true)
+    try {
+      const data = await getPipelineStagesByType(PipelineType.Lead)
+      setStages([...data].sort((a, b) => a.order - b.order))
+    } catch (error) {
+      ui.error('Erro ao carregar etapas do funil')
+    } finally {
+      setStagesLoading(false)
+    }
+  }, [ui])
+
+  const handleAcceptLead = useCallback((lead: Lead) => {
     ui.confirm({
       title: 'Confirmar aceite deste lead?',
       content: (
@@ -361,9 +453,9 @@ const LeadsKanban: React.FC = () => {
         }
       },
     })
-  }
+  }, [ui, loadLeads])
 
-  const handleRejectLead = (lead: Lead) => {
+  const handleRejectLead = useCallback((lead: Lead) => {
     ui.confirm({
       title: 'Tem certeza que deseja recusar este lead?',
       content: (
@@ -397,7 +489,7 @@ const LeadsKanban: React.FC = () => {
         }
       },
     })
-  }
+  }, [ui, loadLeads])
 
   const [orphanStage] = useState<PipelineStage>({
     id: '__orphan__',
@@ -477,66 +569,7 @@ const LeadsKanban: React.FC = () => {
     return grouped
   }, [filteredLeads, stages, orphanStage, visitFilter, closingFilter, qualificationFilter, responseFilters])
 
-  const loadLeads = async (period: EntryPeriodFilter | undefined = entryPeriod) => {
-    setLoading(true)
-    try {
-      const data = await getLeads(period)
-      setLeads(data)
-    } catch (error) {
-      ui.error('Erro ao carregar leads')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const loadExpiredLeads = async (
-    period: EntryPeriodFilter | undefined = entryPeriod,
-    page = expiredPage,
-    selectedBrokerId = brokerFilter,
-  ) => {
-    // Admin-equivalent users must explicitly select a broker before the
-    // expired history is queried. Without that selection, keep it hidden.
-    if (isAdminEquivalent && !selectedBrokerId) {
-      setExpiredLeads([])
-      setExpiredTotal(0)
-      return
-    }
-
-    setExpiredLoading(true)
-    try {
-      const result = await getExpiredLeads(page, 20, period, selectedBrokerId ?? undefined)
-      setExpiredLeads(result.items)
-      setExpiredTotal(result.totalItems)
-    } catch {
-      ui.error('Erro ao carregar leads expirados')
-    } finally {
-      setExpiredLoading(false)
-    }
-  }
-
-  const loadLockedLeads = async (
-    period: EntryPeriodFilter | undefined = entryPeriod,
-    page = lockedPage,
-    selectedBrokerId = brokerFilter,
-  ) => {
-    if (isAdminEquivalent && !selectedBrokerId) {
-      setLockedLeads([])
-      setLockedTotal(0)
-      return
-    }
-    setLockedLoading(true)
-    try {
-      const result = await getLockedLeads(page, 20, period, selectedBrokerId ?? undefined)
-      setLockedLeads(result.items)
-      setLockedTotal(result.totalItems)
-    } catch {
-      ui.error('Erro ao carregar leads comprados em outro funil')
-    } finally {
-      setLockedLoading(false)
-    }
-  }
-
-  const handleResponseFilterChange = (stageId: string, value: ResponseFilter) => {
+  const handleResponseFilterChange = useCallback((stageId: string, value: ResponseFilter) => {
     setResponseFilters((previous) => ({ ...previous, [stageId]: value }))
 
     if (value === 'expired') {
@@ -558,19 +591,19 @@ const LeadsKanban: React.FC = () => {
       setLockedTotal(0)
       setLockedPage(1)
     }
-  }
+  }, [entryPeriod, brokerFilter, responseFilters, loadExpiredLeads, loadLockedLeads])
 
-  const handleExpiredPageChange = (page: number) => {
+  const handleExpiredPageChange = useCallback((page: number) => {
     setExpiredPage(page)
     void loadExpiredLeads(entryPeriod, page, brokerFilter)
-  }
+  }, [entryPeriod, brokerFilter, loadExpiredLeads])
 
-  const handleLockedPageChange = (page: number) => {
+  const handleLockedPageChange = useCallback((page: number) => {
     setLockedPage(page)
     void loadLockedLeads(entryPeriod, page, brokerFilter)
-  }
+  }, [entryPeriod, brokerFilter, loadLockedLeads])
 
-  const handleEntryPeriodChange = (dates: [Dayjs | null, Dayjs | null] | null) => {
+  const handleEntryPeriodChange = useCallback((dates: [Dayjs | null, Dayjs | null] | null) => {
     if (dates?.[0] && dates[1]) {
       const period = {
         startDate: dates[0].startOf('day').toISOString(),
@@ -599,9 +632,9 @@ const LeadsKanban: React.FC = () => {
       setLockedPage(1)
       void loadLockedLeads({}, 1, brokerFilter)
     }
-  }
+  }, [stages, responseFilters, brokerFilter, loadLeads, loadExpiredLeads, loadLockedLeads])
 
-  const handleClearFilters = () => {
+  const handleClearFilters = useCallback(() => {
     setSearchTerm('')
     setOriginFilter(null)
     setBrokerFilter(null)
@@ -619,9 +652,9 @@ const LeadsKanban: React.FC = () => {
     setLockedTotal(0)
     setLockedPage(1)
     void loadLeads({})
-  }
+  }, [stages, loadLeads])
 
-  const handleExport = async (stage: PipelineStage, format: 'xlsx' | 'pdf') => {
+  const handleExport = useCallback(async (stage: PipelineStage, format: 'xlsx' | 'pdf') => {
     try {
       await downloadLeadsReport(format, {
         ...entryPeriod,
@@ -645,7 +678,7 @@ const LeadsKanban: React.FC = () => {
     } catch {
       ui.error('Não foi possível exportar o relatório')
     }
-  }
+  }, [entryPeriod, searchTerm, originFilter, brokerFilter, visitFilter, closingFilter, qualificationFilter, ui])
 
   const refreshLeadsSilently = async () => {
     try {
@@ -663,21 +696,9 @@ const LeadsKanban: React.FC = () => {
         })
       }
 
-      setLeads(data)
+      setLeads((previous) => mergeLeadsPreservingRefs(previous, data))
     } catch (error) {
       console.error('Silent lead refresh failed', error)
-    }
-  }
-
-  const loadStages = async () => {
-    setStagesLoading(true)
-    try {
-      const data = await getPipelineStagesByType(PipelineType.Lead)
-      setStages([...data].sort((a, b) => a.order - b.order))
-    } catch (error) {
-      ui.error('Erro ao carregar etapas do funil')
-    } finally {
-      setStagesLoading(false)
     }
   }
 
@@ -1097,7 +1118,7 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
-  const handleMarkResponse = (lead: Lead) => {
+  const handleMarkResponse = useCallback((lead: Lead) => {
     const isNoResponseStage =
       lead.pipelineStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadAccepted ||
       lead.pipelineStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry ||
@@ -1134,9 +1155,9 @@ const LeadsKanban: React.FC = () => {
         }
       },
     })
-  }
+  }, [ui])
 
-  const handleReactivateResponse = (lead: Lead) => {
+  const handleReactivateResponse = useCallback((lead: Lead) => {
     ui.confirm({
       title: 'Reativar este lead?',
       content: 'O lead permanecerá na etapa atual e apenas o marcador de resposta será removido.',
@@ -1155,7 +1176,7 @@ const LeadsKanban: React.FC = () => {
         }
       },
     })
-  }
+  }, [ui])
 
   const handleAbandonSubmit = async (reason: LeadDiscardReason, notes: string) => {
     if (!abandonModalLead) return
@@ -1172,7 +1193,7 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
-  const handleDeleteLead = (lead: Lead) => {
+  const handleDeleteLead = useCallback((lead: Lead) => {
     ui.confirm({
       title: 'Excluir este lead?',
       content: 'Esta ação remove o lead e seu histórico de atribuições permanentemente. Não pode ser desfeita.',
@@ -1189,7 +1210,7 @@ const LeadsKanban: React.FC = () => {
         }
       },
     })
-  }
+  }, [ui])
 
   const handleNoResponseModalSubmit = async (payload: Omit<UpdateLeadResponseStatusPayload, 'status'>) => {
     if (!noResponseModalLead) return
@@ -1215,11 +1236,11 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
-  const handleGenerateSale = (lead: Lead) => {
+  const handleGenerateSale = useCallback((lead: Lead) => {
     saleModalLeadIdRef.current = lead.id
     setSelectedLead(lead)
     setGenerateSaleModalOpen(true)
-  }
+  }, [])
 
   const handleGenerateSaleSubmit = async (leadId: string, payload: GenerateSaleDTO) => {
     if (pendingSaleStageTransitionIds.has(leadId)) return
@@ -1238,22 +1259,22 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
-  const handleViewDetails = (lead: Lead) => {
+  const handleViewDetails = useCallback((lead: Lead) => {
     setSelectedLead(lead)
     setDetailsModalOpen(true)
-  }
+  }, [])
 
-  const handleEdit = (lead: Lead) => {
+  const handleEdit = useCallback((lead: Lead) => {
     setEditingLead(lead)
     setEditModalOpen(true)
-  }
+  }, [])
 
-  const handleEditTags = (lead: Lead) => {
+  const handleEditTags = useCallback((lead: Lead) => {
     setLeadForTags(lead)
     setTagsModalOpen(true)
-  }
+  }, [])
 
-  const handleQuickTagsChange = (lead: Lead, tagIds: string[]) => {
+  const handleQuickTagsChange = useCallback((lead: Lead, tagIds: string[]) => {
     if (!(lead.id in quickTagSnapshotsRef.current)) {
       quickTagSnapshotsRef.current[lead.id] = lead.tags
     }
@@ -1288,9 +1309,9 @@ const LeadsKanban: React.FC = () => {
         delete quickTagSnapshotsRef.current[lead.id]
       }
     }, 1200)
-  }
+  }, [tags, ui])
 
-  const handleQuickBusinessStatusChange = async (lead: Lead, businessStatusId: string) => {
+  const handleQuickBusinessStatusChange = useCallback(async (lead: Lead, businessStatusId: string) => {
     setBusinessStatusUpdatingLeadId(lead.id)
     try {
       const updatedLead = await updateLeadBusinessStatus(lead.id, businessStatusId)
@@ -1303,7 +1324,7 @@ const LeadsKanban: React.FC = () => {
     } finally {
       setBusinessStatusUpdatingLeadId(null)
     }
-  }
+  }, [ui])
 
   const handleSubmitLeadTags = async (tagIds: string[]) => {
     if (!leadForTags) return
@@ -1359,12 +1380,12 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
-  const resolveBrokerName = (lead: Lead | undefined): string | undefined => {
+  const resolveBrokerName = useCallback((lead: Lead | undefined): string | undefined => {
     if (!lead?.assignedBrokerId) return undefined
     if (lead.assignedBrokerName) return lead.assignedBrokerName
     const broker = brokers.find(b => b.id === lead.assignedBrokerId)
     return broker?.name
-  }
+  }, [brokers])
 
   const handleOpenCreateStage = () => {
     setEditingStage(null)
@@ -1400,10 +1421,10 @@ const LeadsKanban: React.FC = () => {
     if (key === 'new-stage') handleOpenCreateStage()
   }
 
-  const handleRenameStage = (stage: PipelineStage) => {
+  const handleRenameStage = useCallback((stage: PipelineStage) => {
     setEditingStage(stage)
     setStageModalOpen(true)
-  }
+  }, [])
 
   const handleStageFormSubmit = async (name: string, color: string, requiredStageTypeId: number | undefined) => {
     setSavingStage(true)
@@ -1425,7 +1446,7 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
-  const handleDeleteStage = (stage: PipelineStage) => {
+  const handleDeleteStage = useCallback((stage: PipelineStage) => {
     ui.confirm({
       title: `Excluir a etapa "${stage.name}"?`,
       content: 'Esta ação não pode ser desfeita. Mova os leads desta etapa antes de excluí-la.',
@@ -1442,9 +1463,9 @@ const LeadsKanban: React.FC = () => {
         }
       },
     })
-  }
+  }, [ui, loadStages])
 
-  const handleMoveStage = async (stage: PipelineStage, direction: -1 | 1) => {
+  const handleMoveStage = useCallback(async (stage: PipelineStage, direction: -1 | 1) => {
     const index = stages.findIndex((s) => s.id === stage.id)
     const targetIndex = index + direction
     if (index === -1 || targetIndex < 0 || targetIndex >= stages.length) return
@@ -1461,7 +1482,51 @@ const LeadsKanban: React.FC = () => {
       ui.error('Erro ao reordenar etapas')
       await loadStages()
     }
-  }
+  }, [stages, ui, loadStages])
+
+  // Memoized per-stage-code header controls: passing a new <Segmented> element
+  // on every render would defeat KanbanColumn's memoization.
+  const visitHeaderExtra = useMemo(() => (
+    <Segmented
+      size="small"
+      block
+      value={visitFilter}
+      onChange={(value) => setVisitFilter(value as typeof visitFilter)}
+      options={[
+        { value: 'all', label: 'Todas' },
+        { value: 'scheduled', label: 'Agendadas' },
+        { value: 'done', label: 'Realizadas' },
+      ]}
+    />
+  ), [visitFilter])
+
+  const closingHeaderExtra = useMemo(() => (
+    <Segmented
+      size="small"
+      block
+      value={closingFilter}
+      onChange={(value) => setClosingFilter(value as typeof closingFilter)}
+      options={[
+        { value: 'all', label: 'Todos' },
+        { value: 'scheduled', label: 'Agendados' },
+        { value: 'done', label: 'Realizados' },
+      ]}
+    />
+  ), [closingFilter])
+
+  const qualificationHeaderExtra = useMemo(() => (
+    <Segmented
+      size="small"
+      block
+      value={qualificationFilter}
+      onChange={(value) => setQualificationFilter(value as typeof qualificationFilter)}
+      options={[
+        { value: 'all', label: 'Todos' },
+        { value: 'qualified', label: 'Aptos' },
+        { value: 'notQualified', label: 'Não aptos' },
+      ]}
+    />
+  ), [qualificationFilter])
 
   const containerStyle: React.CSSProperties = {
     height: '100dvh',
@@ -1649,7 +1714,7 @@ const LeadsKanban: React.FC = () => {
             <KanbanColumn
               key={stage.id}
               stage={stage}
-              leads={leadsByStage[stage.id] ?? []}
+              leads={leadsByStage[stage.id] ?? EMPTY_LEADS}
               onEdit={handleEdit}
               onClick={handleViewDetails}
               onGenerateSale={handleGenerateSale}
@@ -1662,8 +1727,7 @@ const LeadsKanban: React.FC = () => {
               rejectingLeadId={rejectingLeadId}
               onRenameStage={isAdminEquivalent ? handleRenameStage : undefined}
               onDeleteStage={isAdminEquivalent ? handleDeleteStage : undefined}
-              onMoveStageLeft={isAdminEquivalent ? (s) => handleMoveStage(s, -1) : undefined}
-              onMoveStageRight={isAdminEquivalent ? (s) => handleMoveStage(s, 1) : undefined}
+              onMoveStage={isAdminEquivalent ? handleMoveStage : undefined}
               canMoveLeft={index > 0}
               canMoveRight={index < stages.length - 1}
               canManageStages={isAdminEquivalent}
@@ -1676,7 +1740,7 @@ const LeadsKanban: React.FC = () => {
               businessStatusUpdatingLeadId={businessStatusUpdatingLeadId}
               isAdmin={isAdminEquivalent}
               responseFilter={responseFilters[stage.id] ?? 'all'}
-              onResponseFilterChange={(value) => handleResponseFilterChange(stage.id, value)}
+              onResponseFilterChange={handleResponseFilterChange}
               expiredLeads={
                 stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
                   ? expiredLeads
@@ -1714,43 +1778,13 @@ const LeadsKanban: React.FC = () => {
               onDeleteLead={handleDeleteLead}
               responseUpdatingLeadId={responseUpdatingLeadId}
               headerExtra={
-                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit ? (
-                  <Segmented
-                    size="small"
-                    block
-                    value={visitFilter}
-                    onChange={(value) => setVisitFilter(value as typeof visitFilter)}
-                    options={[
-                      { value: 'all', label: 'Todas' },
-                      { value: 'scheduled', label: 'Agendadas' },
-                      { value: 'done', label: 'Realizadas' },
-                    ]}
-                  />
-                ) : stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadClosing ? (
-                  <Segmented
-                    size="small"
-                    block
-                    value={closingFilter}
-                    onChange={(value) => setClosingFilter(value as typeof closingFilter)}
-                    options={[
-                      { value: 'all', label: 'Todas' },
-                      { value: 'scheduled', label: 'Agendados' },
-                      { value: 'done', label: 'Realizados' },
-                    ]}
-                  />
-                ) : stage.requiredStageType?.code === REQUIRED_STAGE_CODES.Qualification ? (
-                  <Segmented
-                    size="small"
-                    block
-                    value={qualificationFilter}
-                    onChange={(value) => setQualificationFilter(value as typeof qualificationFilter)}
-                    options={[
-                      { value: 'all', label: 'Todas' },
-                      { value: 'qualified', label: 'Aptos' },
-                      { value: 'notQualified', label: 'Não aptos' },
-                    ]}
-                  />
-                ) : undefined
+                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit
+                  ? visitHeaderExtra
+                  : stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadClosing
+                    ? closingHeaderExtra
+                    : stage.requiredStageType?.code === REQUIRED_STAGE_CODES.Qualification
+                      ? qualificationHeaderExtra
+                      : undefined
               }
             />
           ))}
@@ -1775,7 +1809,7 @@ const LeadsKanban: React.FC = () => {
               businessStatusUpdatingLeadId={businessStatusUpdatingLeadId}
               isAdmin={isAdminEquivalent}
               responseFilter={responseFilters[orphanStage.id] ?? 'all'}
-              onResponseFilterChange={(value) => handleResponseFilterChange(orphanStage.id, value)}
+              onResponseFilterChange={handleResponseFilterChange}
               onMarkResponse={handleMarkResponse}
               onReactivateResponse={handleReactivateResponse}
               onAbandonLead={setAbandonModalLead}

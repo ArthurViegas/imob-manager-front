@@ -31,8 +31,7 @@ interface KanbanColumnProps {
   rejectingLeadId?: string | null
   onRenameStage?: (stage: PipelineStage) => void
   onDeleteStage?: (stage: PipelineStage) => void
-  onMoveStageLeft?: (stage: PipelineStage) => void
-  onMoveStageRight?: (stage: PipelineStage) => void
+  onMoveStage?: (stage: PipelineStage, direction: -1 | 1) => void
   canMoveLeft?: boolean
   canMoveRight?: boolean
   canManageStages?: boolean
@@ -45,7 +44,7 @@ interface KanbanColumnProps {
   businessStatusUpdatingLeadId?: string | null
   isAdmin?: boolean
   responseFilter: ResponseFilter
-  onResponseFilterChange: (value: ResponseFilter) => void
+  onResponseFilterChange: (stageId: string, value: ResponseFilter) => void
   onMarkResponse?: (lead: Lead) => void
   onReactivateResponse?: (lead: Lead) => void
   onAbandonLead?: (lead: Lead) => void
@@ -67,7 +66,7 @@ interface KanbanColumnProps {
   headerExtra?: React.ReactNode
 }
 
-const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onExport, onEditTags, availableTags, onQuickTagsChange, availableBusinessStatuses, onQuickBusinessStatusChange, businessStatusUpdatingLeadId, isAdmin, headerExtra, responseFilter, onResponseFilterChange, onMarkResponse, onReactivateResponse, onAbandonLead, onDeleteLead, responseUpdatingLeadId, expiredLeads = [], expiredLeadCount = 0, showExpiredFilter = false, expiredLoading = false, expiredPage = 1, onExpiredPageChange, lockedLeads = [], lockedLeadCount = 0, lockedLoading = false, lockedPage = 1, onLockedPageChange }) => {
+const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStage, canMoveLeft, canMoveRight, canManageStages, onExport, onEditTags, availableTags, onQuickTagsChange, availableBusinessStatuses, onQuickBusinessStatusChange, businessStatusUpdatingLeadId, isAdmin, headerExtra, responseFilter, onResponseFilterChange, onMarkResponse, onReactivateResponse, onAbandonLead, onDeleteLead, responseUpdatingLeadId, expiredLeads = [], expiredLeadCount = 0, showExpiredFilter = false, expiredLoading = false, expiredPage = 1, onExpiredPageChange, lockedLeads = [], lockedLeadCount = 0, lockedLoading = false, lockedPage = 1, onLockedPageChange }) => {
   const { setNodeRef, isOver } = useDroppable({
     id: stage.id,
   })
@@ -160,8 +159,8 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
     setMenuOpen(false)
     if (key === 'export-xlsx') onExport?.(stage, 'xlsx')
     if (key === 'export-pdf') onExport?.(stage, 'pdf')
-    if (key === 'move-left') onMoveStageLeft?.(stage)
-    if (key === 'move-right') onMoveStageRight?.(stage)
+    if (key === 'move-left') onMoveStage?.(stage, -1)
+    if (key === 'move-right') onMoveStage?.(stage, 1)
     if (key === 'rename') onRenameStage?.(stage)
     if (key === 'delete') onDeleteStage?.(stage)
   }
@@ -330,7 +329,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
           <Select<ResponseFilter>
             size="small"
             value={effectiveResponseFilter}
-            onChange={onResponseFilterChange}
+            onChange={(value) => onResponseFilterChange(stage.id, value)}
             aria-label="Filtrar resposta dos leads"
             placeholder="Resposta"
             style={{ flex: 1, minWidth: 0, fontSize: '11px' }}
