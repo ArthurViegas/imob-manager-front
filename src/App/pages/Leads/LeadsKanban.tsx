@@ -7,7 +7,7 @@ import { Lead, LeadStatus, canViewLeadContact, type LeadResponseStatus } from '.
 import { PipelineStage } from '../../../types/pipelineStage'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
 import { LEAD_ORIGIN_OPTIONS } from '../../../constants/leadConstants'
-import { getLeads, getExpiredLeads, moveLeadToStage, generateSaleFromLead, updateLead, updateLeadResponseStatus, acceptLead, rejectLead, setLeadTags, discardLead, deleteLead, type GenerateSaleDTO, type UpdateLeadResponseStatusPayload, type MoveLeadToStageVisitPayload, type MoveLeadToStageClosingPayload, type MoveLeadToStageQualificationPayload, type LeadDiscardReason, type ExpiredLeadCard as ExpiredLeadCardData } from '../../../services/leadService'
+import { getLeads, getExpiredLeads, getLockedLeads, moveLeadToStage, generateSaleFromLead, updateLead, updateLeadBusinessStatus, updateLeadResponseStatus, acceptLead, rejectLead, setLeadTags, discardLead, deleteLead, type GenerateSaleDTO, type UpdateLeadResponseStatusPayload, type MoveLeadToStageVisitPayload, type MoveLeadToStageClosingPayload, type MoveLeadToStageQualificationPayload, type LeadDiscardReason, type ExpiredLeadCard as ExpiredLeadCardData, type LockedLeadCard as LockedLeadCardData } from '../../../services/leadService'
 import type { RequiredStageType } from '../../../types/requiredStageType'
 import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
@@ -15,7 +15,9 @@ import { getUsers } from '../../../services/userService'
 import { getCompanies, Company } from '../../../services/companyService'
 import { getProperties, Property } from '../../../services/propertyService'
 import { getTags, createTag, updateTag, deleteTag } from '../../../services/tagService'
+import { getLeadBusinessStatuses } from '../../../services/leadBusinessStatusService'
 import type { Tag as TagModel } from '../../../types/tag'
+import type { LeadBusinessStatus } from '../../../types/leadBusinessStatus'
 import { ProfileType, type User } from '../../../types/auth'
 import type { EntryPeriodFilter } from '../../../types/dateFilter'
 import KanbanColumn, { type ResponseFilter } from '../../components/KanbanColumn/KanbanColumn'
@@ -101,6 +103,10 @@ const LeadsKanban: React.FC = () => {
   const [expiredPage, setExpiredPage] = useState(1)
   const [expiredTotal, setExpiredTotal] = useState(0)
   const [expiredLoading, setExpiredLoading] = useState(false)
+  const [lockedLeads, setLockedLeads] = useState<LockedLeadCardData[]>([])
+  const [lockedPage, setLockedPage] = useState(1)
+  const [lockedTotal, setLockedTotal] = useState(0)
+  const [lockedLoading, setLockedLoading] = useState(false)
   const [loading, setLoading] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [originFilter, setOriginFilter] = useState<string | null>(null)
@@ -133,6 +139,8 @@ const LeadsKanban: React.FC = () => {
   const [savingStage, setSavingStage] = useState(false)
   const [pendingStageChange, setPendingStageChange] = useState<{ leadId: string; targetStageId: string } | null>(null)
   const [tags, setTags] = useState<TagModel[]>([])
+  const [businessStatuses, setBusinessStatuses] = useState<LeadBusinessStatus[]>([])
+  const [businessStatusUpdatingLeadId, setBusinessStatusUpdatingLeadId] = useState<string | null>(null)
   const [tagsModalOpen, setTagsModalOpen] = useState(false)
   const [leadForTags, setLeadForTags] = useState<Lead | null>(null)
   const [savingLeadTags, setSavingLeadTags] = useState(false)
@@ -506,22 +514,60 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
+  const loadLockedLeads = async (
+    period: EntryPeriodFilter | undefined = entryPeriod,
+    page = lockedPage,
+    selectedBrokerId = brokerFilter,
+  ) => {
+    if (isAdminEquivalent && !selectedBrokerId) {
+      setLockedLeads([])
+      setLockedTotal(0)
+      return
+    }
+    setLockedLoading(true)
+    try {
+      const result = await getLockedLeads(page, 20, period, selectedBrokerId ?? undefined)
+      setLockedLeads(result.items)
+      setLockedTotal(result.totalItems)
+    } catch {
+      ui.error('Erro ao carregar leads comprados em outro funil')
+    } finally {
+      setLockedLoading(false)
+    }
+  }
+
   const handleResponseFilterChange = (stageId: string, value: ResponseFilter) => {
     setResponseFilters((previous) => ({ ...previous, [stageId]: value }))
 
     if (value === 'expired') {
       setExpiredPage(1)
       void loadExpiredLeads(entryPeriod, 1, brokerFilter)
+    } else if (value === 'lockedBySale') {
+      setLockedPage(1)
+      void loadLockedLeads(entryPeriod, 1, brokerFilter)
     } else if (responseFilters[stageId] === 'expired') {
       setExpiredLeads([])
       setExpiredTotal(0)
       setExpiredPage(1)
+      setLockedLeads([])
+      setLockedTotal(0)
+      setLockedPage(1)
+    }
+    if (value !== 'lockedBySale' && responseFilters[stageId] === 'lockedBySale') {
+      setLockedLeads([])
+      setLockedTotal(0)
+      setLockedPage(1)
     }
   }
 
   const handleExpiredPageChange = (page: number) => {
     setExpiredPage(page)
     void loadExpiredLeads(entryPeriod, page, brokerFilter)
+  }
+
+  const handleLockedPageChange = (page: number) => {
+    setLockedPage(page)
+    void loadLockedLeads(entryPeriod, page, brokerFilter)
   }
 
   const handleEntryPeriodChange = (dates: [Dayjs | null, Dayjs | null] | null) => {
@@ -536,6 +582,10 @@ const LeadsKanban: React.FC = () => {
         setExpiredPage(1)
         void loadExpiredLeads(period, 1, brokerFilter)
       }
+      if (responseFilters[stages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id ?? ''] === 'lockedBySale') {
+        setLockedPage(1)
+        void loadLockedLeads(period, 1, brokerFilter)
+      }
       return
     }
 
@@ -544,6 +594,10 @@ const LeadsKanban: React.FC = () => {
     if (responseFilters[stages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id ?? ''] === 'expired') {
       setExpiredPage(1)
       void loadExpiredLeads({}, 1, brokerFilter)
+    }
+    if (responseFilters[stages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id ?? ''] === 'lockedBySale') {
+      setLockedPage(1)
+      void loadLockedLeads({}, 1, brokerFilter)
     }
   }
 
@@ -561,6 +615,9 @@ const LeadsKanban: React.FC = () => {
     setExpiredLeads([])
     setExpiredTotal(0)
     setExpiredPage(1)
+    setLockedLeads([])
+    setLockedTotal(0)
+    setLockedPage(1)
     void loadLeads({})
   }
 
@@ -669,6 +726,15 @@ const LeadsKanban: React.FC = () => {
     }
   }
 
+  const loadBusinessStatuses = async () => {
+    try {
+      const data = await getLeadBusinessStatuses()
+      setBusinessStatuses(data)
+    } catch (error) {
+      console.error('Error loading lead business statuses:', error)
+    }
+  }
+
   useEffect(() => {
     const loadAll = () => {
       loadLeads()
@@ -677,6 +743,7 @@ const LeadsKanban: React.FC = () => {
       loadBrokers()
       loadSaleData()
       loadTags()
+      loadBusinessStatuses()
     }
 
     loadAll()
@@ -1223,6 +1290,21 @@ const LeadsKanban: React.FC = () => {
     }, 1200)
   }
 
+  const handleQuickBusinessStatusChange = async (lead: Lead, businessStatusId: string) => {
+    setBusinessStatusUpdatingLeadId(lead.id)
+    try {
+      const updatedLead = await updateLeadBusinessStatus(lead.id, businessStatusId)
+      setLeads((previousLeads) => previousLeads.map((item) => (
+        item.id === updatedLead.id ? updatedLead : item
+      )))
+      ui.success('Status do lead atualizado')
+    } catch {
+      ui.error('Erro ao atualizar o status do lead')
+    } finally {
+      setBusinessStatusUpdatingLeadId(null)
+    }
+  }
+
   const handleSubmitLeadTags = async (tagIds: string[]) => {
     if (!leadForTags) return
     setSavingLeadTags(true)
@@ -1589,6 +1671,9 @@ const LeadsKanban: React.FC = () => {
               onEditTags={handleEditTags}
               availableTags={tags}
               onQuickTagsChange={handleQuickTagsChange}
+              availableBusinessStatuses={businessStatuses}
+              onQuickBusinessStatusChange={handleQuickBusinessStatusChange}
+              businessStatusUpdatingLeadId={businessStatusUpdatingLeadId}
               isAdmin={isAdminEquivalent}
               responseFilter={responseFilters[stage.id] ?? 'all'}
               onResponseFilterChange={(value) => handleResponseFilterChange(stage.id, value)}
@@ -1610,6 +1695,19 @@ const LeadsKanban: React.FC = () => {
               expiredLoading={expiredLoading}
               expiredPage={expiredPage}
               onExpiredPageChange={handleExpiredPageChange}
+              lockedLeads={
+                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
+                  ? lockedLeads
+                  : undefined
+              }
+              lockedLeadCount={
+                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
+                  ? lockedTotal
+                  : undefined
+              }
+              lockedLoading={lockedLoading}
+              lockedPage={lockedPage}
+              onLockedPageChange={handleLockedPageChange}
               onMarkResponse={handleMarkResponse}
               onReactivateResponse={handleReactivateResponse}
               onAbandonLead={setAbandonModalLead}
@@ -1672,6 +1770,9 @@ const LeadsKanban: React.FC = () => {
               onEditTags={handleEditTags}
               availableTags={tags}
               onQuickTagsChange={handleQuickTagsChange}
+              availableBusinessStatuses={businessStatuses}
+              onQuickBusinessStatusChange={handleQuickBusinessStatusChange}
+              businessStatusUpdatingLeadId={businessStatusUpdatingLeadId}
               isAdmin={isAdminEquivalent}
               responseFilter={responseFilters[orphanStage.id] ?? 'all'}
               onResponseFilterChange={(value) => handleResponseFilterChange(orphanStage.id, value)}

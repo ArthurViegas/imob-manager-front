@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react'
+import React, { useEffect, useState, useMemo, useRef } from 'react'
 import {
   Modal,
   Form,
@@ -9,7 +9,6 @@ import {
   Checkbox,
   DatePicker,
   Button,
-  Radio,
   Typography,
   Tag,
 } from 'antd'
@@ -25,7 +24,7 @@ import {
   LEAD_ORIGIN_OPTIONS,
   CCA_OPTIONS,
 } from '../../../constants/leadConstants'
-import { updateLeadAnalysis, UpdateLeadAnalysisDTO, updateLead, updateLeadBusinessStatus, assignBroker, createLead, discardLead, type LeadDiscardReason } from '../../../services/leadService'
+import { updateLeadAnalysis, UpdateLeadAnalysisDTO, updateLead, updateLeadBusinessStatus, assignBroker, createLead, checkLeadDuplicate, discardLead, type LeadDiscardReason } from '../../../services/leadService'
 import { getLeadBusinessStatuses } from '../../../services/leadBusinessStatusService'
 import { getCompanies, type Company } from '../../../services/companyService'
 import { getProperties, type Property } from '../../../services/propertyService'
@@ -69,10 +68,15 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
   const [discardReason, setDiscardReason] = useState<LeadDiscardReason | undefined>()
   const [discardNotes, setDiscardNotes] = useState('')
   const [discardSubmitting, setDiscardSubmitting] = useState(false)
+  const duplicateDecisionRef = useRef<'same' | 'new' | null>(null)
 
   const isAdmin = user?.profileType === ProfileType.ADMIN
   const isDark = mode === 'dark'
   const isCreate = !initialValues?.id
+
+  useEffect(() => {
+    if (open) duplicateDecisionRef.current = null
+  }, [open, initialValues?.id])
   const isBrokerOwned = initialValues?.ownershipType === 'Broker' || initialValues?.ownershipType === 2
   const canAssignBroker = isAdmin && (isCreate || !isBrokerOwned)
   const entryStageId = availableStages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id
@@ -93,6 +97,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
       name: initialValues.name,
       email: initialValues.email,
       phoneNumber: initialValues.phoneNumber,
+      cpf: initialValues.cpf,
       notes: initialValues.notes,
       gender: initialValues.gender,
       birthDate: initialValues.birthDate ? dayjs(initialValues.birthDate) : undefined,
@@ -128,6 +133,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
         name: initialValues.name,
         email: initialValues.email,
         phoneNumber: initialValues.phoneNumber,
+        cpf: initialValues.cpf,
         notes: initialValues.notes,
         gender: initialValues.gender,
         birthDate: initialValues.birthDate ? dayjs(initialValues.birthDate) : undefined,
@@ -258,8 +264,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
   const handleDiscard = () => {
     if (!initialValues?.id) return
 
-    if (!discardReason || !discardNotes.trim()) {
-      ui.warning('Selecione um motivo e informe uma observação para abandonar o lead.')
+    if (!discardReason) {
+      ui.warning('Selecione um motivo para abandonar o lead.')
       return
     }
 
@@ -291,12 +297,48 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
   const handleSave = async () => {
     try {
       const values = await form.validateFields()
+      if (!initialValues?.id && !duplicateDecisionRef.current) {
+        const duplicate = await checkLeadDuplicate({
+          phoneNumber: values.phoneNumber,
+          email: values.email,
+          cpf: values.cpf,
+        })
+        if (duplicate.hasMatch) {
+          ui.confirm({
+            title: 'Este contato já possui atendimento',
+            content: (
+              <div>
+                <p>Encontramos um contato existente pelo campo <strong>{duplicate.matchedBy}</strong>.</p>
+                <p>Deseja confirmar que é a mesma pessoa e criar um novo atendimento?</p>
+                {duplicate.existingCards.slice(0, 3).map((card) => (
+                  <div key={card.leadId}>
+                    {card.stageName ?? 'Etapa não informada'} · {card.status}
+                  </div>
+                ))}
+              </div>
+            ),
+            okText: 'Sim, é a mesma pessoa',
+            cancelText: 'Não, é outra pessoa',
+            onOk: () => {
+              duplicateDecisionRef.current = 'same'
+              void handleSave()
+            },
+            onCancel: () => {
+              duplicateDecisionRef.current = 'new'
+              void handleSave()
+            },
+          })
+          return
+        }
+      }
       setLoading(true)
 
       if (!initialValues?.id) {
         const created = await createLead({
           name: values.name,
           phoneNumber: values.phoneNumber,
+          cpf: values.cpf,
+          forceNewContact: duplicateDecisionRef.current === 'new',
           email: values.email,
           leadOrigin: values.leadOrigin,
           pipelineStageId: values.pipelineStageId,
@@ -334,7 +376,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
         ...initialValues,
         name: values.name,
         email: values.email,
-        phoneNumber: values.phoneNumber,
+          phoneNumber: values.phoneNumber,
+          cpf: values.cpf,
         notes: values.notes,
         receivedAt: values.receivedAt ? values.receivedAt.toISOString() : undefined,
       })
@@ -448,8 +491,13 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
                 </Form.Item>
               </Col>
               <Col xs={24} md={isAdmin ? 8 : 12}>
-                <Form.Item name="phoneNumber" label="Telefone" rules={[{ required: true, whitespace: true, message: 'Telefone é obrigatório' }]}>
+                <Form.Item name="phoneNumber" label="Telefone">
                   <Input placeholder="(00) 00000-0000" />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={isAdmin ? 8 : 12}>
+                <Form.Item name="cpf" label="CPF">
+                  <Input placeholder="000.000.000-00" />
                 </Form.Item>
               </Col>
               {canAssignBroker && (
@@ -527,6 +575,11 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
               <Col xs={24} md={12}>
                 <Form.Item name="phoneNumber" label="Telefone" rules={requireAnalysisEntry ? [{ required: true, whitespace: true, message: 'Telefone é obrigatório' }] : []}>
                   <Input placeholder="(00) 00000-0000" disabled={contactRestricted} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item name="cpf" label="CPF">
+                  <Input placeholder="000.000.000-00" disabled={contactRestricted} />
                 </Form.Item>
               </Col>
             </Row>
@@ -803,30 +856,39 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
               Use esta ação somente quando o lead não puder continuar no atendimento.
             </Typography.Text>
 
-            <Radio.Group
+            <Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>
+              Motivo
+            </Typography.Text>
+            <Select
               value={discardReason}
-              onChange={(event) => setDiscardReason(event.target.value as LeadDiscardReason)}
+              onChange={(value) => setDiscardReason(value as LeadDiscardReason)}
+              placeholder="Selecione o motivo"
               options={[
                 { value: 'WRONG_NUMBER', label: 'Número errado' },
                 { value: 'OUT_OF_REGION', label: 'Lead fora da região' },
+                { value: 'ALREADY_PURCHASED', label: 'Já comprou' },
+                { value: 'BLOCKED_ME', label: 'Me bloqueou' },
               ]}
+              style={{ width: '100%' }}
             />
 
+            <Typography.Text strong style={{ display: 'block', marginTop: 14, marginBottom: 6 }}>
+              Detalhes do motivo
+            </Typography.Text>
             <Input.TextArea
               value={discardNotes}
               onChange={(event) => setDiscardNotes(event.target.value)}
-              placeholder="Informe o motivo do abandono"
+              placeholder="Descreva os detalhes do abandono"
               rows={3}
               maxLength={1000}
               showCount
-              style={{ marginTop: 14 }}
             />
 
             <Button
               danger
               type="primary"
               loading={discardSubmitting}
-              disabled={!discardReason || !discardNotes.trim() || loading}
+              disabled={!discardReason || loading}
               onClick={handleDiscard}
               style={{ marginTop: 16 }}
             >

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Input, Modal, Radio, Space, Typography, theme } from 'antd'
+import { Input, Modal, Select, Space, Typography, theme } from 'antd'
 import type { Lead } from '../../../types/lead'
 import type { LeadDiscardReason } from '../../../services/leadService'
 
@@ -37,10 +37,10 @@ const LeadAbandonModal: React.FC<LeadAbandonModalProps> = ({
       okType="danger"
       cancelText="Cancelar"
       confirmLoading={submitting}
-      okButtonProps={{ disabled: !reason || !notes.trim() }}
+      okButtonProps={{ disabled: !reason }}
       onCancel={onCancel}
       onOk={() => {
-        if (reason && notes.trim()) onSubmit(reason, notes.trim())
+        if (reason) onSubmit(reason, notes.trim())
       }}
       width={480}
       styles={{
@@ -59,23 +59,36 @@ const LeadAbandonModal: React.FC<LeadAbandonModalProps> = ({
         <Typography.Paragraph type="secondary" style={{ margin: 0, lineHeight: 1.5 }}>
           Informe por que o lead <strong>{lead?.name ?? ''}</strong> não continuará no atendimento.
         </Typography.Paragraph>
-        <Radio.Group
-          value={reason}
-          onChange={(event) => setReason(event.target.value as LeadDiscardReason)}
-          options={[
-            { value: 'WRONG_NUMBER', label: 'Número errado' },
-            { value: 'OUT_OF_REGION', label: 'Lead fora da região' },
-          ]}
-          style={{ display: 'flex', gap: 16 }}
-        />
-        <Input.TextArea
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          placeholder="Informe o motivo do abandono"
-          rows={4}
-          maxLength={1000}
-          showCount
-        />
+        <div>
+          <Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>
+            Motivo
+          </Typography.Text>
+          <Select
+            value={reason}
+            onChange={(value) => setReason(value as LeadDiscardReason)}
+            placeholder="Selecione o motivo"
+            options={[
+              { value: 'WRONG_NUMBER', label: 'Número errado' },
+              { value: 'OUT_OF_REGION', label: 'Lead fora da região' },
+              { value: 'ALREADY_PURCHASED', label: 'Já comprou' },
+              { value: 'BLOCKED_ME', label: 'Me bloqueou' },
+            ]}
+            style={{ width: '100%' }}
+          />
+        </div>
+        <div>
+          <Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>
+            Detalhes do motivo
+          </Typography.Text>
+          <Input.TextArea
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            placeholder="Descreva os detalhes do abandono"
+            rows={4}
+            maxLength={1000}
+            showCount
+          />
+        </div>
       </Space>
     </Modal>
   )

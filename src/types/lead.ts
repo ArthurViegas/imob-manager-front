@@ -37,6 +37,11 @@ export interface Lead {
   name: string
   phoneNumber?: string
   email?: string
+  cpf?: string | null
+  leadContactId?: string | null
+  isLockedByOtherSale?: boolean
+  lockedAt?: string | null
+  autoMatchNote?: string | null
   source: LeadSource
   sourceRaw?: string
   status: LeadStatus

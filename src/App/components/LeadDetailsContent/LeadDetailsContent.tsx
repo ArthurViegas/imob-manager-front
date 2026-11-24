@@ -88,6 +88,18 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
         </div>
       )}
 
+      {lead.isLockedByOtherSale && (
+        <div style={{ marginBottom: 16 }}>
+          <Tag color="warning">Comprou em outro funil</Tag>
+          <Typography.Text type="secondary"> Este atendimento foi encerrado porque o contato gerou uma venda em outro atendimento.</Typography.Text>
+        </div>
+      )}
+      {lead.autoMatchNote && (
+        <div style={{ marginBottom: 16 }}>
+          <Typography.Text type="secondary">{lead.autoMatchNote}</Typography.Text>
+        </div>
+      )}
+
       <FormSectionCard icon={<TagIcon size={16} />} title="Tags" color="#13C2C2">
         {lead.tags && lead.tags.length > 0 ? (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
@@ -107,6 +119,9 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
           </Col>
           <Col xs={24} md={12}>
             <Field label="Telefone">{formatPhoneNumber(lead.phoneNumber)}</Field>
+          </Col>
+          <Col xs={24} md={12}>
+            <Field label="CPF">{lead.cpf || '-'}</Field>
           </Col>
         </Row>
         <Row gutter={16} style={{ marginTop: '16px' }}>

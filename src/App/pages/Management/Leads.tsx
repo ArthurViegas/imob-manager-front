@@ -374,8 +374,22 @@ const LeadsManagement: React.FC = () => {
       dataIndex: 'discardReason',
       key: 'discardReason',
       render: (reason: string | null | undefined) => (
-        <Tag color={reason === 'WRONG_NUMBER' ? 'red' : 'orange'}>
-          {reason === 'WRONG_NUMBER' ? 'Número errado' : 'Fora da região'}
+        <Tag color={
+          reason === 'WRONG_NUMBER' || reason === 'BLOCKED_ME'
+            ? 'red'
+            : reason === 'ALREADY_PURCHASED'
+              ? 'green'
+              : 'orange'
+        }>
+          {reason === 'WRONG_NUMBER'
+            ? 'Número errado'
+            : reason === 'OUT_OF_REGION'
+              ? 'Fora da região'
+              : reason === 'ALREADY_PURCHASED'
+                ? 'Já comprou'
+                : reason === 'BLOCKED_ME'
+                  ? 'Me bloqueou'
+                  : reason || 'Não informado'}
         </Tag>
       ),
     },

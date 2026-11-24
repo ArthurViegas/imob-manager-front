@@ -15,6 +15,8 @@ import { getLeadOriginLabel } from '../../../constants/leadConstants'
 import LeadTagsDisplay from '../LeadTags/LeadTagsDisplay'
 import LeadTagsQuickMenu from '../LeadTags/LeadTagsQuickMenu'
 import type { Tag } from '../../../types/tag'
+import type { LeadBusinessStatus } from '../../../types/leadBusinessStatus'
+import LeadBusinessStatusQuickMenu from '../LeadBusinessStatus/LeadBusinessStatusQuickMenu'
 
 dayjs.extend(relativeTime)
 dayjs.locale('pt-br')
@@ -37,6 +39,9 @@ interface LeadCardProps {
   onEditTags?: (lead: Lead) => void
   availableTags?: Tag[]
   onQuickTagsChange?: (lead: Lead, tagIds: string[]) => void
+  availableBusinessStatuses?: LeadBusinessStatus[]
+  onQuickBusinessStatusChange?: (lead: Lead, businessStatusId: string) => Promise<void> | void
+  businessStatusUpdating?: boolean
   onMarkResponse?: (lead: Lead) => void
   onReactivateResponse?: (lead: Lead) => void
   onAbandonLead?: (lead: Lead) => void
@@ -45,7 +50,7 @@ interface LeadCardProps {
   responseUpdating?: boolean
 }
 
-const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags, availableTags = [], onQuickTagsChange, onMarkResponse, onReactivateResponse, onAbandonLead, onDeleteLead, canDeleteLead = false, responseUpdating = false }) => {
+const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags, availableTags = [], onQuickTagsChange, availableBusinessStatuses = [], onQuickBusinessStatusChange, businessStatusUpdating = false, onMarkResponse, onReactivateResponse, onAbandonLead, onDeleteLead, canDeleteLead = false, responseUpdating = false }) => {
   const { token } = theme.useToken()
   const ui = useUiFeedback()
   const contactRestricted = lead.contactInfoRestricted === true
@@ -316,7 +321,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
       onClick={() => onClick?.(lead)}
       className="lead-card"
     >
-      {(lead.tags && lead.tags.length > 0) || onEditTags || onMarkResponse || onReactivateResponse ? (
+      {(lead.tags && lead.tags.length > 0) || onEditTags || onMarkResponse || onReactivateResponse || (onQuickBusinessStatusChange && lead.sentToAnalysisAt) ? (
         <div
           style={{
             display: 'flex',
@@ -354,6 +359,14 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
             >
               <TagIcon size={16} weight="regular" />
             </button>
+          )}
+          {onQuickBusinessStatusChange && lead.sentToAnalysisAt && (
+            <LeadBusinessStatusQuickMenu
+              statuses={availableBusinessStatuses}
+              selectedStatusId={lead.businessStatus?.id}
+              onChange={(statusId) => onQuickBusinessStatusChange(lead, statusId)}
+              saving={businessStatusUpdating}
+            />
           )}
           {(onMarkResponse && responseActionAllowed
             || onReactivateResponse && (lead.responseStatus === 'STOPPED_RESPONDING' || lead.responseStatus === 'NO_RESPONSE')
@@ -504,6 +517,12 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
             >
               Venda Gerada
             </button>
+          </div>
+        )}
+
+        {lead.autoMatchNote && (
+          <div style={{ ...metaRowStyle, marginTop: '8px', color: token.colorTextSecondary }}>
+            {lead.autoMatchNote}
           </div>
         )}
 

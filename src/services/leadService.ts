@@ -30,6 +30,23 @@ export interface PagedExpiredLeads {
   hasNextPage: boolean
 }
 
+export interface LockedLeadCard {
+  leadId: string
+  name: string
+  brokerName?: string
+  pipelineStageName?: string
+  lockedAt: string
+  lockedBySaleId?: string
+}
+
+export interface PagedLockedLeads {
+  items: LockedLeadCard[]
+  page: number
+  pageSize: number
+  totalItems: number
+  hasNextPage: boolean
+}
+
 export const getExpiredLeads = async (
   page = 1,
   pageSize = 20,
@@ -37,6 +54,18 @@ export const getExpiredLeads = async (
   brokerId?: string,
 ): Promise<PagedExpiredLeads> => {
   const { data } = await api.get<PagedExpiredLeads>('/leads/expired', {
+    params: { page, pageSize, ...(period ?? {}), ...(brokerId ? { brokerId } : {}) },
+  })
+  return data
+}
+
+export const getLockedLeads = async (
+  page = 1,
+  pageSize = 20,
+  period?: LeadDateFilter,
+  brokerId?: string,
+): Promise<PagedLockedLeads> => {
+  const { data } = await api.get<PagedLockedLeads>('/leads/locked-by-sale', {
     params: { page, pageSize, ...(period ?? {}), ...(brokerId ? { brokerId } : {}) },
   })
   return data
@@ -76,14 +105,41 @@ export const getLeadById = async (id: string, assignmentId?: string): Promise<Le
   return data
 }
 
+export interface LeadDuplicateCard {
+  leadId: string
+  brokerName?: string | null
+  stageName?: string | null
+  status: string
+  isLockedByOtherSale: boolean
+  createdAt: string
+}
+
+export interface LeadDuplicateMatch {
+  hasMatch: boolean
+  matchedBy?: 'PhoneNumber' | 'Email' | 'CPF'
+  leadContactId?: string
+  existingCards: LeadDuplicateCard[]
+}
+
+export const checkLeadDuplicate = async (params: {
+  phoneNumber?: string
+  email?: string
+  cpf?: string
+}): Promise<LeadDuplicateMatch> => {
+  const { data } = await api.post<LeadDuplicateMatch>('/leads/check-duplicate', params)
+  return data
+}
+
 // Manual lead creation payload: server-managed fields (id, organizationId,
 // status, sale/customer links, external/dedup fields) are never sent. The
 // selected initial pipeline stage and acquisition source are provided by the form;
 // `assignedBrokerId` is only honored for ADMIN users.
 export interface CreateLeadPayload {
   name: string
-  phoneNumber: string
+  phoneNumber?: string
   email?: string
+  cpf?: string
+  forceNewContact?: boolean
   source?: LeadSource
   leadOrigin?: string
   pipelineStageId: string
@@ -275,7 +331,7 @@ export const getPendingDiscardedLeads = async (): Promise<Lead[]> => {
   return data
 }
 
-export type LeadDiscardReason = 'WRONG_NUMBER' | 'OUT_OF_REGION'
+export type LeadDiscardReason = 'WRONG_NUMBER' | 'OUT_OF_REGION' | 'ALREADY_PURCHASED' | 'BLOCKED_ME'
 
 export interface DiscardLeadPayload {
   reason: LeadDiscardReason
