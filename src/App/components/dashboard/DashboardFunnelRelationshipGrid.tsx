@@ -54,9 +54,7 @@ const DashboardFunnelRelationshipGrid: React.FC<DashboardFunnelRelationshipGridP
       <div
         style={{
           display: 'grid',
-          // Keep the funnel compact: LEAD gets the first row and the four
-          // downstream source stages share the second row.
-          gridTemplateColumns: isMobile ? '1fr' : 'repeat(4, minmax(0, 1fr))',
+          gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, minmax(0, 1fr))',
           gap: isMobile ? 12 : 10,
         }}
       >
@@ -87,15 +85,15 @@ const DashboardFunnelRelationshipGrid: React.FC<DashboardFunnelRelationshipGridP
             <ArrowRight size={12} weight="bold" />
           </div>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: isMobile
-                  ? 'repeat(2, minmax(0, 1fr))'
-                : 'repeat(4, minmax(0, 1fr))',
-              gap: isMobile ? 10 : 6,
-              }}
-            >
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: isMobile
+                ? 'repeat(2, minmax(0, 1fr))'
+                : 'repeat(auto-fit, minmax(108px, 1fr))',
+              gap: 10,
+            }}
+          >
             {group.items.map((kpi) => {
               const ratioLabel = kpi.hasOutput && kpi.inputPerOutput !== null
                 ? formatRatio(kpi.inputPerOutput)
@@ -109,13 +107,13 @@ const DashboardFunnelRelationshipGrid: React.FC<DashboardFunnelRelationshipGridP
                     kpi.hasOutput ? `${ratioLabel} ${kpi.fromStageLabel} por ${kpi.toStageLabel}` : 'sem resultado no período'
                   }, ${kpi.sourceCount} ${kpi.fromStageLabel}, ${kpi.destinationCount} ${kpi.toStageLabel}`}
                   style={{
-                    padding: isMobile ? 10 : 8,
+                    padding: isMobile ? 10 : 9,
                     borderRadius: 8,
                     border: `1px solid ${token.colorBorderSecondary}`,
                     background: token.colorFillTertiary,
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: isMobile ? 6 : 4,
+                    gap: 6,
                     minWidth: 0,
                   }}
                 >
