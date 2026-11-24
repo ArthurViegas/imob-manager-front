@@ -154,17 +154,38 @@ const ManagementDashboard: React.FC = () => {
       <DashboardMetricGrid>
         <DashboardMetricCard
           title="Leads Recebidos"
-          value={kpis?.leadsReceivedThisMonth ?? kpis?.leadsThisMonth ?? 0}
-          secondaryMetric={`${kpis?.leadsReceivedToday ?? kpis?.leadsToday ?? 0} hoje`}
+          value={kpis?.leadsAccepted ?? 0}
+          secondaryMetric={`${kpis?.leadsReceivedThisMonth ?? kpis?.leadsThisMonth ?? 0} recebidos`}
           icon={<UsersThree size={18} weight="bold" />}
           color="#60A5FA"
           loading={loading}
         />
         <DashboardMetricCard
-          title="Leads Aceitos"
-          value={kpis?.leadsAccepted ?? 0}
+          title="Visitas"
+          value={kpis?.visitsThisMonth ?? 0}
           icon={<Target size={18} weight="bold" />}
           color="#4ADE80"
+          loading={loading}
+        />
+        <DashboardMetricCard
+          title="Documentação"
+          value={kpis?.documentsThisMonth ?? 0}
+          icon={<Target size={18} weight="bold" />}
+          color="#F59E0B"
+          loading={loading}
+        />
+        <DashboardMetricCard
+          title="Aprovados"
+          value={kpis?.approvedThisMonth ?? 0}
+          icon={<Target size={18} weight="bold" />}
+          color="#8B5CF6"
+          loading={loading}
+        />
+        <DashboardMetricCard
+          title="Fechamentos"
+          value={kpis?.closingsThisMonth ?? 0}
+          icon={<Handshake size={18} weight="bold" />}
+          color="#14B8A6"
           loading={loading}
         />
         <DashboardMetricCard

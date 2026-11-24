@@ -84,6 +84,10 @@ export interface DashboardKPI {
   leadsAccepted: number
   leadsExpired: number
   leadsPending: number
+  visitsThisMonth: number
+  documentsThisMonth: number
+  approvedThisMonth: number
+  closingsThisMonth: number
   salesThisMonth: number
   vgvThisMonth: number
   commissionGenerated: number
