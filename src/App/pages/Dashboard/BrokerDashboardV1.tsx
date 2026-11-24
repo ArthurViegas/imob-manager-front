@@ -157,7 +157,7 @@ const BrokerDashboardV1: React.FC = () => {
       <AnalyticsDashboardFilters filters={filters} onFiltersChange={setFilters} />
 
       {/* Row 1: 5 KPI Cards */}
-      <DashboardMetricGrid>
+      <DashboardMetricGrid singleRow>
         <DashboardMetricCard
           title="Leads Recebidos"
           value={kpis?.leadsReceivedThisMonth ?? 0}
@@ -179,13 +179,6 @@ const BrokerDashboardV1: React.FC = () => {
           value={kpis?.leadsExpired ?? 0}
           icon={<ClockCounterClockwise size={18} weight="bold" />}
           color="#F59E0B"
-          loading={loading}
-        />
-        <DashboardMetricCard
-          title="Leads Pendentes"
-          value={kpis?.leadsPending ?? 0}
-          icon={<ClockCounterClockwise size={18} weight="bold" />}
-          color="#A78BFA"
           loading={loading}
         />
         <DashboardMetricCard

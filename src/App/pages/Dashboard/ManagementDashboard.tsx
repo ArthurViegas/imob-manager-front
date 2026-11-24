@@ -151,9 +151,9 @@ const ManagementDashboard: React.FC = () => {
       />
 
       {/* Row 1: KPI Metric Cards */}
-      <DashboardMetricGrid>
+      <DashboardMetricGrid singleRow>
         <DashboardMetricCard
-          title="Leads Recebidos"
+          title="Total de Leads"
           value={kpis?.leadsAccepted ?? 0}
           secondaryMetric={`${kpis?.leadsReceivedThisMonth ?? kpis?.leadsThisMonth ?? 0} recebidos`}
           icon={<UsersThree size={18} weight="bold" />}
@@ -193,13 +193,6 @@ const ManagementDashboard: React.FC = () => {
           value={kpis?.leadsExpired ?? 0}
           icon={<ClockCounterClockwise size={18} weight="bold" />}
           color="#F59E0B"
-          loading={loading}
-        />
-        <DashboardMetricCard
-          title="Leads Pendentes"
-          value={kpis?.leadsPending ?? 0}
-          icon={<ClockCounterClockwise size={18} weight="bold" />}
-          color="#A78BFA"
           loading={loading}
         />
         <DashboardMetricCard
