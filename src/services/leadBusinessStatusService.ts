@@ -14,6 +14,11 @@ export const getLeadBusinessStatusHistory = async (
 ): Promise<LeadBusinessStatusHistoryEntry[]> => {
   const { data } = await api.get<LeadBusinessStatusHistoryEntry[]>(
     `/leads/${leadId}/business-status-history`,
+    {
+      headers: {
+        'Cache-Control': 'no-cache',
+      },
+    },
   )
   return data
 }

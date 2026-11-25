@@ -83,7 +83,10 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
   }, [lead.id])
 
   const handleLoadHistory = async () => {
-    if (historyLoaded || historyLoading) return
+    // The same action is used for the initial load and for an explicit refresh.
+    // Blocking while `historyLoaded` was true made the "Atualizar histórico"
+    // button a no-op after the first request.
+    if (historyLoading) return
 
     setHistoryLoading(true)
     try {
