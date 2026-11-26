@@ -106,6 +106,17 @@ When requesting commits, follow this strategy:
 5. **Commit order**: Commit in logical order (e.g., infrastructure before features, dependencies before implementation)
 6. **No AI/tool attribution tags**: Do not ever add AI or tool signatures, attribution trailers, or coauthor tags to commit messages (for example: "Generated with Devin", "Generated with Cognition", or "Co-Authored-By: Devin"). Commit messages must contain only the semantic subject and, when needed, a concise body explaining the change.
 
+### Release Notes Convention
+
+Whenever the user asks for a version summary or release notes, follow this established format:
+
+1. **Group by version**: one heading per release (`vX.Y.Z`), covering everything shipped between the previous and current version bump; note the prod vs. dev version delta when relevant.
+2. **Business language only**: describe what the user gains or what visibly changed — never expose internals (no column names, endpoints, class/file names, technical mechanisms).
+3. **One bullet per user-visible outcome**: short, self-contained lines describing the capability or fix, not the implementation.
+4. **Mark non-shipped features explicitly**: features developed but disabled/feature-flagged off (or otherwise not going to production) must be labeled `[DESABILITADA - NAO VAI PARA PRODUCAO]` (or equivalent) rather than omitted.
+5. **Copyable output**: plain-text friendly formatting (spaces/dashes, no nested markup); generate a `.txt` file when the user needs to share it.
+6. Reference example: `D:\projects\release-notes-1.22.4-a-1.27.0.txt`.
+
 ---
 
 ## Section 3: Technology Stack
