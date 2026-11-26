@@ -59,26 +59,29 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
   const { token } = theme.useToken()
   const ui = useUiFeedback()
   const contactRestricted = lead.contactInfoRestricted === true
-  const canCopyContact = !contactRestricted && Boolean(lead.phoneNumber)
+  const canCopyContact = !contactRestricted
 
   const handleCopyContact = async (e: React.MouseEvent) => {
     e.stopPropagation()
-    const phone = formatPhoneNumber(lead.phoneNumber ?? '')
-    const text = phone ? `${lead.name} – ${phone}` : lead.name
+    const lines = [
+      lead.name,
+      lead.phoneNumber ? formatPhoneNumber(lead.phoneNumber) : null,
+      lead.email ?? null,
+    ].filter(Boolean).join('\n')
     try {
-      await navigator.clipboard.writeText(text)
-      ui.success('Nome e telefone copiados')
+      await navigator.clipboard.writeText(lines)
+      ui.success('Dados do lead copiados')
     } catch {
       try {
         const textarea = document.createElement('textarea')
-        textarea.value = text
+        textarea.value = lines
         textarea.style.position = 'fixed'
         textarea.style.opacity = '0'
         document.body.appendChild(textarea)
         textarea.select()
         document.execCommand('copy')
         document.body.removeChild(textarea)
-        ui.success('Nome e telefone copiados')
+        ui.success('Dados do lead copiados')
       } catch {
         ui.error('Não foi possível copiar')
       }
@@ -145,6 +148,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
 
   const [acceptHovered, setAcceptHovered] = useState(false)
   const [rejectHovered, setRejectHovered] = useState(false)
+  const [copyHovered, setCopyHovered] = useState(false)
 
   const acceptButtonDisabled = !canAcceptLead || !onAcceptLead || isAcceptingLead
   const rejectButtonDisabled = !canRejectLead || !onRejectLead || isRejectingLead
@@ -182,17 +186,48 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
         ? '1px solid rgba(248, 113, 113, 0.7)'
         : `1px solid ${token.colorBorderSecondary}`,
     borderRadius: '12px',
-    padding: '16px',
+    padding: '10px 16px',
     marginBottom: '12px',
     cursor: isConverted ? 'default' : 'grab',
     transition: 'all 0.2s ease',
   }
 
-  const headerStyle: React.CSSProperties = {
+  // The copy affordance lives outside the layout flow: an absolutely
+  // positioned tab glued to the card's left edge, spanning the
+  // name/phone/email rows. Collapsed it is only a thin marker; hovering the
+  // contact block expands it to a clickable strip. Because it never takes
+  // layout space, the expansion cannot shift the text.
+  const contactSectionStyle: React.CSSProperties = {
+    position: 'relative',
     display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: '12px',
+    alignItems: 'stretch',
+  }
+
+  const copyStripStyle: React.CSSProperties = {
+    position: 'absolute',
+    left: -16,
+    top: 0,
+    bottom: 0,
+    width: copyHovered ? 16 : 5,
+    flexShrink: 0,
+    border: 'none',
+    borderRadius: '0 8px 8px 0',
+    background: copyHovered ? 'rgba(255, 122, 24, 0.16)' : 'rgba(255, 122, 24, 0.45)',
+    color: '#FF7A18',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 0,
+    transition: 'width 0.2s ease, background 0.2s ease',
+  }
+
+  const contactDataStyle: React.CSSProperties = {
+    flex: 1,
+    minWidth: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
   }
 
   const titleStyle: React.CSSProperties = {
@@ -265,10 +300,20 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
     color: token.colorTextSecondary,
   }
 
+  // Inline SVGs align to the text baseline, which leaves extra space under
+  // the glyph and makes the icon look glued to the bottom of the row.
+  // display:block removes that strut so align-items:center truly centers it.
+  const lineIconStyle: React.CSSProperties = {
+    display: 'block',
+    flexShrink: 0,
+  }
+
   const emailTextStyle: React.CSSProperties = {
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
+    minWidth: 0,
+    flex: 1,
   }
 
   const bottomRowStyle: React.CSSProperties = {
@@ -276,7 +321,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: '12px',
-    marginTop: '12px',
+    marginTop: '4px',
   }
 
   const timeInfoStyle: React.CSSProperties = {
@@ -359,9 +404,9 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
               selectedTagIds={lead.tags?.map((tag) => tag.id) ?? []}
               onChange={(tagIds) => onQuickTagsChange(lead, tagIds)}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, width: '100%' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, width: '100%' }}>
+                <TagIcon size={14} weight="regular" style={lineIconStyle} />
                 <LeadTagsDisplay tags={lead.tags ?? []} />
-                <TagIcon size={16} weight="regular" style={{ flexShrink: 0 }} />
               </div>
             </LeadTagsQuickMenu>
           ) : (
@@ -417,7 +462,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
           >
             <button
               type="button"
-              style={{ ...buttonStyle, minWidth: 40, minHeight: 40, flexShrink: 0 }}
+              style={{ ...buttonStyle, minWidth: 28, minHeight: 28, flexShrink: 0, padding: '2px' }}
               onClick={(e) => e.stopPropagation()}
               onMouseDown={(e) => e.stopPropagation()}
               aria-label="Ações de resposta do lead"
@@ -430,64 +475,75 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
         </div>
       ) : null}
 
-      <div style={headerStyle}>
-        <h3 style={titleStyle}>
-          {lead.name}
-        </h3>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
+      {onQuickBusinessStatusChange && lead.sentToAnalysisAt && (
+        <div
+          style={{ display: 'flex', alignItems: 'center', marginBottom: '10px' }}
+          onClick={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <LeadBusinessStatusQuickMenu
+            statuses={availableBusinessStatuses}
+            selectedStatusId={lead.businessStatus?.id}
+            onChange={(statusId) => onQuickBusinessStatusChange(lead, statusId)}
+            saving={businessStatusUpdating}
+          />
+        </div>
+      )}
+
+      <div style={contentStyle}>
+        <div
+          style={contactSectionStyle}
+          onMouseEnter={() => setCopyHovered(true)}
+          onMouseLeave={() => setCopyHovered(false)}
+        >
           {canCopyContact && (
             <button
               type="button"
-              style={{ ...buttonStyle, minWidth: 40, minHeight: 40 }}
+              style={copyStripStyle}
               onClick={handleCopyContact}
               onMouseDown={(e) => e.stopPropagation()}
-              aria-label="Copiar nome e telefone"
-              title="Copiar nome e telefone"
+              aria-label="Copiar nome, telefone e e-mail do lead"
+              title="Copiar dados do lead"
             >
-              <Copy size={18} weight="regular" />
+              <Copy
+                size={12}
+                weight="bold"
+                style={{ opacity: copyHovered ? 1 : 0, transition: 'opacity 0.15s ease' }}
+              />
             </button>
           )}
-        </div>
-      </div>
-
-      <div style={contentStyle}>
-        {contactRestricted && (
-          <div style={{ ...infoRowStyle, color: token.colorTextSecondary }}>
-            <Lock size={14} weight="regular" />
-            <span style={{ fontSize: '12px', fontStyle: 'italic' }}>Dados de contato liberados após aceite</span>
+          <div style={contactDataStyle}>
+            <div style={{ ...infoRowStyle, gap: '8px' }}>
+              <User size={14} weight="regular" aria-hidden="true" style={lineIconStyle} />
+              <h3 style={titleStyle}>
+                {lead.name}
+              </h3>
+            </div>
+            {contactRestricted ? (
+              <div style={{ ...infoRowStyle, color: token.colorTextSecondary }}>
+                <Lock size={14} weight="regular" style={lineIconStyle} />
+                <span style={{ fontSize: '12px', fontStyle: 'italic' }}>Dados de contato liberados após aceite</span>
+              </div>
+            ) : (
+              <>
+                <div
+                  style={infoRowStyle}
+                  aria-label={!lead.phoneNumber ? 'Telefone não informado' : undefined}
+                >
+                  <Phone size={14} weight="regular" aria-hidden="true" style={lineIconStyle} />
+                  <span>{lead.phoneNumber ? formatPhoneNumber(lead.phoneNumber) : ''}</span>
+                </div>
+                <div
+                  style={infoRowStyle}
+                  aria-label={!lead.email ? 'E-mail não informado' : undefined}
+                >
+                  <Envelope size={14} weight="regular" aria-hidden="true" style={lineIconStyle} />
+                  <span style={emailTextStyle}>{lead.email ?? ''}</span>
+                </div>
+              </>
+            )}
           </div>
-        )}
-
-        <div
-          style={infoRowStyle}
-          aria-label={contactRestricted ? 'Telefone indisponível até o aceite' : !lead.phoneNumber ? 'Telefone não informado' : undefined}
-        >
-          <Phone size={14} weight="regular" aria-hidden="true" />
-          <span>{!contactRestricted && lead.phoneNumber ? formatPhoneNumber(lead.phoneNumber) : ''}</span>
         </div>
-
-        <div
-          style={infoRowStyle}
-          aria-label={contactRestricted ? 'E-mail indisponível até o aceite' : !lead.email ? 'E-mail não informado' : undefined}
-        >
-          <Envelope size={14} weight="regular" aria-hidden="true" />
-          <span style={emailTextStyle}>{!contactRestricted ? lead.email ?? '' : ''}</span>
-        </div>
-
-        {onQuickBusinessStatusChange && lead.sentToAnalysisAt && (
-          <div
-            style={{ display: 'flex', alignItems: 'center', marginTop: '2px' }}
-            onClick={(e) => e.stopPropagation()}
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <LeadBusinessStatusQuickMenu
-              statuses={availableBusinessStatuses}
-              selectedStatusId={lead.businessStatus?.id}
-              onChange={(statusId) => onQuickBusinessStatusChange(lead, statusId)}
-              saving={businessStatusUpdating}
-            />
-          </div>
-        )}
 
         <div style={{ ...metaRowStyle, marginTop: '4px', gap: '6px', flexWrap: 'wrap' }}>
           <span style={sourceBadgeStyle}>
@@ -509,7 +565,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
 
         <div style={brokerSectionStyle}>
           <div style={metaRowStyle}>
-            <User size={14} weight="regular" />
+            <User size={14} weight="regular" style={lineIconStyle} />
             <span>{hasAssignedBroker ? brokerDisplayName : 'Sem corretor'}</span>
           </div>
           {shouldShowCountdown && lead.expiresAt && (
@@ -525,7 +581,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
 
         {lead.saleId && (
           <div style={{ ...metaRowStyle, marginTop: '8px', color: 'rgba(82, 196, 26, 0.8)' }}>
-            <Lock size={12} weight="regular" />
+            <Lock size={14} weight="regular" style={lineIconStyle} />
             <button
               type="button"
               style={{
@@ -598,7 +654,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
 
         <div style={bottomRowStyle}>
           <div style={timeInfoStyle}>
-            <Calendar size={14} weight="regular" />
+            <Calendar size={14} weight="regular" style={lineIconStyle} />
             <span>Criado {getRelativeTime(lead.createdAt)}</span>
           </div>
 
