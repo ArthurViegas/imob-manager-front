@@ -1,5 +1,5 @@
-import React from 'react'
-import { Button, Col, Row, Tag, Typography, theme } from 'antd'
+import React, { useEffect, useState } from 'react'
+import { Button, Col, Row, Tag, Timeline, Typography, theme } from 'antd'
 import {
   ArrowRight,
   Briefcase,
@@ -13,6 +13,9 @@ import { getBusinessStatusTagColor } from '../../../utils/statusTagColors'
 import dayjs from 'dayjs'
 import FormSectionCard from '../forms/FormSectionCard'
 import { formatBRL, formatPhoneNumber, toTitleCase } from '../../common/helpers'
+import { useUiFeedback } from '../../../hooks/useUiFeedback'
+import { getLeadBusinessStatusHistory } from '../../../services/leadBusinessStatusService'
+import type { LeadBusinessStatusHistoryEntry } from '../../../types/leadBusinessStatus'
 import {
   BUILDER_NAME_OPTIONS,
   CCA_OPTIONS,
@@ -52,6 +55,10 @@ const formatDateTime = (value?: string) => (value ? dayjs(value).format('DD/MM/Y
 const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBrokerName }) => {
   const navigate = useNavigate()
   const { token } = theme.useToken()
+  const ui = useUiFeedback()
+  const [history, setHistory] = useState<LeadBusinessStatusHistoryEntry[]>([])
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyLoaded, setHistoryLoaded] = useState(false)
 
   const brokerName = resolveBrokerName?.(lead) ?? lead.assignedBrokerName
 
@@ -70,6 +77,28 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
     '-'
   )
 
+  useEffect(() => {
+    setHistory([])
+    setHistoryLoaded(false)
+  }, [lead.id])
+
+  const handleLoadHistory = async () => {
+    // The same action is used for the initial load and for an explicit refresh.
+    // Blocking while `historyLoaded` was true made the "Atualizar histórico"
+    // button a no-op after the first request.
+    if (historyLoading) return
+
+    setHistoryLoading(true)
+    try {
+      setHistory(await getLeadBusinessStatusHistory(lead.id))
+      setHistoryLoaded(true)
+    } catch {
+      ui.error('Não foi possível carregar o histórico de status.')
+    } finally {
+      setHistoryLoading(false)
+    }
+  }
+
   return (
     <>
       {lead.contactInfoRestricted && (
@@ -85,6 +114,18 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
           }}
         >
           Dados de contato e informações pessoais ficam visíveis após o aceite do lead.
+        </div>
+      )}
+
+      {lead.isLockedByOtherSale && (
+        <div style={{ marginBottom: 16 }}>
+          <Tag color="warning">Comprou em outro funil</Tag>
+          <Typography.Text type="secondary"> Este atendimento foi encerrado porque o contato gerou uma venda em outro atendimento.</Typography.Text>
+        </div>
+      )}
+      {lead.autoMatchNote && (
+        <div style={{ marginBottom: 16 }}>
+          <Typography.Text type="secondary">{lead.autoMatchNote}</Typography.Text>
         </div>
       )}
 
@@ -108,6 +149,9 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
           <Col xs={24} md={12}>
             <Field label="Telefone">{formatPhoneNumber(lead.phoneNumber)}</Field>
           </Col>
+          <Col xs={24} md={12}>
+            <Field label="CPF">{lead.cpf || '-'}</Field>
+          </Col>
         </Row>
         <Row gutter={16} style={{ marginTop: '16px' }}>
           <Col xs={24} md={12}>
@@ -126,10 +170,15 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
           </Col>
         </Row>
         <Row gutter={16} style={{ marginTop: '16px' }}>
-          <Col xs={24} md={12}>
+          <Col xs={24} md={8}>
+            <Field label="Possui dependentes">
+              {lead.hasDependents == null ? '-' : lead.hasDependents ? 'Sim' : 'Não'}
+            </Field>
+          </Col>
+          <Col xs={24} md={8}>
             <Field label="Renda mensal">{lead.monthlyIncome != null ? formatBRL(lead.monthlyIncome) : '-'}</Field>
           </Col>
-          <Col xs={24} md={12}>
+          <Col xs={24} md={8}>
             <Field label="Tipo de Emprego">{getLabelFromValue(EMPLOYMENT_TYPE_OPTIONS, lead.employmentType)}</Field>
           </Col>
         </Row>
@@ -164,6 +213,47 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
             </Field>
           </Col>
         </Row>
+      </FormSectionCard>
+
+      <FormSectionCard icon={<TagIcon size={16} />} title="Histórico de Status" color="#13C2C2">
+        <Button
+          type="link"
+          size="small"
+          onClick={() => void handleLoadHistory()}
+          loading={historyLoading}
+          style={{ padding: 0 }}
+        >
+          {historyLoaded ? 'Atualizar histórico' : 'Ver histórico de status'}
+        </Button>
+
+        {historyLoaded && (
+          history.length === 0 ? (
+            <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
+              Nenhuma alteração de status registrada.
+            </Typography.Text>
+          ) : (
+            <Timeline
+              style={{ marginTop: 16 }}
+              items={history.map((entry) => ({
+                color: entry.toBusinessStatusName ? 'blue' : 'gray',
+                children: (
+                  <div>
+                    <Typography.Text strong>
+                      {entry.toBusinessStatusName || 'Sem status'}
+                    </Typography.Text>
+                    <div style={{ color: token.colorTextSecondary, fontSize: 12 }}>
+                      {entry.fromBusinessStatusName || 'Sem status'} {'→'} {entry.toBusinessStatusName || 'Sem status'}
+                      {' · '}
+                      {formatDateTime(entry.changedAt)}
+                      {' · '}
+                      {entry.changedByName || 'Sistema'}
+                    </div>
+                  </div>
+                ),
+              }))}
+            />
+          )
+        )}
       </FormSectionCard>
 
       <FormSectionCard icon={<Building size={16} />} title="Informações do Empreendimento" color="#FA8C16">

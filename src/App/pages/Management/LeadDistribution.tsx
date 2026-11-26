@@ -19,6 +19,7 @@ import type { LeadRoulette, LeadRouletteParticipantRow } from '../../../types/le
 import { ProfileType } from '../../../types/auth'
 import DashboardMetricCard from '../../components/dashboard/DashboardMetricCard'
 import DashboardMetricGrid from '../../components/dashboard/DashboardMetricGrid'
+import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
 
 const MIN_TIMEOUT = 1
 const MAX_TIMEOUT = 1440
@@ -70,6 +71,10 @@ const LeadDistribution: React.FC = () => {
   const [allParticipants, setAllParticipants] = useState<LeadRouletteParticipantRow[]>([])
   const [participantsLoading, setParticipantsLoading] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
+  const [participantPagination, setParticipantPagination] = useState({
+    current: 1,
+    pageSize: 10,
+  })
 
   // Local editing state
   const [localState, setLocalState] = useState<LocalRouletteState>({
@@ -125,10 +130,11 @@ const LeadDistribution: React.FC = () => {
   }, [ui])
 
   // Load participants for selected roulette
-  const loadParticipants = useCallback(async (rouletteId: string, term?: string) => {
+  const loadParticipants = useCallback(async (rouletteId: string) => {
     setParticipantsLoading(true)
     try {
-      const data = await listLeadRouletteParticipants(rouletteId, term)
+      // Load the complete list once; filtering and pagination stay local.
+      const data = await listLeadRouletteParticipants(rouletteId)
       setAllParticipants(data)
     } catch (error) {
       ui.error('Não foi possível carregar a lista de corretores.')
@@ -145,7 +151,8 @@ const LeadDistribution: React.FC = () => {
   // Load participants when roulette changes
   useEffect(() => {
     if (selectedRouletteId) {
-      void loadParticipants(selectedRouletteId, searchTerm || undefined)
+      void loadParticipants(selectedRouletteId)
+      setParticipantPagination(prev => ({ ...prev, current: 1 }))
       if (selectedRoulette) {
         setLocalState({
           timeout: selectedRoulette.acceptanceTimeoutMinutes,
@@ -160,7 +167,7 @@ const LeadDistribution: React.FC = () => {
         setIsDirty(false)
       }
     }
-  }, [selectedRouletteId, selectedRoulette, loadParticipants, searchTerm])
+  }, [selectedRouletteId, selectedRoulette, loadParticipants])
 
   // Sync selected brokers when participants load
   useEffect(() => {
@@ -397,6 +404,7 @@ const LeadDistribution: React.FC = () => {
 
   const handleSearch = (value: string) => {
     setSearchTerm(value)
+    setParticipantPagination(prev => ({ ...prev, current: 1 }))
   }
 
   if (roulettesLoading) {
@@ -771,7 +779,15 @@ const LeadDistribution: React.FC = () => {
                 rowKey={(record) => record.brokerId}
                 columns={columns}
                 dataSource={filteredParticipants}
-                pagination={false}
+                pagination={{
+                  current: participantPagination.current,
+                  pageSize: participantPagination.pageSize,
+                  showSizeChanger: true,
+                  pageSizeOptions: ['10', '20', '50'],
+                  onChange: (current, pageSize) => {
+                    setParticipantPagination({ current, pageSize })
+                  },
+                }}
                 size="small"
                 locale={{
                   emptyText: 'Nenhum corretor encontrado para os filtros aplicados.',
@@ -779,27 +795,6 @@ const LeadDistribution: React.FC = () => {
               />
             )}
 
-            {!participantsLoading && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16, paddingTop: 16, borderTop: `1px solid ${borderColor}` }}>
-                <div>
-                  {isDirty && (
-                    <Typography.Text style={{ fontSize: 12, color: token.colorWarning }}>
-                      ⚠️ Alterações não salvas
-                    </Typography.Text>
-                  )}
-                </div>
-                <Button
-                  type="primary"
-                  onClick={handleSaveConfiguration}
-                  loading={isSaving}
-                  disabled={!isDirty}
-                  size="small"
-                  style={{ minWidth: 140 }}
-                >
-                  Salvar Alterações
-                </Button>
-              </div>
-            )}
           </Card>
 
           {/* Information Panel */}
@@ -825,6 +820,19 @@ const LeadDistribution: React.FC = () => {
             </div>
           </Card>
         </>
+      )}
+
+      {selectedRoulette && (
+        <FloatingActionButton
+          label="Salvar Alterações"
+          icon={<CheckCircle size={20} weight="bold" />}
+          onClick={handleSaveConfiguration}
+          loading={isSaving}
+          disabled={!isDirty || !canEditConfiguration}
+          position="fixed"
+          bottom="calc(32px + env(safe-area-inset-bottom, 0px))"
+          right={32}
+        />
       )}
 
       {/* Modals */}

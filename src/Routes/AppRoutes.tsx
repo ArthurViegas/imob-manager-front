@@ -150,7 +150,6 @@ const AppRoutes: RouteType[] = [
                 state: "administracao.usuarios",
                 element: <UsersManagement />,
                 group: "GESTÃO",
-                adminOnly: true,
                 sidebarProps: {
                     displayText: "Usuários",
                     icon: <Users size={20} weight="regular" />,

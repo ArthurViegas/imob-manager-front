@@ -37,6 +37,11 @@ export interface Lead {
   name: string
   phoneNumber?: string
   email?: string
+  cpf?: string | null
+  leadContactId?: string | null
+  isLockedByOtherSale?: boolean
+  lockedAt?: string | null
+  autoMatchNote?: string | null
   source: LeadSource
   sourceRaw?: string
   status: LeadStatus
@@ -59,6 +64,10 @@ export interface Lead {
   acceptedAt?: string
   // When the lead entered its current pipeline stage (kanban column ordering)
   stageEnteredAt?: string
+  // Manual position within the kanban column. When null/undefined the card is
+  // ordered automatically by stageEnteredAt (newest entry on top). Effective
+  // rank: boardOrder ?? -stageEnteredAt ticks (ascending).
+  boardOrder?: number | null
   createdAt: string
   receivedAt?: string
   updatedAt?: string
@@ -68,6 +77,7 @@ export interface Lead {
   gender?: string
   birthDate?: string
   city?: string
+  hasDependents?: boolean | null
   // Financial Information
   monthlyIncome?: number
   employmentType?: string

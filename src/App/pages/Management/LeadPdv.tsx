@@ -39,7 +39,8 @@ const LeadPdv: React.FC = () => {
   const { mode } = useThemeMode()
   const { isMobile } = useBreakpoint()
   const { token } = theme.useToken()
-  const isAdmin = user?.profileType === ProfileType.ADMIN
+  const canFilterByBroker = user?.profileType === ProfileType.ADMIN
+    || user?.profileType === ProfileType.REGIONAL_MASTER
 
   const [leads, setLeads] = useState<LeadPdvItem[]>([])
   const [businessStatuses, setBusinessStatuses] = useState<LeadBusinessStatus[]>([])
@@ -450,7 +451,7 @@ const LeadPdv: React.FC = () => {
           allowClear
           style={{ width: isMobile ? '100%' : 260 }}
         />
-        {isAdmin && (
+        {canFilterByBroker && (
           <Select
             placeholder="Corretor"
             allowClear

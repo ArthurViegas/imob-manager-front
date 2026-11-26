@@ -1,7 +1,7 @@
-import React, { memo, useState } from 'react'
+import React, { memo, useEffect, useRef, useState } from 'react'
 import { useDroppable } from '@dnd-kit/core'
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { theme, Dropdown, Select, Tooltip, Spin, Pagination, type MenuProps } from 'antd'
+import { useVirtualizer } from '@tanstack/react-virtual'
+import { theme, Dropdown, Select, Tooltip, Spin, Pagination, Card, Typography, Button, type MenuProps } from 'antd'
 import { DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, Info, DownloadSimple, MicrosoftExcelLogo, FilePdf } from '@phosphor-icons/react'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import { Lead, LeadStatus } from '../../../types/lead'
@@ -9,11 +9,32 @@ import { PipelineStage } from '../../../types/pipelineStage'
 import { stageFunctionMenuItems } from '../../../utils/pipelineStageMenu'
 import LeadCard from '../LeadCard/LeadCard'
 import type { Tag } from '../../../types/tag'
-import type { ExpiredLeadCard as ExpiredLeadCardData } from '../../../services/leadService'
+import type { LeadBusinessStatus } from '../../../types/leadBusinessStatus'
+import type { ExpiredLeadCard as ExpiredLeadCardData, LockedLeadCard as LockedLeadCardData } from '../../../services/leadService'
 import ExpiredLeadCard from '../ExpiredLeadCard/ExpiredLeadCard'
+import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
 
 type SortOption = 'alphabeticalAsc' | 'alphabeticalDesc' | 'createdAsc' | 'createdDesc'
-export type ResponseFilter = 'all' | 'noResponse' | 'withResponse' | 'expired'
+export type ResponseFilter = 'all' | 'noResponse' | 'withResponse' | 'expired' | 'lockedBySale'
+
+interface ColumnPerformancePolicy {
+  pageSize: number
+  virtualized: boolean
+  overscan: number
+}
+
+const getPerformancePolicy = (stage: PipelineStage): ColumnPerformancePolicy => {
+  switch (stage.requiredStageType?.code) {
+    case REQUIRED_STAGE_CODES.LeadEntry:
+      return { pageSize: 30, virtualized: false, overscan: 4 }
+    case REQUIRED_STAGE_CODES.LeadAccepted:
+      return { pageSize: 50, virtualized: true, overscan: 5 }
+    case REQUIRED_STAGE_CODES.CompanySigned:
+      return { pageSize: 100, virtualized: true, overscan: 3 }
+    default:
+      return { pageSize: 30, virtualized: true, overscan: 4 }
+  }
+}
 
 interface KanbanColumnProps {
   stage: PipelineStage
@@ -30,8 +51,7 @@ interface KanbanColumnProps {
   rejectingLeadId?: string | null
   onRenameStage?: (stage: PipelineStage) => void
   onDeleteStage?: (stage: PipelineStage) => void
-  onMoveStageLeft?: (stage: PipelineStage) => void
-  onMoveStageRight?: (stage: PipelineStage) => void
+  onMoveStage?: (stage: PipelineStage, direction: -1 | 1) => void
   canMoveLeft?: boolean
   canMoveRight?: boolean
   canManageStages?: boolean
@@ -39,9 +59,12 @@ interface KanbanColumnProps {
   onEditTags?: (lead: Lead) => void
   availableTags?: Tag[]
   onQuickTagsChange?: (lead: Lead, tagIds: string[]) => void
+  availableBusinessStatuses?: LeadBusinessStatus[]
+  onQuickBusinessStatusChange?: (lead: Lead, businessStatusId: string) => Promise<void> | void
+  businessStatusUpdatingLeadId?: string | null
   isAdmin?: boolean
   responseFilter: ResponseFilter
-  onResponseFilterChange: (value: ResponseFilter) => void
+  onResponseFilterChange: (stageId: string, value: ResponseFilter) => void
   onMarkResponse?: (lead: Lead) => void
   onReactivateResponse?: (lead: Lead) => void
   onAbandonLead?: (lead: Lead) => void
@@ -53,20 +76,36 @@ interface KanbanColumnProps {
   expiredLoading?: boolean
   expiredPage?: number
   onExpiredPageChange?: (page: number) => void
+  lockedLeads?: LockedLeadCardData[]
+  lockedLeadCount?: number
+  lockedLoading?: boolean
+  lockedPage?: number
+  onLockedPageChange?: (page: number) => void
   // Optional control rendered between the column header and the card list
   // (e.g. the internal filter of the LEAD_VISIT column)
   headerExtra?: React.ReactNode
+  // Publishes the column's displayed list (after sort/pagination) so drag
+  // handlers can resolve neighbor ids for positional drops.
+  onRegisterVisibleLeads?: (stageId: string, leads: Lead[]) => void
 }
 
-const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStageLeft, onMoveStageRight, canMoveLeft, canMoveRight, canManageStages, onExport, onEditTags, availableTags, onQuickTagsChange, isAdmin, headerExtra, responseFilter, onResponseFilterChange, onMarkResponse, onReactivateResponse, onAbandonLead, onDeleteLead, responseUpdatingLeadId, expiredLeads = [], expiredLeadCount = 0, showExpiredFilter = false, expiredLoading = false, expiredPage = 1, onExpiredPageChange }) => {
-  const { setNodeRef, isOver } = useDroppable({
-    id: stage.id,
-  })
+const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStage, canMoveLeft, canMoveRight, canManageStages, onExport, onEditTags, availableTags, onQuickTagsChange, availableBusinessStatuses, onQuickBusinessStatusChange, businessStatusUpdatingLeadId, isAdmin, headerExtra, responseFilter, onResponseFilterChange, onMarkResponse, onReactivateResponse, onAbandonLead, onDeleteLead, responseUpdatingLeadId, expiredLeads = [], expiredLeadCount = 0, showExpiredFilter = false, expiredLoading = false, expiredPage = 1, onExpiredPageChange, lockedLeads = [], lockedLeadCount = 0, lockedLoading = false, lockedPage = 1, onLockedPageChange, onRegisterVisibleLeads }) => {
   const { token } = theme.useToken()
   const { mode } = useThemeMode()
   const isDark = mode === 'dark'
+  const performancePolicy = getPerformancePolicy(stage)
   const [menuOpen, setMenuOpen] = useState(false)
   const [sortOption, setSortOption] = useState<SortOption | undefined>()
+  const [visibleLeadLimit, setVisibleLeadLimit] = useState(performancePolicy.pageSize)
+  const [showMoreButton, setShowMoreButton] = useState(false)
+  const contentRef = useRef<HTMLDivElement>(null)
+  // Positional drops only make sense while the column shows the board order;
+  // under a custom sort option the card positions are visual-only.
+  const positionable = !sortOption
+  const { setNodeRef, isOver } = useDroppable({
+    id: stage.id,
+    data: { type: 'column', positionable },
+  })
 
   const sortedLeads = React.useMemo(() => {
     if (!sortOption) return leads
@@ -82,12 +121,48 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
     })
   }, [leads, sortOption])
 
+  // Keep the sortable registry bounded for large columns. Cards beyond the
+  // page remain available through the explicit control below.
+  useEffect(() => {
+    setVisibleLeadLimit(performancePolicy.pageSize)
+    setShowMoreButton(false)
+  }, [performancePolicy.pageSize, stage.id, sortOption, responseFilter])
+
+  const visibleLeads = sortedLeads.length > performancePolicy.pageSize
+    ? sortedLeads.slice(0, visibleLeadLimit)
+    : sortedLeads
+  const hasMoreLeads = visibleLeads.length < sortedLeads.length
+
+  useEffect(() => {
+    onRegisterVisibleLeads?.(stage.id, visibleLeads)
+  }, [onRegisterVisibleLeads, stage.id, visibleLeads])
+  const virtualizer = useVirtualizer({
+    count: performancePolicy.virtualized ? visibleLeads.length : 0,
+    getScrollElement: () => contentRef.current,
+    estimateSize: () => 180,
+    overscan: performancePolicy.overscan,
+    getItemKey: (index) => visibleLeads[index]?.id ?? index,
+  })
+  const virtualItems = performancePolicy.virtualized ? virtualizer.getVirtualItems() : []
+  const setContentRef = (node: HTMLDivElement | null) => {
+    contentRef.current = node
+    setNodeRef(node)
+  }
+
+  const handleContentScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const element = event.currentTarget
+    const reachedBottom =
+      element.scrollTop > 0 &&
+      element.scrollTop + element.clientHeight >= element.scrollHeight - 24
+    setShowMoreButton((current) => current === reachedBottom ? current : reachedBottom)
+  }
+
   const statusLabel = stage.name.toUpperCase()
   const statusColor = stage.color
   const isAwaitingAcceptanceStage = stage.requiredStageType?.code === 'LEAD_ENTRY'
   const effectiveResponseFilter =
-    isAwaitingAcceptanceStage && responseFilter !== 'expired' ? 'all' : responseFilter
-  const leadCount = effectiveResponseFilter === 'expired' ? expiredLeadCount : leads.length
+    isAwaitingAcceptanceStage && responseFilter !== 'expired' && responseFilter !== 'lockedBySale' ? 'all' : responseFilter
+  const leadCount = effectiveResponseFilter === 'expired' ? expiredLeadCount : effectiveResponseFilter === 'lockedBySale' ? lockedLeadCount : leads.length
   const responseStatusLabel = (
     stage.requiredStageType?.code === 'LEAD_ACCEPTED' ||
     stage.requiredStageType?.code === 'LEAD_ENTRY' ||
@@ -151,8 +226,8 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
     setMenuOpen(false)
     if (key === 'export-xlsx') onExport?.(stage, 'xlsx')
     if (key === 'export-pdf') onExport?.(stage, 'pdf')
-    if (key === 'move-left') onMoveStageLeft?.(stage)
-    if (key === 'move-right') onMoveStageRight?.(stage)
+    if (key === 'move-left') onMoveStage?.(stage, -1)
+    if (key === 'move-right') onMoveStage?.(stage, 1)
     if (key === 'rename') onRenameStage?.(stage)
     if (key === 'delete') onDeleteStage?.(stage)
   }
@@ -321,7 +396,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
           <Select<ResponseFilter>
             size="small"
             value={effectiveResponseFilter}
-            onChange={onResponseFilterChange}
+            onChange={(value) => onResponseFilterChange(stage.id, value)}
             aria-label="Filtrar resposta dos leads"
             placeholder="Resposta"
             style={{ flex: 1, minWidth: 0, fontSize: '11px' }}
@@ -333,7 +408,10 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
                     { value: 'withResponse' as const, label: 'Com resposta' },
                   ]
                 : []),
-              ...(showExpiredFilter ? [{ value: 'expired' as const, label: 'Expirados' }] : []),
+              ...(showExpiredFilter ? [
+                { value: 'expired' as const, label: 'Expirados' },
+                { value: 'lockedBySale' as const, label: 'Comprou em outro funil' },
+              ] : []),
             ]}
           />
         </div>
@@ -341,10 +419,31 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
       </div>
 
       <div
-        ref={setNodeRef}
+        ref={setContentRef}
         style={contentStyle}
+        data-kanban-scroll-container="true"
+        onScroll={handleContentScroll}
       >
-        {effectiveResponseFilter === 'expired' ? (
+        {effectiveResponseFilter === 'lockedBySale' ? (
+          lockedLoading ? <Spin size="small" /> : (
+            <>
+              {lockedLeads.map((lead) => (
+                <Card key={lead.leadId} size="small" style={{ marginBottom: 8, opacity: 0.88 }}>
+                  <Typography.Text strong ellipsis={{ tooltip: lead.name }}>{lead.name}</Typography.Text>
+                  <div style={{ color: token.colorTextSecondary, fontSize: 12, marginTop: 6 }}>
+                    Comprou em outro funil · {lead.pipelineStageName ?? 'Etapa não informada'}
+                  </div>
+                  <div style={{ color: token.colorTextSecondary, fontSize: 12 }}>
+                    Travado em {new Date(lead.lockedAt).toLocaleString('pt-BR')}
+                  </div>
+                </Card>
+              ))}
+              {lockedLeadCount > 20 && onLockedPageChange && (
+                <Pagination size="small" current={lockedPage} pageSize={20} total={lockedLeadCount} onChange={onLockedPageChange} />
+              )}
+            </>
+          )
+        ) : effectiveResponseFilter === 'expired' ? (
           expiredLoading ? (
             <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}>
               <Spin />
@@ -366,10 +465,71 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
             </>
           )
         ) : (
-          <SortableContext items={sortedLeads.map((l) => l.id)} strategy={verticalListSortingStrategy}>
-            {sortedLeads.map((lead) => (
-              <LeadCard
-                key={lead.id}
+          <>
+            {performancePolicy.virtualized ? (
+              <div style={{ height: virtualizer.getTotalSize(), position: 'relative', width: '100%' }}>
+                {virtualItems.map((virtualItem) => {
+                  const lead = visibleLeads[virtualItem.index]
+                  if (!lead) return null
+                  return (
+                    <div
+                      key={lead.id}
+                      ref={virtualizer.measureElement}
+                      data-index={virtualItem.index}
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        transform: `translateY(${virtualItem.start}px)`,
+                        paddingBottom: 4,
+                      }}
+                    >
+                      <LeadCard
+                        boardIndex={virtualItem.index}
+                        positionable={positionable}
+                        lead={lead}
+                        onEdit={onEdit}
+                        onClick={onClick}
+                        onGenerateSale={onGenerateSale}
+                        generatingSaleId={generatingSaleId}
+                        brokerName={resolveBrokerName?.(lead)}
+                        onAcceptLead={onAcceptLead}
+                        showAcceptanceActions={lead.status === LeadStatus.AwaitingAcceptance}
+                        canAcceptLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId}
+                        isAcceptingLead={acceptingLeadId === lead.id}
+                        onRejectLead={onRejectLead}
+                        canRejectLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId}
+                        isRejectingLead={rejectingLeadId === lead.id}
+                        isAwaitingAcceptance={
+                          !isAdmin && (
+                            lead.status === LeadStatus.AwaitingAcceptance &&
+                            Boolean(lead.assignedBrokerId) &&
+                            !lead.acceptedAt
+                          )
+                        }
+                        onEditTags={onEditTags}
+                        availableTags={availableTags}
+                        onQuickTagsChange={onQuickTagsChange}
+                        availableBusinessStatuses={availableBusinessStatuses}
+                        onQuickBusinessStatusChange={onQuickBusinessStatusChange}
+                        businessStatusUpdating={businessStatusUpdatingLeadId === lead.id}
+                        onMarkResponse={onMarkResponse}
+                        onReactivateResponse={onReactivateResponse}
+                        onAbandonLead={onAbandonLead}
+                        onDeleteLead={onDeleteLead}
+                        canDeleteLead={(isAdmin || lead.ownerBrokerId === currentUserId) && !lead.saleId}
+                        responseUpdating={responseUpdatingLeadId === lead.id}
+                      />
+                    </div>
+                  )
+                })}
+              </div>
+            ) : visibleLeads.map((lead, index) => (
+              <React.Fragment key={lead.id}>
+                <LeadCard
+                boardIndex={index}
+                positionable={positionable}
                 lead={lead}
                 onEdit={onEdit}
                 onClick={onClick}
@@ -393,6 +553,9 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
                 onEditTags={onEditTags}
                 availableTags={availableTags}
                 onQuickTagsChange={onQuickTagsChange}
+                availableBusinessStatuses={availableBusinessStatuses}
+                onQuickBusinessStatusChange={onQuickBusinessStatusChange}
+                businessStatusUpdating={businessStatusUpdatingLeadId === lead.id}
                 onMarkResponse={onMarkResponse}
                 onReactivateResponse={onReactivateResponse}
                 onAbandonLead={onAbandonLead}
@@ -400,8 +563,19 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
                 canDeleteLead={(isAdmin || lead.ownerBrokerId === currentUserId) && !lead.saleId}
                 responseUpdating={responseUpdatingLeadId === lead.id}
               />
+              </React.Fragment>
             ))}
-          </SortableContext>
+            {hasMoreLeads && showMoreButton && (
+              <Button
+                type="text"
+                size="small"
+                onClick={() => setVisibleLeadLimit((current) => current + performancePolicy.pageSize)}
+                style={{ marginTop: 4, color: token.colorPrimary }}
+              >
+                Mostrar mais ({sortedLeads.length - visibleLeads.length})
+              </Button>
+            )}
+          </>
         )}
       </div>
     </div>

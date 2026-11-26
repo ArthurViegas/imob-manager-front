@@ -1,6 +1,5 @@
 import React, { memo, useEffect, useMemo, useState } from 'react'
-import { useSortable } from '@dnd-kit/sortable'
-import { CSS } from '@dnd-kit/utilities'
+import { useDraggable, useDroppable } from '@dnd-kit/core'
 import { Phone, Envelope, Calendar, User, Lock, Check, X, Tag as TagIcon, Copy, DotsThreeVertical } from '@phosphor-icons/react'
 import { Lead, LeadSource, LeadStatus, getLeadSourceLabel } from '../../../types/lead'
 import { Dropdown, Spin, theme } from 'antd'
@@ -15,6 +14,8 @@ import { getLeadOriginLabel } from '../../../constants/leadConstants'
 import LeadTagsDisplay from '../LeadTags/LeadTagsDisplay'
 import LeadTagsQuickMenu from '../LeadTags/LeadTagsQuickMenu'
 import type { Tag } from '../../../types/tag'
+import type { LeadBusinessStatus } from '../../../types/leadBusinessStatus'
+import LeadBusinessStatusQuickMenu from '../LeadBusinessStatus/LeadBusinessStatusQuickMenu'
 
 dayjs.extend(relativeTime)
 dayjs.locale('pt-br')
@@ -37,15 +38,24 @@ interface LeadCardProps {
   onEditTags?: (lead: Lead) => void
   availableTags?: Tag[]
   onQuickTagsChange?: (lead: Lead, tagIds: string[]) => void
+  availableBusinessStatuses?: LeadBusinessStatus[]
+  onQuickBusinessStatusChange?: (lead: Lead, businessStatusId: string) => Promise<void> | void
+  businessStatusUpdating?: boolean
   onMarkResponse?: (lead: Lead) => void
   onReactivateResponse?: (lead: Lead) => void
   onAbandonLead?: (lead: Lead) => void
   onDeleteLead?: (lead: Lead) => void
   canDeleteLead?: boolean
   responseUpdating?: boolean
+  // Board position metadata: index inside the column's displayed list and
+  // whether manual reordering applies (columns under a custom sort option or
+  // auxiliary lists are not positionable). The DragOverlay copy disables dnd.
+  boardIndex?: number
+  positionable?: boolean
+  dndEnabled?: boolean
 }
 
-const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags, availableTags = [], onQuickTagsChange, onMarkResponse, onReactivateResponse, onAbandonLead, onDeleteLead, canDeleteLead = false, responseUpdating = false }) => {
+const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags, availableTags = [], onQuickTagsChange, availableBusinessStatuses = [], onQuickBusinessStatusChange, businessStatusUpdating = false, onMarkResponse, onReactivateResponse, onAbandonLead, onDeleteLead, canDeleteLead = false, responseUpdating = false, boardIndex = -1, positionable = false, dndEnabled = true }) => {
   const { token } = theme.useToken()
   const ui = useUiFeedback()
   const contactRestricted = lead.contactInfoRestricted === true
@@ -77,16 +87,33 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
   const {
     attributes,
     listeners,
-    setNodeRef,
-    transform,
-    transition,
+    setNodeRef: setDraggableRef,
     isDragging,
-  } = useSortable({ id: lead.id, disabled: lead.saleId !== null || isAwaitingAcceptance })
+  } = useDraggable({ id: lead.id, disabled: !dndEnabled || lead.saleId !== null || isAwaitingAcceptance })
 
+  // Cards double as drop targets so the parent can resolve the insertion index
+  // between neighbors when reordering is enabled for the column.
+  const { setNodeRef: setDroppableRef } = useDroppable({
+    id: lead.id,
+    disabled: !dndEnabled || !positionable,
+    data: {
+      type: 'card',
+      stageId: lead.pipelineStageId,
+      index: boardIndex,
+    },
+  })
+
+  const setCardRef = (node: HTMLDivElement | null) => {
+    setDraggableRef(node)
+    setDroppableRef(node)
+  }
+
+  // Do not apply the transform to the original card: the DragOverlay already
+  // renders the moving copy. Keeping the origin in place preserves the visual
+  // projection of where the lead will remain until the drop succeeds.
   const dndStyle = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.5 : 1,
+    opacity: isDragging ? 0.35 : 1,
+    boxShadow: isDragging ? 'none' : undefined,
   }
 
   const getRelativeTime = (dateString: string) => {
@@ -309,7 +336,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
 
   return (
     <div
-      ref={setNodeRef}
+      ref={setCardRef}
       style={cardStyle}
       {...attributes}
       {...listeners}
@@ -447,6 +474,21 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
           <span style={emailTextStyle}>{!contactRestricted ? lead.email ?? '' : ''}</span>
         </div>
 
+        {onQuickBusinessStatusChange && lead.sentToAnalysisAt && (
+          <div
+            style={{ display: 'flex', alignItems: 'center', marginTop: '2px' }}
+            onClick={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <LeadBusinessStatusQuickMenu
+              statuses={availableBusinessStatuses}
+              selectedStatusId={lead.businessStatus?.id}
+              onChange={(statusId) => onQuickBusinessStatusChange(lead, statusId)}
+              saving={businessStatusUpdating}
+            />
+          </div>
+        )}
+
         <div style={{ ...metaRowStyle, marginTop: '4px', gap: '6px', flexWrap: 'wrap' }}>
           <span style={sourceBadgeStyle}>
             {getLeadOriginLabel(lead.leadOrigin) ?? getLeadSourceLabel(lead)}
@@ -504,6 +546,12 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
             >
               Venda Gerada
             </button>
+          </div>
+        )}
+
+        {lead.autoMatchNote && (
+          <div style={{ ...metaRowStyle, marginTop: '8px', color: token.colorTextSecondary }}>
+            {lead.autoMatchNote}
           </div>
         )}
 

@@ -4,10 +4,13 @@ import { useBreakpoint } from '../../../hooks/useBreakpoint'
 export interface DashboardMetricGridProps {
   children: React.ReactNode
   minColumnWidth?: number
+  // Forces all cards into a single full-width row (equal columns) on
+  // non-mobile; children are rendered in the card's compact layout.
+  singleRow?: boolean
 }
 
 // Purely structural. Delegates all content decisions to DashboardMetricCard.
-const DashboardMetricGrid: React.FC<DashboardMetricGridProps> = ({ children, minColumnWidth = 220 }) => {
+const DashboardMetricGrid: React.FC<DashboardMetricGridProps> = ({ children, minColumnWidth = 220, singleRow = false }) => {
   const { isMobile } = useBreakpoint()
   const items = React.Children.toArray(children)
 
@@ -37,6 +40,26 @@ const DashboardMetricGrid: React.FC<DashboardMetricGridProps> = ({ children, min
             </div>
           )
         })}
+      </div>
+    )
+  }
+
+  if (singleRow) {
+    return (
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`,
+          gap: 8,
+        }}
+      >
+        {items.map((child, index) => (
+          <div key={index} style={{ minWidth: 0 }}>
+            {React.isValidElement(child)
+              ? React.cloneElement(child as React.ReactElement<{ compact?: boolean }>, { compact: true })
+              : child}
+          </div>
+        ))}
       </div>
     )
   }
