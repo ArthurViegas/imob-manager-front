@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState, useMemo, useRef, useDeferredValue } from 'react'
 import dayjs, { type Dayjs } from 'dayjs'
-import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useDndContext, useSensor, useSensors } from '@dnd-kit/core'
+import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, MeasuringStrategy, PointerSensor, useDndContext, useSensor, useSensors } from '@dnd-kit/core'
 import { Input, Select, Button, Modal, Spin, theme, Segmented, DatePicker, Dropdown, Tooltip, type MenuProps } from 'antd'
 import { MagnifyingGlass, Funnel, Plus, Tag as TagIcon, DotsThreeVertical } from '@phosphor-icons/react'
 import { Lead, LeadStatus, canViewLeadContact, type LeadResponseStatus } from '../../../types/lead'
@@ -62,20 +62,30 @@ const getLeadKanbanFiltersKey = (organizationId: string, userId: string) =>
 // reference and memoized columns don't re-render over a fresh [] literal.
 const EMPTY_LEADS: Lead[] = []
 
+const yieldToMainThread = () => new Promise<void>((resolve) => {
+  setTimeout(resolve, 0)
+})
+
 // Reuses previous lead object references when the fetched payload is
 // identical, so memoized cards/columns skip re-rendering on poll refreshes.
 // When nothing changed, returns the same array reference and React bails out.
-const mergeLeadsPreservingRefs = (previous: Lead[], next: Lead[]): Lead[] => {
+// The per-lead payload comparison is chunked (~60 leads per task) so the
+// merge never blocks input handling with a single long task.
+const mergeLeadsPreservingRefs = async (previous: Lead[], next: Lead[]): Promise<Lead[]> => {
   const previousById = new Map(previous.map((lead) => [lead.id, lead]))
   let changed = next.length !== previous.length
-  const merged = next.map((lead) => {
+  const merged = new Array<Lead>(next.length)
+  for (let index = 0; index < next.length; index += 1) {
+    if (index > 0 && index % 60 === 0) await yieldToMainThread()
+    const lead = next[index]
     const existing = previousById.get(lead.id)
     if (existing && JSON.stringify(existing) === JSON.stringify(lead)) {
-      return existing
+      merged[index] = existing
+    } else {
+      changed = true
+      merged[index] = lead
     }
-    changed = true
-    return lead
-  })
+  }
   return changed ? merged : previous
 }
 
@@ -103,6 +113,7 @@ const ActiveLeadOverlay: React.FC<ActiveLeadOverlayProps> = ({
           onEdit={onEdit}
           onGenerateSale={onGenerateSale}
           generatingSaleId={generatingSaleId}
+          dndEnabled={false}
         />
       ) : null}
     </DragOverlay>
@@ -158,7 +169,11 @@ const LeadsKanban: React.FC = () => {
   const [stageModalOpen, setStageModalOpen] = useState(false)
   const [editingStage, setEditingStage] = useState<PipelineStage | null>(null)
   const [savingStage, setSavingStage] = useState(false)
-  const [pendingStageChange, setPendingStageChange] = useState<{ leadId: string; targetStageId: string } | null>(null)
+  const [pendingStageChange, setPendingStageChange] = useState<{
+    leadId: string
+    targetStageId: string
+    position?: { beforeLeadId?: string; afterLeadId?: string }
+  } | null>(null)
   const [tags, setTags] = useState<TagModel[]>([])
   const [businessStatuses, setBusinessStatuses] = useState<LeadBusinessStatus[]>([])
   const [businessStatusUpdatingLeadId, setBusinessStatusUpdatingLeadId] = useState<string | null>(null)
@@ -351,7 +366,7 @@ const LeadsKanban: React.FC = () => {
     setLoading(true)
     try {
       const data = await getLeads(period)
-      setLeads((previous) => mergeLeadsPreservingRefs(previous, data))
+      setLeads(await mergeLeadsPreservingRefs(leadsRef.current, data))
     } catch (error) {
       ui.error('Erro ao carregar leads')
     } finally {
@@ -516,11 +531,15 @@ const LeadsKanban: React.FC = () => {
       }
     })
 
-    // Order every column by stage-entry recency: the last lead to enter a
-    // stage stays on top. In the LEAD_ACCEPTED stage this equals the order of
-    // acceptance (StageEnteredAt is stamped together with AcceptedAt).
-    const byStageEntryDesc = (a: Lead, b: Lead) =>
-      new Date(b.stageEnteredAt ?? b.createdAt).getTime() - new Date(a.stageEnteredAt ?? a.createdAt).getTime()
+    // Order every column by the effective board rank: an explicit BoardOrder
+    // (manual drag) wins; otherwise the rank is derived from stage-entry
+    // recency so the last lead to enter a stage stays on top. In the
+    // LEAD_ACCEPTED stage the automatic order equals the order of acceptance
+    // (StageEnteredAt is stamped together with AcceptedAt).
+    const boardRank = (lead: Lead) =>
+      lead.boardOrder ?? -new Date(lead.stageEnteredAt ?? lead.createdAt).getTime()
+
+    const byStageEntryDesc = (a: Lead, b: Lead) => boardRank(a) - boardRank(b)
 
     Object.keys(grouped).forEach((stageId) => {
       grouped[stageId].sort(byStageEntryDesc)
@@ -696,7 +715,7 @@ const LeadsKanban: React.FC = () => {
         })
       }
 
-      setLeads((previous) => mergeLeadsPreservingRefs(previous, data))
+      setLeads(await mergeLeadsPreservingRefs(leadsRef.current, data))
     } catch (error) {
       console.error('Silent lead refresh failed', error)
     }
@@ -809,6 +828,10 @@ const LeadsKanban: React.FC = () => {
     // dnd-kit directly, so starting a drag does not rerender every card.
     isDraggingRef.current = true
   }
+
+  const handleDragCancel = useCallback(() => {
+    isDraggingRef.current = false
+  }, [])
 
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event
@@ -1537,6 +1560,187 @@ const LeadsKanban: React.FC = () => {
     overflow: 'hidden',
   }
 
+  // Keep modal/detail state outside the DnD subtree. Opening a lead detail
+  // modal should not rebuild every sortable column and card.
+  const boardContent = useMemo(() => (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCorners}
+      measuring={{
+        droppable: {
+          strategy: MeasuringStrategy.WhileDragging,
+        },
+      }}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+      onDragCancel={handleDragCancel}
+    >
+      {stages.map((stage, index) => (
+        <KanbanColumn
+          key={stage.id}
+          stage={stage}
+          leads={leadsByStage[stage.id] ?? EMPTY_LEADS}
+          onEdit={handleEdit}
+          onClick={handleViewDetails}
+          onGenerateSale={handleGenerateSale}
+          generatingSaleId={generatingSaleCardId}
+          resolveBrokerName={resolveBrokerName}
+          onAcceptLead={handleAcceptLead}
+          currentUserId={user?.id}
+          acceptingLeadId={acceptingLeadId}
+          onRejectLead={handleRejectLead}
+          rejectingLeadId={rejectingLeadId}
+          onRenameStage={isAdminEquivalent ? handleRenameStage : undefined}
+          onDeleteStage={isAdminEquivalent ? handleDeleteStage : undefined}
+          onMoveStage={isAdminEquivalent ? handleMoveStage : undefined}
+          canMoveLeft={index > 0}
+          canMoveRight={index < stages.length - 1}
+          canManageStages={isAdminEquivalent}
+          onExport={handleExport}
+          onEditTags={handleEditTags}
+          availableTags={tags}
+          onQuickTagsChange={handleQuickTagsChange}
+          availableBusinessStatuses={businessStatuses}
+          onQuickBusinessStatusChange={handleQuickBusinessStatusChange}
+          businessStatusUpdatingLeadId={businessStatusUpdatingLeadId}
+          isAdmin={isAdminEquivalent}
+          responseFilter={responseFilters[stage.id] ?? 'all'}
+          onResponseFilterChange={handleResponseFilterChange}
+          expiredLeads={
+            stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
+              ? expiredLeads
+              : undefined
+          }
+          expiredLeadCount={
+            stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
+              ? expiredTotal
+              : undefined
+          }
+          showExpiredFilter={
+            (user?.profileType === ProfileType.BROKER ||
+              (isAdminEquivalent && brokerFilter !== null)) &&
+            stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
+          }
+          expiredLoading={expiredLoading}
+          expiredPage={expiredPage}
+          onExpiredPageChange={handleExpiredPageChange}
+          lockedLeads={
+            stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
+              ? lockedLeads
+              : undefined
+          }
+          lockedLeadCount={
+            stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
+              ? lockedTotal
+              : undefined
+          }
+          lockedLoading={lockedLoading}
+          lockedPage={lockedPage}
+          onLockedPageChange={handleLockedPageChange}
+          onMarkResponse={handleMarkResponse}
+          onReactivateResponse={handleReactivateResponse}
+          onAbandonLead={setAbandonModalLead}
+          onDeleteLead={handleDeleteLead}
+          responseUpdatingLeadId={responseUpdatingLeadId}
+          headerExtra={
+            stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit
+              ? visitHeaderExtra
+              : stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadClosing
+                ? closingHeaderExtra
+                : stage.requiredStageType?.code === REQUIRED_STAGE_CODES.Qualification
+                  ? qualificationHeaderExtra
+                  : undefined
+          }
+        />
+      ))}
+
+      {leadsByStage[orphanStage.id]?.length > 0 && (
+        <KanbanColumn
+          key={orphanStage.id}
+          stage={orphanStage}
+          leads={leadsByStage[orphanStage.id]}
+          onEdit={handleEdit}
+          onClick={handleViewDetails}
+          onGenerateSale={handleGenerateSale}
+          generatingSaleId={generatingSaleCardId}
+          resolveBrokerName={resolveBrokerName}
+          currentUserId={user?.id}
+          canManageStages={false}
+          onEditTags={handleEditTags}
+          availableTags={tags}
+          onQuickTagsChange={handleQuickTagsChange}
+          availableBusinessStatuses={businessStatuses}
+          onQuickBusinessStatusChange={handleQuickBusinessStatusChange}
+          businessStatusUpdatingLeadId={businessStatusUpdatingLeadId}
+          isAdmin={isAdminEquivalent}
+          responseFilter={responseFilters[orphanStage.id] ?? 'all'}
+          onResponseFilterChange={handleResponseFilterChange}
+          onMarkResponse={handleMarkResponse}
+          onReactivateResponse={handleReactivateResponse}
+          onAbandonLead={setAbandonModalLead}
+          onDeleteLead={handleDeleteLead}
+          responseUpdatingLeadId={responseUpdatingLeadId}
+        />
+      )}
+
+      <ActiveLeadOverlay
+        leads={leads}
+        onEdit={handleEdit}
+        onGenerateSale={handleGenerateSale}
+        generatingSaleId={generatingSaleCardId}
+      />
+    </DndContext>
+  ), [
+    sensors,
+    handleDragEnd,
+    handleDragCancel,
+    stages,
+    leadsByStage,
+    handleEdit,
+    handleViewDetails,
+    handleGenerateSale,
+    generatingSaleCardId,
+    resolveBrokerName,
+    handleAcceptLead,
+    user?.id,
+    acceptingLeadId,
+    handleRejectLead,
+    rejectingLeadId,
+    isAdminEquivalent,
+    handleRenameStage,
+    handleDeleteStage,
+    handleMoveStage,
+    handleExport,
+    handleEditTags,
+    tags,
+    handleQuickTagsChange,
+    businessStatuses,
+    handleQuickBusinessStatusChange,
+    businessStatusUpdatingLeadId,
+    responseFilters,
+    handleResponseFilterChange,
+    expiredLeads,
+    expiredTotal,
+    brokerFilter,
+    expiredLoading,
+    expiredPage,
+    handleExpiredPageChange,
+    lockedLeads,
+    lockedTotal,
+    lockedLoading,
+    lockedPage,
+    handleLockedPageChange,
+    handleMarkResponse,
+    handleReactivateResponse,
+    handleDeleteLead,
+    responseUpdatingLeadId,
+    visitHeaderExtra,
+    closingHeaderExtra,
+    qualificationHeaderExtra,
+    orphanStage,
+    leads,
+  ])
+
   const headerStyle: React.CSSProperties = {
     marginBottom: '20px',
     paddingBottom: '16px',
@@ -1701,130 +1905,7 @@ const LeadsKanban: React.FC = () => {
       </div>
 
       <div style={boardStyle}>
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCorners}
-          onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
-          onDragCancel={() => {
-            isDraggingRef.current = false
-          }}
-        >
-          {stages.map((stage, index) => (
-            <KanbanColumn
-              key={stage.id}
-              stage={stage}
-              leads={leadsByStage[stage.id] ?? EMPTY_LEADS}
-              onEdit={handleEdit}
-              onClick={handleViewDetails}
-              onGenerateSale={handleGenerateSale}
-              generatingSaleId={generatingSaleCardId}
-              resolveBrokerName={resolveBrokerName}
-              onAcceptLead={handleAcceptLead}
-              currentUserId={user?.id}
-              acceptingLeadId={acceptingLeadId}
-              onRejectLead={handleRejectLead}
-              rejectingLeadId={rejectingLeadId}
-              onRenameStage={isAdminEquivalent ? handleRenameStage : undefined}
-              onDeleteStage={isAdminEquivalent ? handleDeleteStage : undefined}
-              onMoveStage={isAdminEquivalent ? handleMoveStage : undefined}
-              canMoveLeft={index > 0}
-              canMoveRight={index < stages.length - 1}
-              canManageStages={isAdminEquivalent}
-              onExport={handleExport}
-              onEditTags={handleEditTags}
-              availableTags={tags}
-              onQuickTagsChange={handleQuickTagsChange}
-              availableBusinessStatuses={businessStatuses}
-              onQuickBusinessStatusChange={handleQuickBusinessStatusChange}
-              businessStatusUpdatingLeadId={businessStatusUpdatingLeadId}
-              isAdmin={isAdminEquivalent}
-              responseFilter={responseFilters[stage.id] ?? 'all'}
-              onResponseFilterChange={handleResponseFilterChange}
-              expiredLeads={
-                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
-                  ? expiredLeads
-                  : undefined
-              }
-              expiredLeadCount={
-                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
-                  ? expiredTotal
-                  : undefined
-              }
-              showExpiredFilter={
-                (user?.profileType === ProfileType.BROKER ||
-                  (isAdminEquivalent && brokerFilter !== null)) &&
-                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
-              }
-              expiredLoading={expiredLoading}
-              expiredPage={expiredPage}
-              onExpiredPageChange={handleExpiredPageChange}
-              lockedLeads={
-                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
-                  ? lockedLeads
-                  : undefined
-              }
-              lockedLeadCount={
-                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry
-                  ? lockedTotal
-                  : undefined
-              }
-              lockedLoading={lockedLoading}
-              lockedPage={lockedPage}
-              onLockedPageChange={handleLockedPageChange}
-              onMarkResponse={handleMarkResponse}
-              onReactivateResponse={handleReactivateResponse}
-              onAbandonLead={setAbandonModalLead}
-              onDeleteLead={handleDeleteLead}
-              responseUpdatingLeadId={responseUpdatingLeadId}
-              headerExtra={
-                stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit
-                  ? visitHeaderExtra
-                  : stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadClosing
-                    ? closingHeaderExtra
-                    : stage.requiredStageType?.code === REQUIRED_STAGE_CODES.Qualification
-                      ? qualificationHeaderExtra
-                      : undefined
-              }
-            />
-          ))}
-
-          {leadsByStage[orphanStage.id]?.length > 0 && (
-            <KanbanColumn
-              key={orphanStage.id}
-              stage={orphanStage}
-              leads={leadsByStage[orphanStage.id]}
-              onEdit={handleEdit}
-              onClick={handleViewDetails}
-              onGenerateSale={handleGenerateSale}
-              generatingSaleId={generatingSaleCardId}
-              resolveBrokerName={resolveBrokerName}
-              currentUserId={user?.id}
-              canManageStages={false}
-              onEditTags={handleEditTags}
-              availableTags={tags}
-              onQuickTagsChange={handleQuickTagsChange}
-              availableBusinessStatuses={businessStatuses}
-              onQuickBusinessStatusChange={handleQuickBusinessStatusChange}
-              businessStatusUpdatingLeadId={businessStatusUpdatingLeadId}
-              isAdmin={isAdminEquivalent}
-              responseFilter={responseFilters[orphanStage.id] ?? 'all'}
-              onResponseFilterChange={handleResponseFilterChange}
-              onMarkResponse={handleMarkResponse}
-              onReactivateResponse={handleReactivateResponse}
-              onAbandonLead={setAbandonModalLead}
-              onDeleteLead={handleDeleteLead}
-              responseUpdatingLeadId={responseUpdatingLeadId}
-            />
-          )}
-
-          <ActiveLeadOverlay
-            leads={leads}
-            onEdit={handleEdit}
-            onGenerateSale={handleGenerateSale}
-            generatingSaleId={generatingSaleCardId}
-          />
-        </DndContext>
+        {boardContent}
       </div>
 
       <Modal
