@@ -336,14 +336,14 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
 
   return (
     <div
-      ref={setNodeRef}
+      ref={setCardRef}
       style={cardStyle}
       {...attributes}
       {...listeners}
       onClick={() => onClick?.(lead)}
       className="lead-card"
     >
-      {(lead.tags && lead.tags.length > 0) || onEditTags || onMarkResponse || onReactivateResponse || (onQuickBusinessStatusChange && lead.sentToAnalysisAt) ? (
+      {(lead.tags && lead.tags.length > 0) || onEditTags || onMarkResponse || onReactivateResponse ? (
         <div
           style={{
             display: 'flex',
@@ -381,14 +381,6 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
             >
               <TagIcon size={16} weight="regular" />
             </button>
-          )}
-          {onQuickBusinessStatusChange && lead.sentToAnalysisAt && (
-            <LeadBusinessStatusQuickMenu
-              statuses={availableBusinessStatuses}
-              selectedStatusId={lead.businessStatus?.id}
-              onChange={(statusId) => onQuickBusinessStatusChange(lead, statusId)}
-              saving={businessStatusUpdating}
-            />
           )}
           {(onMarkResponse && responseActionAllowed
             || onReactivateResponse && (lead.responseStatus === 'STOPPED_RESPONDING' || lead.responseStatus === 'NO_RESPONSE')
@@ -481,6 +473,21 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
           <Envelope size={14} weight="regular" aria-hidden="true" />
           <span style={emailTextStyle}>{!contactRestricted ? lead.email ?? '' : ''}</span>
         </div>
+
+        {onQuickBusinessStatusChange && lead.sentToAnalysisAt && (
+          <div
+            style={{ display: 'flex', alignItems: 'center', marginTop: '2px' }}
+            onClick={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <LeadBusinessStatusQuickMenu
+              statuses={availableBusinessStatuses}
+              selectedStatusId={lead.businessStatus?.id}
+              onChange={(statusId) => onQuickBusinessStatusChange(lead, statusId)}
+              saving={businessStatusUpdating}
+            />
+          </div>
+        )}
 
         <div style={{ ...metaRowStyle, marginTop: '4px', gap: '6px', flexWrap: 'wrap' }}>
           <span style={sourceBadgeStyle}>
