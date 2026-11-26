@@ -615,18 +615,19 @@ Cross-cutting infrastructure:
 - `ThemeModeProvider` / `useThemeMode`
 - Ant Design token bridge (`AntdConfigBridge`)
 
-### Card copy-to-clipboard action
-- Purpose: quick "copy entity data" shortcut on compact card surfaces (e.g. Kanban lead cards) so users can copy values (like `Nome - Telefone`) without opening a modal.
-- Location/reference implementation: `src/App/components/LeadCard/LeadCard.tsx` (header action next to the `Info` button).
+### Card copy-to-clipboard action (collapsed edge strip)
+- Purpose: quick "copy entity data" shortcut on compact card surfaces (e.g. Kanban lead cards) so users can copy the grouped contact fields (nome, telefone, e-mail) without opening a modal.
+- Location/reference implementation: `src/App/components/LeadCard/LeadCard.tsx` (contact block spanning the name/phone/email rows).
 - Behavior:
-  - Icon-only ghost button using `Copy` from `@phosphor-icons/react`, placed in the card header action group, styled with the shared `buttonStyle` (transparent, `colorTextSecondary`).
-  - Minimum touch target of 40x40px (`minWidth`/`minHeight`) so it remains tappable on mobile.
+  - The copy affordance is an **absolutely positioned tab glued to the card's left edge** (`position: absolute; left: -<card-padding>`), spanning the contact rows vertically. Collapsed it renders as a thin ~5px accent marker; hovering the contact block expands it to ~16px, revealing the `Copy` icon (`@phosphor-icons/react`). Because it lives outside the layout flow, the expansion never shifts the text.
+  - One click copies all contact fields as newline-separated lines via `navigator.clipboard.writeText`, with the hidden-`textarea` + `document.execCommand('copy')` fallback for non-secure contexts.
   - Must call `e.stopPropagation()` on `onClick` **and** `onMouseDown` so it never triggers card click or drag-and-drop.
-  - Uses `navigator.clipboard.writeText` with a hidden-`textarea` + `document.execCommand('copy')` fallback for non-secure contexts.
+  - Accent tint (`rgba(255,122,24,…)`): stronger when collapsed (reads as an edge marker), lighter when expanded (reads as a button); right-side corners rounded to match the card radius.
   - Feedback via `useUiFeedback()` (`ui.success(...)` / `ui.error(...)`) — never `message.*` directly.
-  - Only rendered when the underlying data is actually available/visible (e.g. not rendered when `contactInfoRestricted` masks the field).
-- When to use: cards where users frequently need to copy one or two fields (contact info, IDs, codes) and opening a detail modal would be unnecessary friction.
-- When not to use: dense multi-field copying (use the details modal instead), or when the field may be masked/restricted for the current user.
+  - Only rendered when the data is actually available/visible (e.g. not rendered when `contactInfoRestricted` masks the fields).
+  - Line icons inside the card rows use `display: block` (+ `flexShrink: 0`): inline SVGs align to the text baseline and look vertically off-center.
+- When to use: cards where users frequently need to copy a small fixed group of related fields (contact info, identifiers) and opening a detail modal would be unnecessary friction.
+- When not to use: dense multi-field copying (use the details modal instead), fields that may be masked/restricted for the current user, or surfaces where a persistent always-expanded button is preferred for discoverability.
 
 ### FormSectionCard
 - Purpose: wrap a group of related form fields into an independent, elevated card (icon + title header), replacing divider-only section separation in create/edit modals.
