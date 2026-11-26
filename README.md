@@ -1,70 +1,57 @@
-# Imob Manager Frontend
+# IMOB Manager — Frontend
 
-React + TypeScript application powered by Vite.
+SPA React + TypeScript (Vite) do IMOB Manager — CRM imobiliário com kanban
+de leads, vendas, comissões e dashboards.
+
+## Quick start
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+```
+
+A API fica em `https://localhost:7121` (ver backend). Build de produção:
+`npm run build` (`tsc -b` + `vite build`).
 
 ## Environment configuration
 
-The frontend talks to the backend through the `VITE_API_URL` variable (read via `import.meta.env.VITE_API_URL`).
+O frontend fala com o backend via `VITE_API_URL` (`import.meta.env.VITE_API_URL`).
 
-1. Copy the example file and set your local endpoint:
+1. Copie o exemplo e ajuste para o seu backend local:
 
    ```bash
    cp .env.example .env.local
-   # edit .env.local and point to your local backend, e.g.
    # VITE_API_URL=https://localhost:7121/api
    ```
 
-2. When deploying (Render, Cloud Run, etc.), set `VITE_API_URL=https://imob-manager.onrender.com/api` (or the public API URL for that environment). Vite will inline the value at build time.
+2. Em deploy, defina `VITE_API_URL=https://imob-manager.onrender.com/api`
+   (ou a URL pública do ambiente). O Vite embute o valor no build.
 
-If `VITE_API_URL` is missing, services fall back to `https://localhost:7121/api`, which is handy for dev but not suitable for production.
+Se `VITE_API_URL` estiver ausente, os services usam
+`https://localhost:7121/api` — útil em dev, inadequado para produção.
 
-Currently, two official plugins are available:
+## Documentação
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- **Handover do sistema** (arquitetura, deploy, banco, permissões, runbook):
+  [`imob-manager/docs/handover/`](https://github.com/ArthurViegas/imob-manager/tree/develop/docs/handover)
+  no repo do backend.
+- **`AGENTS.md`** — convenções do repo: commits agrupados, e leitura
+  **obrigatória** de `skills/frontend-ui-patterns.md` antes de qualquer
+  mudança de UI.
+- **`MAIN_SPEC.md`** (workspace, `D:\projects\`) — especificação viva do
+  produto. Consultar antes de qualquer feature.
 
-## Expanding the ESLint configuration
+## Stack
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+React · TypeScript · Vite · Ant Design 5 · @phosphor-icons/react ·
+@dnd-kit (kanban) · @tanstack/react-virtual (colunas longas) · axios
 
-```js
-export default tseslint.config({
-  extends: [
-    // Remove ...tseslint.configs.recommended and replace with this
-    ...tseslint.configs.recommendedTypeChecked,
-    // Alternatively, use this for stricter rules
-    ...tseslint.configs.strictTypeChecked,
-    // Optionally, add this for stylistic rules
-    ...tseslint.configs.stylisticTypeChecked,
-  ],
-  languageOptions: {
-    // other options...
-    parserOptions: {
-      project: ['./tsconfig.node.json', './tsconfig.app.json'],
-      tsconfigRootDir: import.meta.dirname,
-    },
-  },
-})
-```
+## Branches e deploy
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+| Branch | Ambiente | Host |
+|---|---|---|
+| `develop` | NonProd | Vercel (auto no push) |
+| `main` | Produção | Vercel (auto no merge) |
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default tseslint.config({
-  plugins: {
-    // Add the react-x and react-dom plugins
-    'react-x': reactX,
-    'react-dom': reactDom,
-  },
-  rules: {
-    // other rules...
-    // Enable its recommended typescript rules
-    ...reactX.configs['recommended-typescript'].rules,
-    ...reactDom.configs.recommended.rules,
-  },
-})
-```
+- Produção entra apenas via PR `develop` → `main`, com a versão bumpada em
+  `package.json` + `package-lock.json` (alinhada com o `.csproj` do backend).
