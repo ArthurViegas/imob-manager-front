@@ -64,6 +64,10 @@ export interface Lead {
   acceptedAt?: string
   // When the lead entered its current pipeline stage (kanban column ordering)
   stageEnteredAt?: string
+  // Manual position within the kanban column. When null/undefined the card is
+  // ordered automatically by stageEnteredAt (newest entry on top). Effective
+  // rank: boardOrder ?? -stageEnteredAt ticks (ascending).
+  boardOrder?: number | null
   createdAt: string
   receivedAt?: string
   updatedAt?: string

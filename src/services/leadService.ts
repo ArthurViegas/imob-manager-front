@@ -221,6 +221,14 @@ export interface MoveLeadToStageQualificationPayload {
   qualificationReason?: string
 }
 
+// Drop position inside the target column: the ids of the cards directly above
+// (beforeLeadId) and below (afterLeadId) the insertion point. Omitted positions
+// keep the automatic ordering (top of the column on stage change).
+export interface MoveLeadToStagePositionPayload {
+  beforeLeadId?: string
+  afterLeadId?: string
+}
+
 type MoveLeadToStagePayload =
   | MoveLeadToStageVisitPayload
   | MoveLeadToStageClosingPayload
@@ -230,7 +238,7 @@ type MoveLeadToStagePayload =
 export const moveLeadToStage = async (
   id: string,
   pipelineStageId: string,
-  payload?: MoveLeadToStagePayload,
+  payload?: MoveLeadToStagePayload & MoveLeadToStagePositionPayload,
 ): Promise<Lead> => {
   const { data } = await api.patch<Lead>(`/leads/${id}/stage`, { pipelineStageId, ...payload })
   return data
