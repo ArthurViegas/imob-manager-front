@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState, useMemo, useRef, useDeferredValue } from 'react'
 import dayjs, { type Dayjs } from 'dayjs'
-import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, MeasuringStrategy, PointerSensor, useDndContext, useSensor, useSensors } from '@dnd-kit/core'
+import { DndContext, DragEndEvent, DragMoveEvent, DragOverlay, DragStartEvent, closestCorners, MeasuringStrategy, PointerSensor, useDndContext, useSensor, useSensors } from '@dnd-kit/core'
 import { Input, Select, Button, Modal, Spin, theme, Segmented, DatePicker, Dropdown, Tooltip, type MenuProps } from 'antd'
 import { MagnifyingGlass, Funnel, Plus, Tag as TagIcon, DotsThreeVertical } from '@phosphor-icons/react'
 import { Lead, LeadStatus, canViewLeadContact, type LeadResponseStatus } from '../../../types/lead'
@@ -232,6 +232,14 @@ const LeadsKanban: React.FC = () => {
 
   const POLL_INTERVAL_MS = 10000
   const isDraggingRef = useRef(false)
+  const dragPointerRef = useRef({ x: 0, y: 0 })
+  const columnAutoScrollFrameRef = useRef<number | null>(null)
+  // Each column publishes its displayed (sorted/paginated) list here so drag
+  // handlers can resolve the neighbor ids of a positional drop.
+  const columnListsRef = useRef<Map<string, Lead[]>>(new Map())
+  const registerVisibleLeads = useCallback((stageId: string, list: Lead[]) => {
+    columnListsRef.current.set(stageId, list)
+  }, [])
   const leadsRef = useRef<Lead[]>(leads)
   leadsRef.current = leads
   const entryPeriodRef = useRef<EntryPeriodFilter | undefined>(entryPeriod)
@@ -829,13 +837,96 @@ const LeadsKanban: React.FC = () => {
     isDraggingRef.current = true
   }
 
+  const stopColumnAutoScroll = useCallback(() => {
+    if (columnAutoScrollFrameRef.current !== null) {
+      cancelAnimationFrame(columnAutoScrollFrameRef.current)
+      columnAutoScrollFrameRef.current = null
+    }
+  }, [])
+
+  // dnd-kit can choose the page as the scroll ancestor when the draggable is
+  // inside a virtualized column. Keep auto-scroll scoped to the column under
+  // the pointer instead of allowing the whole Kanban page to move.
+  const runColumnAutoScroll = useCallback(() => {
+    if (!isDraggingRef.current) {
+      columnAutoScrollFrameRef.current = null
+      return
+    }
+
+    const { x, y } = dragPointerRef.current
+    const containers = Array.from(
+      document.querySelectorAll<HTMLDivElement>('[data-kanban-scroll-container="true"]'),
+    )
+    const container = containers.find((candidate) => {
+      const rect = candidate.getBoundingClientRect()
+      return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
+    })
+
+    if (container) {
+      const rect = container.getBoundingClientRect()
+      const edgeSize = 64
+      let speed = 0
+      if (y < rect.top + edgeSize && container.scrollTop > 0) {
+        speed = -Math.max(4, ((rect.top + edgeSize - y) / edgeSize) * 18)
+      } else if (
+        y > rect.bottom - edgeSize &&
+        container.scrollTop + container.clientHeight < container.scrollHeight
+      ) {
+        speed = Math.max(4, ((y - (rect.bottom - edgeSize)) / edgeSize) * 18)
+      }
+      if (speed !== 0) container.scrollBy({ top: speed, behavior: 'auto' })
+    }
+
+    columnAutoScrollFrameRef.current = requestAnimationFrame(runColumnAutoScroll)
+  }, [])
+
+  const handleDragMove = useCallback((event: DragMoveEvent) => {
+    const activator = event.activatorEvent as PointerEvent
+    dragPointerRef.current = {
+      x: activator.clientX + event.delta.x,
+      y: activator.clientY + event.delta.y,
+    }
+    if (columnAutoScrollFrameRef.current === null) {
+      columnAutoScrollFrameRef.current = requestAnimationFrame(runColumnAutoScroll)
+    }
+  }, [runColumnAutoScroll])
+
+  // Resolves the insertion point of a positional drop. Returns null when the
+  // destination cannot receive an explicit position (sorted/auxiliary views).
+  const computeDropTarget = (
+    event: DragEndEvent,
+  ): { stageId: string; index: number } | null => {
+    const { over, activatorEvent, delta } = event
+    if (!over) return null
+
+    const overData = over.data.current as
+      | { type?: string; stageId?: string; index?: number; positionable?: boolean }
+      | undefined
+    const pointerY = (activatorEvent as PointerEvent).clientY + delta.y
+
+    if (overData?.type === 'card' && overData.stageId) {
+      const placeAfter = pointerY > over.rect.top + over.rect.height / 2
+      return { stageId: overData.stageId, index: (overData.index ?? 0) + (placeAfter ? 1 : 0) }
+    }
+
+    if (overData?.type === 'column') {
+      if (overData.positionable === false) return null
+      const list = columnListsRef.current.get(over.id as string) ?? []
+      return { stageId: over.id as string, index: list.length }
+    }
+
+    return null
+  }
+
   const handleDragCancel = useCallback(() => {
     isDraggingRef.current = false
-  }, [])
+    stopColumnAutoScroll()
+  }, [stopColumnAutoScroll])
 
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event
     isDraggingRef.current = false
+    stopColumnAutoScroll()
 
     if (!over) return
 
@@ -864,16 +955,76 @@ const LeadsKanban: React.FC = () => {
       return
     }
 
-    const overLead = leads.find((l) => l.id === overId)
+    const overData = over.data.current as { type?: string } | undefined
+    const overLead = overData?.type === 'card' ? leads.find((l) => l.id === overId) : undefined
     const currentStageId = activeLead.pipelineStageId
     const targetStageId = overLead ? overLead.pipelineStageId : overId
     const targetStage = stages.find((s) => s.id === targetStageId)
 
     if (!targetStage) return
 
-    if (currentStageId === targetStageId) {
-      // Column order is deterministic (stageEnteredAt desc): same-column
-      // reordering is not allowed.
+    const sameStage = currentStageId === targetStageId
+
+    // Resolve neighbor ids around the insertion index. The dragged card is
+    // excluded from the list so before/after never point back at itself.
+    let beforeLeadId: string | undefined
+    let afterLeadId: string | undefined
+    const dropTarget = computeDropTarget(event)
+    if (dropTarget && dropTarget.stageId === targetStageId) {
+      const fullList = columnListsRef.current.get(targetStageId) ?? []
+      const withoutActive = fullList.filter((l) => l.id !== activeId)
+      let index = dropTarget.index
+
+      if (sameStage) {
+        const currentIndex = fullList.findIndex((l) => l.id === activeId)
+        if (index > currentIndex) index -= 1
+        beforeLeadId = index > 0 ? withoutActive[index - 1]?.id : undefined
+        afterLeadId = withoutActive[index]?.id
+
+        // Dropping on the card's own current slot changes nothing
+        const currentBefore = currentIndex > 0 ? fullList[currentIndex - 1]?.id : undefined
+        const currentAfter = currentIndex < fullList.length - 1 ? fullList[currentIndex + 1]?.id : undefined
+        if (beforeLeadId === currentBefore && afterLeadId === currentAfter) return
+      } else {
+        beforeLeadId = index > 0 ? withoutActive[index - 1]?.id : undefined
+        afterLeadId = withoutActive[index]?.id
+      }
+    }
+    const position = beforeLeadId || afterLeadId
+      ? { beforeLeadId, afterLeadId }
+      : undefined
+
+    // Mirrors the server-side effective-rank midpoint for the optimistic update
+    const rankOf = (id?: string) => {
+      const neighbor = id ? leads.find((l) => l.id === id) : undefined
+      return neighbor
+        ? neighbor.boardOrder ?? -new Date(neighbor.stageEnteredAt ?? neighbor.createdAt).getTime()
+        : undefined
+    }
+    const beforeRank = rankOf(beforeLeadId)
+    const afterRank = rankOf(afterLeadId)
+    const localBoardOrder =
+      beforeRank != null && afterRank != null ? (beforeRank + afterRank) / 2
+        : beforeRank != null ? beforeRank + 1000
+          : afterRank != null ? afterRank - 1000
+            : undefined
+
+    if (sameStage) {
+      // Pure reorder inside the column: no stage transition, no entry gates.
+      if (!position) return
+      const previousLeads = [...leads]
+      setLeads((prev) =>
+        prev.map((lead) =>
+          lead.id === activeId ? { ...lead, boardOrder: localBoardOrder ?? lead.boardOrder } : lead,
+        ),
+      )
+      try {
+        const movedLead = await moveLeadToStage(activeId, targetStageId, position)
+        setLeads((prev) => prev.map((lead) => (lead.id === movedLead.id ? movedLead : lead)))
+      } catch {
+        setLeads(previousLeads)
+        ui.error('Erro ao reordenar o lead')
+      }
       return
     }
 
@@ -920,7 +1071,7 @@ const LeadsKanban: React.FC = () => {
       targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadRequiresUpdate ||
       targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadInAnalysis
     ) {
-      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
+      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id, position })
       setEditingLead(activeLead)
       setEditModalOpen(true)
       return
@@ -933,7 +1084,7 @@ const LeadsKanban: React.FC = () => {
       targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit &&
       !activeLead.visitDoneAt
     ) {
-      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
+      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id, position })
       setVisitModalLead(activeLead)
       setVisitModalMode('entry')
       setVisitModalOpen(true)
@@ -948,7 +1099,7 @@ const LeadsKanban: React.FC = () => {
       activeLead.visitScheduled &&
       !activeLead.visitDoneAt
     ) {
-      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
+      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id, position })
       setVisitModalLead(activeLead)
       setVisitModalMode('exit')
       setVisitModalOpen(true)
@@ -956,7 +1107,7 @@ const LeadsKanban: React.FC = () => {
     }
 
     if (targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.Qualification) {
-      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
+      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id, position })
       setQualificationModalLead(activeLead)
       setQualificationModalOpen(true)
       return
@@ -966,7 +1117,7 @@ const LeadsKanban: React.FC = () => {
       targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadClosing &&
       !activeLead.closingDoneAt
     ) {
-      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
+      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id, position })
       setClosingModalLead(activeLead)
       setClosingModalMode('entry')
       setClosingModalOpen(true)
@@ -979,7 +1130,7 @@ const LeadsKanban: React.FC = () => {
       activeLead.closingScheduled &&
       !activeLead.closingDoneAt
     ) {
-      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id })
+      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id, position })
       setClosingModalLead(activeLead)
       setClosingModalMode('exit')
       setClosingModalOpen(true)
@@ -991,11 +1142,12 @@ const LeadsKanban: React.FC = () => {
     setLeads((prev) =>
       prev.map((lead) =>
         lead.id === activeId
-          ? { 
-              ...lead, 
+          ? {
+              ...lead,
               pipelineStageId: targetStage.id,
               pipelineStage: targetStage,
-              stageEnteredAt: new Date().toISOString()
+              stageEnteredAt: new Date().toISOString(),
+              boardOrder: position ? localBoardOrder : null,
             }
           : lead
       )
@@ -1004,7 +1156,7 @@ const LeadsKanban: React.FC = () => {
     const saleModalOpened = maybeOpenSaleModalForEntry(activeLead, targetStage, true)
 
     try {
-      const movedLead = await moveLeadToStage(activeId, targetStage.id)
+      const movedLead = await moveLeadToStage(activeId, targetStage.id, position)
       setLeads((prev) => prev.map((lead) => (lead.id === movedLead.id ? movedLead : lead)))
       if (saleModalOpened) setSaleStageTransitionPending(activeId, false)
       ui.success('Lead movido com sucesso')
@@ -1048,7 +1200,11 @@ const LeadsKanban: React.FC = () => {
             : lead
         )
       )
-      const updated = await moveLeadToStage(pendingStageChange.leadId, pendingStageChange.targetStageId, payload)
+      const updated = await moveLeadToStage(
+        pendingStageChange.leadId,
+        pendingStageChange.targetStageId,
+        { ...payload, ...pendingStageChange.position },
+      )
       setLeads((prev) => prev.map((lead) => (lead.id === updated.id ? updated : lead)))
       if (saleModalOpened) setSaleStageTransitionPending(pendingStageChange.leadId, false)
       ui.success('Lead movido com sucesso')
@@ -1091,7 +1247,11 @@ const LeadsKanban: React.FC = () => {
           : lead,
       ))
 
-      const updated = await moveLeadToStage(pendingStageChange.leadId, pendingStageChange.targetStageId, payload)
+      const updated = await moveLeadToStage(
+        pendingStageChange.leadId,
+        pendingStageChange.targetStageId,
+        { ...payload, ...pendingStageChange.position },
+      )
       setLeads((prev) => prev.map((lead) => (lead.id === updated.id ? updated : lead)))
       ui.success('Lead movido com sucesso')
       setClosingModalOpen(false)
@@ -1127,7 +1287,11 @@ const LeadsKanban: React.FC = () => {
           : lead,
       ))
 
-      const updated = await moveLeadToStage(pendingStageChange.leadId, targetStage.id, payload)
+      const updated = await moveLeadToStage(
+        pendingStageChange.leadId,
+        targetStage.id,
+        { ...payload, ...pendingStageChange.position },
+      )
       setLeads((prev) => prev.map((lead) => (lead.id === updated.id ? updated : lead)))
       ui.success('Qualificação registrada com sucesso')
       setQualificationModalOpen(false)
@@ -1566,12 +1730,14 @@ const LeadsKanban: React.FC = () => {
     <DndContext
       sensors={sensors}
       collisionDetection={closestCorners}
+      autoScroll={false}
       measuring={{
         droppable: {
           strategy: MeasuringStrategy.WhileDragging,
         },
       }}
       onDragStart={handleDragStart}
+      onDragMove={handleDragMove}
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
     >
@@ -1580,6 +1746,7 @@ const LeadsKanban: React.FC = () => {
           key={stage.id}
           stage={stage}
           leads={leadsByStage[stage.id] ?? EMPTY_LEADS}
+          onRegisterVisibleLeads={registerVisibleLeads}
           onEdit={handleEdit}
           onClick={handleViewDetails}
           onGenerateSale={handleGenerateSale}
@@ -1659,6 +1826,7 @@ const LeadsKanban: React.FC = () => {
           key={orphanStage.id}
           stage={orphanStage}
           leads={leadsByStage[orphanStage.id]}
+          onRegisterVisibleLeads={registerVisibleLeads}
           onEdit={handleEdit}
           onClick={handleViewDetails}
           onGenerateSale={handleGenerateSale}
@@ -1693,7 +1861,9 @@ const LeadsKanban: React.FC = () => {
   ), [
     sensors,
     handleDragEnd,
+    handleDragMove,
     handleDragCancel,
+    registerVisibleLeads,
     stages,
     leadsByStage,
     handleEdit,
@@ -1980,7 +2150,11 @@ const LeadsKanban: React.FC = () => {
                     : lead
                 )
               )
-              const movedLead = await moveLeadToStage(pendingStageChange.leadId, pendingStageChange.targetStageId)
+              const movedLead = await moveLeadToStage(
+                pendingStageChange.leadId,
+                pendingStageChange.targetStageId,
+                pendingStageChange.position,
+              )
               setLeads((prev) => prev.map((lead) => (lead.id === movedLead.id ? movedLead : lead)))
               ui.success('Lead movido com sucesso')
             } catch (error) {

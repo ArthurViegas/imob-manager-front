@@ -87,15 +87,9 @@ interface KanbanColumnProps {
   // Publishes the column's displayed list (after sort/pagination) so drag
   // handlers can resolve neighbor ids for positional drops.
   onRegisterVisibleLeads?: (stageId: string, leads: Lead[]) => void
-  // Insertion index highlighted while dragging over the column, or undefined.
-  dropIndex?: number
 }
 
-const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStage, canMoveLeft, canMoveRight, canManageStages, onExport, onEditTags, availableTags, onQuickTagsChange, availableBusinessStatuses, onQuickBusinessStatusChange, businessStatusUpdatingLeadId, isAdmin, headerExtra, responseFilter, onResponseFilterChange, onMarkResponse, onReactivateResponse, onAbandonLead, onDeleteLead, responseUpdatingLeadId, expiredLeads = [], expiredLeadCount = 0, showExpiredFilter = false, expiredLoading = false, expiredPage = 1, onExpiredPageChange, lockedLeads = [], lockedLeadCount = 0, lockedLoading = false, lockedPage = 1, onLockedPageChange, onRegisterVisibleLeads, dropIndex }) => {
-  const { setNodeRef, isOver } = useDroppable({
-    id: stage.id,
-    data: { type: 'column' },
-  })
+const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, onClick, onGenerateSale, generatingSaleId, resolveBrokerName, onAcceptLead, currentUserId, acceptingLeadId, onRejectLead, rejectingLeadId, onRenameStage, onDeleteStage, onMoveStage, canMoveLeft, canMoveRight, canManageStages, onExport, onEditTags, availableTags, onQuickTagsChange, availableBusinessStatuses, onQuickBusinessStatusChange, businessStatusUpdatingLeadId, isAdmin, headerExtra, responseFilter, onResponseFilterChange, onMarkResponse, onReactivateResponse, onAbandonLead, onDeleteLead, responseUpdatingLeadId, expiredLeads = [], expiredLeadCount = 0, showExpiredFilter = false, expiredLoading = false, expiredPage = 1, onExpiredPageChange, lockedLeads = [], lockedLeadCount = 0, lockedLoading = false, lockedPage = 1, onLockedPageChange, onRegisterVisibleLeads }) => {
   const { token } = theme.useToken()
   const { mode } = useThemeMode()
   const isDark = mode === 'dark'
@@ -105,6 +99,13 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
   const [visibleLeadLimit, setVisibleLeadLimit] = useState(performancePolicy.pageSize)
   const [showMoreButton, setShowMoreButton] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
+  // Positional drops only make sense while the column shows the board order;
+  // under a custom sort option the card positions are visual-only.
+  const positionable = !sortOption
+  const { setNodeRef, isOver } = useDroppable({
+    id: stage.id,
+    data: { type: 'column', positionable },
+  })
 
   const sortedLeads = React.useMemo(() => {
     if (!sortOption) return leads
@@ -131,10 +132,6 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
     ? sortedLeads.slice(0, visibleLeadLimit)
     : sortedLeads
   const hasMoreLeads = visibleLeads.length < sortedLeads.length
-
-  // Positional drops only make sense while the column shows the board order;
-  // under a custom sort option the card positions are visual-only.
-  const positionable = !sortOption
 
   useEffect(() => {
     onRegisterVisibleLeads?.(stage.id, visibleLeads)
@@ -424,6 +421,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
       <div
         ref={setContentRef}
         style={contentStyle}
+        data-kanban-scroll-container="true"
         onScroll={handleContentScroll}
       >
         {effectiveResponseFilter === 'lockedBySale' ? (
@@ -526,43 +524,9 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
                     </div>
                   )
                 })}
-                {positionable && dropIndex != null && (() => {
-                  const boundary = virtualItems.find((item) => item.index === dropIndex)
-                  const markerTop = boundary
-                    ? boundary.start - 2
-                    : dropIndex >= visibleLeads.length
-                      ? virtualizer.getTotalSize() - 2
-                      : undefined
-                  if (markerTop == null) return null
-                  return (
-                    <div
-                      style={{
-                        position: 'absolute',
-                        top: markerTop,
-                        left: 0,
-                        width: '100%',
-                        height: 3,
-                        borderRadius: 2,
-                        background: token.colorPrimary,
-                        pointerEvents: 'none',
-                      }}
-                    />
-                  )
-                })()}
               </div>
             ) : visibleLeads.map((lead, index) => (
               <React.Fragment key={lead.id}>
-                {positionable && dropIndex === index && (
-                  <div
-                    style={{
-                      height: 3,
-                      borderRadius: 2,
-                      background: token.colorPrimary,
-                      marginBottom: 12,
-                      pointerEvents: 'none',
-                    }}
-                  />
-                )}
                 <LeadCard
                 boardIndex={index}
                 positionable={positionable}
@@ -601,17 +565,6 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
               />
               </React.Fragment>
             ))}
-            {positionable && dropIndex === visibleLeads.length && (
-              <div
-                style={{
-                  height: 3,
-                  borderRadius: 2,
-                  background: token.colorPrimary,
-                  marginBottom: 12,
-                  pointerEvents: 'none',
-                }}
-              />
-            )}
             {hasMoreLeads && showMoreButton && (
               <Button
                 type="text"
