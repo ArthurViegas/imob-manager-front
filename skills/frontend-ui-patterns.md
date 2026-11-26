@@ -626,6 +626,7 @@ Cross-cutting infrastructure:
   - Feedback via `useUiFeedback()` (`ui.success(...)` / `ui.error(...)`) — never `message.*` directly.
   - Only rendered when the data is actually available/visible (e.g. not rendered when `contactInfoRestricted` masks the fields).
   - Line icons inside the card rows use `display: block` (+ `flexShrink: 0`): inline SVGs align to the text baseline and look vertically off-center.
+  - Mobile fallback (`useBreakpoint().isMobile`): the hover-driven edge tab is replaced by a conventional ghost icon button (`minWidth/minHeight: 40`) rendered on the right side of the contact block, vertically centered — touch devices cannot expand the collapsed strip.
 - When to use: cards where users frequently need to copy a small fixed group of related fields (contact info, identifiers) and opening a detail modal would be unnecessary friction.
 - When not to use: dense multi-field copying (use the details modal instead), fields that may be masked/restricted for the current user, or surfaces where a persistent always-expanded button is preferred for discoverability.
 

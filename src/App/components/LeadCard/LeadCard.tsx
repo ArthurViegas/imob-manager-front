@@ -16,6 +16,7 @@ import LeadTagsQuickMenu from '../LeadTags/LeadTagsQuickMenu'
 import type { Tag } from '../../../types/tag'
 import type { LeadBusinessStatus } from '../../../types/leadBusinessStatus'
 import LeadBusinessStatusQuickMenu from '../LeadBusinessStatus/LeadBusinessStatusQuickMenu'
+import { useBreakpoint } from '../../../hooks/useBreakpoint'
 
 dayjs.extend(relativeTime)
 dayjs.locale('pt-br')
@@ -57,6 +58,7 @@ interface LeadCardProps {
 
 const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGenerateSale, generatingSaleId, brokerName, onAcceptLead, showAcceptanceActions = false, canAcceptLead = false, isAcceptingLead = false, onRejectLead, canRejectLead = false, isRejectingLead = false, isAwaitingAcceptance = false, onEditTags, availableTags = [], onQuickTagsChange, availableBusinessStatuses = [], onQuickBusinessStatusChange, businessStatusUpdating = false, onMarkResponse, onReactivateResponse, onAbandonLead, onDeleteLead, canDeleteLead = false, responseUpdating = false, boardIndex = -1, positionable = false, dndEnabled = true }) => {
   const { token } = theme.useToken()
+  const { isMobile } = useBreakpoint()
   const ui = useUiFeedback()
   const contactRestricted = lead.contactInfoRestricted === true
   const canCopyContact = !contactRestricted
@@ -228,6 +230,23 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
     display: 'flex',
     flexDirection: 'column',
     gap: '6px',
+  }
+
+  // Mobile has no hover to expand the edge tab, so it gets a conventional
+  // ghost icon button on the right side of the contact block instead.
+  const mobileCopyButtonStyle: React.CSSProperties = {
+    alignSelf: 'center',
+    flexShrink: 0,
+    minWidth: 40,
+    minHeight: 40,
+    border: 'none',
+    borderRadius: '8px',
+    background: 'transparent',
+    color: token.colorTextSecondary,
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
   }
 
   const titleStyle: React.CSSProperties = {
@@ -496,7 +515,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
           onMouseEnter={() => setCopyHovered(true)}
           onMouseLeave={() => setCopyHovered(false)}
         >
-          {canCopyContact && (
+          {canCopyContact && !isMobile && (
             <button
               type="button"
               style={copyStripStyle}
@@ -543,6 +562,18 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
               </>
             )}
           </div>
+          {canCopyContact && isMobile && (
+            <button
+              type="button"
+              style={mobileCopyButtonStyle}
+              onClick={handleCopyContact}
+              onMouseDown={(e) => e.stopPropagation()}
+              aria-label="Copiar nome, telefone e e-mail do lead"
+              title="Copiar dados do lead"
+            >
+              <Copy size={18} weight="regular" />
+            </button>
+          )}
         </div>
 
         <div style={{ ...metaRowStyle, marginTop: '4px', gap: '6px', flexWrap: 'wrap' }}>
