@@ -103,6 +103,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
   const [menuOpen, setMenuOpen] = useState(false)
   const [sortOption, setSortOption] = useState<SortOption | undefined>()
   const [visibleLeadLimit, setVisibleLeadLimit] = useState(performancePolicy.pageSize)
+  const [showMoreButton, setShowMoreButton] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
 
   const sortedLeads = React.useMemo(() => {
@@ -123,6 +124,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
   // page remain available through the explicit control below.
   useEffect(() => {
     setVisibleLeadLimit(performancePolicy.pageSize)
+    setShowMoreButton(false)
   }, [performancePolicy.pageSize, stage.id, sortOption, responseFilter])
 
   const visibleLeads = sortedLeads.length > performancePolicy.pageSize
@@ -148,6 +150,14 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
   const setContentRef = (node: HTMLDivElement | null) => {
     contentRef.current = node
     setNodeRef(node)
+  }
+
+  const handleContentScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const element = event.currentTarget
+    const reachedBottom =
+      element.scrollTop > 0 &&
+      element.scrollTop + element.clientHeight >= element.scrollHeight - 24
+    setShowMoreButton((current) => current === reachedBottom ? current : reachedBottom)
   }
 
   const statusLabel = stage.name.toUpperCase()
@@ -414,6 +424,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
       <div
         ref={setContentRef}
         style={contentStyle}
+        onScroll={handleContentScroll}
       >
         {effectiveResponseFilter === 'lockedBySale' ? (
           lockedLoading ? <Spin size="small" /> : (
@@ -601,7 +612,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
                 }}
               />
             )}
-            {hasMoreLeads && (
+            {hasMoreLeads && showMoreButton && (
               <Button
                 type="text"
                 size="small"
