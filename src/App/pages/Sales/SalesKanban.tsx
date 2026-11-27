@@ -523,13 +523,13 @@ const SalesKanban: React.FC = () => {
     display: 'flex',
     flexDirection: 'column',
     background: 'var(--app-base-bg)',
-    padding: isMobile ? '16px 12px' : '24px',
+    padding: isMobile ? '8px 12px 12px' : '8px 24px 16px',
     overflow: 'hidden',
   }
 
   const headerStyle: React.CSSProperties = {
-    marginBottom: '20px',
-    paddingBottom: '16px',
+    marginBottom: '8px',
+    paddingBottom: '8px',
     borderBottom: `1px solid ${token.colorBorderSecondary}`,
   }
 
@@ -553,9 +553,9 @@ const SalesKanban: React.FC = () => {
   }
 
   const overflowButtonStyle: React.CSSProperties = {
-    width: isMobile ? '48px' : '40px',
-    minWidth: isMobile ? '48px' : '40px',
-    minHeight: isMobile ? '48px' : '40px',
+    width: isMobile ? '48px' : '32px',
+    minWidth: isMobile ? '48px' : '32px',
+    minHeight: isMobile ? '48px' : '32px',
     paddingInline: 0,
     color: token.colorTextSecondary,
     alignSelf: isMobile ? 'flex-end' : undefined,
@@ -573,7 +573,6 @@ const SalesKanban: React.FC = () => {
     overflowY: 'hidden',
     display: 'flex',
     gap: '16px',
-    paddingBottom: '16px',
   }
 
   const columnStyle: React.CSSProperties = {
@@ -663,7 +662,7 @@ const SalesKanban: React.FC = () => {
           filters={
             <>
               <Input
-                size={isMobile ? 'large' : 'middle'}
+                size={isMobile ? 'large' : 'small'}
                 placeholder="Buscar por cliente, imóvel ou corretor..."
                 prefix={<MagnifyingGlass size={18} weight="regular" />}
                 value={searchTerm}
@@ -672,7 +671,7 @@ const SalesKanban: React.FC = () => {
               />
 
               <DatePicker.RangePicker
-                size={isMobile ? 'large' : 'middle'}
+                size={isMobile ? 'large' : 'small'}
                 value={entryPeriod ? [dayjs(entryPeriod.startDate), dayjs(entryPeriod.endDate)] : null}
                 onChange={handleEntryPeriodChange}
                 format="DD/MM/YYYY"
@@ -681,7 +680,7 @@ const SalesKanban: React.FC = () => {
               />
 
               <Input
-                size={isMobile ? 'large' : 'middle'}
+                size={isMobile ? 'large' : 'small'}
                 placeholder="Filtrar por cliente"
                 value={customerFilter}
                 onChange={(e) => setCustomerFilter(e.target.value)}
@@ -689,7 +688,7 @@ const SalesKanban: React.FC = () => {
               />
 
               <Input
-                size={isMobile ? 'large' : 'middle'}
+                size={isMobile ? 'large' : 'small'}
                 placeholder="Filtrar por imóvel"
                 value={propertyFilter}
                 onChange={(e) => setPropertyFilter(e.target.value)}
@@ -698,7 +697,7 @@ const SalesKanban: React.FC = () => {
 
               {user?.profileType === ProfileType.ADMIN && (
                 <Input
-                  size={isMobile ? 'large' : 'middle'}
+                  size={isMobile ? 'large' : 'small'}
                   placeholder="Filtrar por corretor"
                   value={brokerFilter}
                   onChange={(e) => setBrokerFilter(e.target.value)}
@@ -707,7 +706,7 @@ const SalesKanban: React.FC = () => {
               )}
 
               <Select
-                size={isMobile ? 'large' : 'middle'}
+                size={isMobile ? 'large' : 'small'}
                 placeholder="Filtrar por etapa"
                 value={statusFilter}
                 onChange={(value) => setStatusFilter(value ?? null)}

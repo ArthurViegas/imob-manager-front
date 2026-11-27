@@ -1720,7 +1720,7 @@ const LeadsKanban: React.FC = () => {
     display: 'flex',
     flexDirection: 'column',
     background: 'var(--app-base-bg)',
-    padding: isMobile ? '16px 12px' : '24px',
+    padding: isMobile ? '8px 12px 12px' : '8px 24px 16px',
     overflow: 'hidden',
   }
 
@@ -1912,8 +1912,8 @@ const LeadsKanban: React.FC = () => {
   ])
 
   const headerStyle: React.CSSProperties = {
-    marginBottom: '20px',
-    paddingBottom: '16px',
+    marginBottom: '8px',
+    paddingBottom: '8px',
     borderBottom: `1px solid ${token.colorBorderSecondary}`,
   }
 
@@ -1929,9 +1929,9 @@ const LeadsKanban: React.FC = () => {
   }
 
   const overflowButtonStyle: React.CSSProperties = {
-    width: isMobile ? '48px' : '40px',
-    minWidth: isMobile ? '48px' : '40px',
-    minHeight: isMobile ? '48px' : '40px',
+    width: isMobile ? '48px' : '32px',
+    minWidth: isMobile ? '48px' : '32px',
+    minHeight: isMobile ? '48px' : '32px',
     paddingInline: 0,
     color: token.colorTextSecondary,
     alignSelf: isMobile ? 'flex-end' : undefined,
@@ -1949,7 +1949,6 @@ const LeadsKanban: React.FC = () => {
     overflowY: 'hidden',
     display: 'flex',
     gap: '16px',
-    paddingBottom: '16px',
   }
 
   const modalContentStyle: React.CSSProperties = {
@@ -1974,7 +1973,7 @@ const LeadsKanban: React.FC = () => {
           filters={
             <>
               <Input
-                size={isMobile ? 'large' : 'middle'}
+                size={isMobile ? 'large' : 'small'}
                 placeholder="Buscar por nome, e-mail ou telefone..."
                 prefix={<MagnifyingGlass size={18} weight="regular" />}
                 value={searchTerm}
@@ -1983,7 +1982,7 @@ const LeadsKanban: React.FC = () => {
               />
 
               <DatePicker.RangePicker
-                size={isMobile ? 'large' : 'middle'}
+                size={isMobile ? 'large' : 'small'}
                 value={entryPeriod ? [dayjs(entryPeriod.startDate), dayjs(entryPeriod.endDate)] : null}
                 onChange={handleEntryPeriodChange}
                 format="DD/MM/YYYY"
@@ -1992,7 +1991,7 @@ const LeadsKanban: React.FC = () => {
               />
 
               <Select
-                size={isMobile ? 'large' : 'middle'}
+                size={isMobile ? 'large' : 'small'}
                 placeholder="Filtrar por origem"
                 value={originFilter}
                 onChange={(value) => setOriginFilter(value ?? null)}
@@ -2008,7 +2007,7 @@ const LeadsKanban: React.FC = () => {
 
               {isAdminEquivalent && (
                 <Select
-                  size={isMobile ? 'large' : 'middle'}
+                  size={isMobile ? 'large' : 'small'}
                   placeholder="Filtrar por Corretor"
                   value={brokerFilter}
                   onChange={(value) => {
