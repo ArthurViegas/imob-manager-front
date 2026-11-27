@@ -18,7 +18,7 @@ const KanbanToolbar: React.FC<KanbanToolbarProps> = ({ isMobile, filterLabel, fi
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: '8px',
-    padding: '12px',
+    padding: '8px',
     border: `1px solid ${token.colorBorderSecondary}`,
     borderRadius: '12px',
   }
@@ -29,7 +29,7 @@ const KanbanToolbar: React.FC<KanbanToolbarProps> = ({ isMobile, filterLabel, fi
         display: 'grid',
         gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) auto',
         alignItems: 'stretch',
-        gap: '12px',
+        gap: '8px',
         width: '100%',
       }}
     >
