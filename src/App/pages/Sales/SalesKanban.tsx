@@ -129,13 +129,14 @@ const SalesKanban: React.FC = () => {
       if (searchTerm) {
         const term = searchTerm.toLowerCase()
         const matchesSearch =
+          sale.leadName?.toLowerCase().includes(term) ||
           sale.customerName?.toLowerCase().includes(term) ||
           (sale.propertyName ?? 'Avulso').toLowerCase().includes(term) ||
           sale.brokerName?.toLowerCase().includes(term)
         if (!matchesSearch) return false
       }
 
-      if (customerFilter && sale.customerName?.toLowerCase().includes(customerFilter.toLowerCase()) === false) {
+      if (customerFilter && !(sale.leadName ?? sale.customerName ?? '').toLowerCase().includes(customerFilter.toLowerCase())) {
         return false
       }
 
@@ -169,8 +170,8 @@ const SalesKanban: React.FC = () => {
 
       grouped[stageId].sort((a, b) => {
         if (sortOption === 'alphabeticalAsc' || sortOption === 'alphabeticalDesc') {
-          const nameA = a.customerName || a.leadName || ''
-          const nameB = b.customerName || b.leadName || ''
+        const nameA = a.leadName || a.customerName || ''
+        const nameB = b.leadName || b.customerName || ''
           const comparison = nameA.localeCompare(nameB, 'pt-BR', { sensitivity: 'base' })
           return sortOption === 'alphabeticalAsc' ? comparison : -comparison
         }
@@ -237,7 +238,7 @@ const SalesKanban: React.FC = () => {
       const newSales = scopedData.filter((s) => !currentIds.has(s.id))
 
       if (newSales.length > 0) {
-        const customers = newSales.slice(0, 3).map((s) => s.customerName).join(', ')
+        const customers = newSales.slice(0, 3).map((s) => s.leadName ?? s.customerName).join(', ')
         const suffix = newSales.length > 3 ? ` e mais ${newSales.length - 3}` : ''
         ui.info('Nova venda recebida', {
           channel: 'notification',
@@ -375,7 +376,7 @@ const SalesKanban: React.FC = () => {
       propertyId: sale.propertyId,
       brokerId: sale.brokerId,
       saleValue: sale.saleValue,
-      customerName: sale.customerName,
+      customerName: sale.leadName ?? sale.customerName,
       propertyName: sale.propertyName,
       brokerName: sale.brokerName,
       companyName: sale.companyName,
@@ -932,7 +933,7 @@ const SalesKanban: React.FC = () => {
                   <div>
                     <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Nome</Typography.Text>
                     <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
-                      {selectedSale.customerName || selectedSale.leadName || '-'}
+                      {selectedSale.leadName || selectedSale.customerName || '-'}
                     </div>
                   </div>
                 </Col>

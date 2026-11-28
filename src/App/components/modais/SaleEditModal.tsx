@@ -94,7 +94,7 @@ const SaleEditModal: React.FC<SaleEditModalProps> = ({
     >
       {sale && (
         <Descriptions column={1} size="small" style={{ marginBottom: 16 }}>
-          <Descriptions.Item label="Cliente">{sale.customerName || sale.leadName || '-'}</Descriptions.Item>
+          <Descriptions.Item label="Cliente">{sale.leadName || sale.customerName || '-'}</Descriptions.Item>
           <Descriptions.Item label="Imóvel">{sale.propertyName || 'Avulso'}</Descriptions.Item>
           <Descriptions.Item label="Corretor">{sale.brokerName || '-'}</Descriptions.Item>
         </Descriptions>
