@@ -308,7 +308,9 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
             </Field>
           </Col>
           <Col xs={24} md={8}>
-            <Field label="Roleta atual">{lead.leadRouletteName ?? '-'}</Field>
+            <Field label="Roleta atual">
+              {lead.currentDistributionMethod === 'ROULETTE' ? lead.leadRouletteName ?? '-' : '-'}
+            </Field>
           </Col>
         </Row>
         <Button
