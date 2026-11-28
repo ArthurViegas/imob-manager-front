@@ -19,7 +19,7 @@ import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useBreakpoint } from '../../../hooks/useBreakpoint'
 import KanbanToolbar from '../../components/KanbanToolbar/KanbanToolbar'
 import { useAuth } from '../../../contexts/AuthContext'
-import { ProfileType } from '../../../types/auth'
+import { ProfileType, isAdminEquivalent } from '../../../types/auth'
 import type { EntryPeriodFilter } from '../../../types/dateFilter'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import { formatCurrency } from '../../../utils/formatters'
@@ -75,6 +75,7 @@ const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ sta
 const SalesKanban: React.FC = () => {
   const ui = useUiFeedback()
   const { user } = useAuth()
+  const isAdmin = isAdminEquivalent(user?.profileType)
   const { isMobile } = useBreakpoint()
   const { token } = theme.useToken()
   const { mode } = useThemeMode()
@@ -696,7 +697,7 @@ const SalesKanban: React.FC = () => {
                 style={{ ...inputStyle, width: isMobile ? '100%' : '200px' }}
               />
 
-              {user?.profileType === ProfileType.ADMIN && (
+              {isAdmin && (
                 <Input
                   size={isMobile ? 'large' : 'small'}
                   placeholder="Filtrar por corretor"
@@ -738,7 +739,7 @@ const SalesKanban: React.FC = () => {
           actionLabel="Ações de vendas"
           actions={
             <>
-              {user?.profileType === ProfileType.ADMIN && (
+              {isAdmin && (
                 <Dropdown
                   menu={{ items: stageActionsMenuItems, onClick: handleStageActionsMenuClick }}
                   trigger={['click']}
@@ -839,7 +840,7 @@ const SalesKanban: React.FC = () => {
                         />
                       </Tooltip>
                     )}
-                    {user?.profileType === ProfileType.ADMIN && (
+                    {isAdmin && (
                       <Dropdown
                         menu={{ items: menuItems, onClick: handleMenuClick }}
                         trigger={['click']}
@@ -1032,7 +1033,7 @@ const SalesKanban: React.FC = () => {
                       </div>
                     </div>
                   </Col>
-                  {user?.profileType === ProfileType.ADMIN && (
+                  {isAdmin && (
                     <Col xs={24} md={12}>
                       <div>
                         <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
@@ -1061,7 +1062,7 @@ const SalesKanban: React.FC = () => {
                       </div>
                     </div>
                   </Col>
-                  {user?.profileType === ProfileType.ADMIN && (
+                  {isAdmin && (
                     <Col xs={24} md={12}>
                       <div>
                         <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
@@ -1119,7 +1120,7 @@ const SalesKanban: React.FC = () => {
                       </div>
                     </div>
                   </Col>
-                  {user?.profileType === ProfileType.ADMIN && (
+                  {isAdmin && (
                     <Col xs={24} md={12}>
                       <div>
                         <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
@@ -1143,7 +1144,7 @@ const SalesKanban: React.FC = () => {
                       </div>
                     </div>
                   </Col>
-                  {user?.profileType === ProfileType.ADMIN && (
+                  {isAdmin && (
                     <Col xs={24} md={12}>
                       <div>
                         <Typography.Text type="secondary" style={{ fontSize: '12px' }}>

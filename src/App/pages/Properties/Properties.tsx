@@ -22,7 +22,7 @@ import { getProperties, deleteProperty, Property, PropertyType, getPropertyTypeL
 import { getUnitsByPropertyId, Unit } from '../../../services/unitsService'
 import { importUnitsFromPdf } from '../../../services/pdfImportService'
 import { useAuth } from '../../../contexts/AuthContext'
-import { ProfileType } from '../../../types/auth'
+import { isAdminEquivalent } from '../../../types/auth'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import PropertyForm from '../../components/modais/PropertyForm'
 import ExpandableTable from '../../components/ExpandableTable/ExpandableTable'
@@ -51,7 +51,7 @@ const PropertiesManagement: React.FC = () => {
   const { user } = useAuth()
   const { mode } = useThemeMode()
   const isDark = mode === 'dark'
-  const isAdmin = user?.profileType === ProfileType.ADMIN
+  const isAdmin = isAdminEquivalent(user?.profileType)
   const [properties, setProperties] = useState<Property[]>([])
   const [loading, setLoading] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)

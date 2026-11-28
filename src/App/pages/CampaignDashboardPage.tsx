@@ -8,7 +8,7 @@ import {
 } from '../../services/campaignDashboardService'
 import { getBrokers } from '../../services/userService'
 import type { CampaignDashboardFilters } from '../../types/campaignDashboard'
-import { ProfileType } from '../../types/auth'
+import { ProfileType, isAdminEquivalent } from '../../types/auth'
 import CampaignDashboardHeader from '../components/dashboards/CampaignDashboard/CampaignDashboardHeader'
 import CampaignDashboardKPIGrid from '../components/dashboards/CampaignDashboard/CampaignDashboardKPIGrid'
 import CampaignMetricsTable from '../components/dashboards/CampaignDashboard/CampaignMetricsTable'
@@ -76,7 +76,7 @@ const CampaignDashboardPage: React.FC = () => {
     queryFn: getCampaignDashboardBrokers,
     staleTime: 5 * 60 * 1000,
     enabled: !!authenticated
-      && user?.profileType === ProfileType.ADMIN
+      && isAdminEquivalent(user?.profileType)
       && !!user?.organizationId,
   })
 
@@ -85,7 +85,7 @@ const CampaignDashboardPage: React.FC = () => {
     queryFn: getBrokers,
     staleTime: 5 * 60 * 1000,
     enabled: !!authenticated
-      && user?.profileType === ProfileType.ADMIN
+      && isAdminEquivalent(user?.profileType)
       && !!user?.organizationId,
     select: (users) => users.map((userItem) => ({ id: userItem.id, name: userItem.name })),
   })
