@@ -5,7 +5,7 @@ import { EditOutlined, DeleteOutlined, ReloadOutlined, SearchOutlined } from '@a
 import { User, IdentificationCard, Wallet } from '@phosphor-icons/react'
 import { getCustomers, createCustomer, updateCustomer, deleteCustomer, Customer } from '../../../services/customerService'
 import { useAuth } from '../../../contexts/AuthContext'
-import { ProfileType } from '../../../types/auth'
+import { isAdminEquivalent } from '../../../types/auth'
 import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { PageHeader, DataTable, StatusBadge, Avatar, EmptyState, StatusType } from '../../components/management'
@@ -33,7 +33,7 @@ const CustomersManagement: React.FC = () => {
   const { mode } = useThemeMode()
   const { token } = theme.useToken()
   const isDark = mode === 'dark'
-  const isAdmin = user?.profileType === ProfileType.ADMIN
+  const isAdmin = isAdminEquivalent(user?.profileType)
   const [customers, setCustomers] = useState<Customer[]>([])
   const [loading, setLoading] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)

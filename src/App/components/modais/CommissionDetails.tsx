@@ -11,7 +11,7 @@ import {
   CommissionPaymentDetails,
 } from '../../../services/paymentService'
 import { useAuth } from '../../../contexts/AuthContext'
-import { ProfileType } from '../../../types/auth'
+import { ProfileType, isAdminEquivalent } from '../../../types/auth'
 import { formatBRL } from '../../common/helpers'
 import dayjs from 'dayjs'
 import InputMoney from '../inputs/inputMoney/InputMoney'
@@ -34,7 +34,7 @@ const formatDate = (iso?: string) =>
 const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit }) => {
   const ui = useUiFeedback()
   const { user } = useAuth()
-  const isAdmin = user?.profileType === ProfileType.ADMIN
+  const isAdmin = isAdminEquivalent(user?.profileType)
 
   const [payments, setPayments] = useState<CommissionPaymentDetails>({
   commissionPayments: [],

@@ -16,6 +16,11 @@ export enum ProfileType {
   REGIONAL_MASTER = 4,
 }
 
+// REGIONAL_MASTER has the same functional permissions as ADMIN in the API;
+// only org-structural settings (e.g. region/group linking) are strict ADMIN.
+export const isAdminEquivalent = (profileType?: ProfileType): boolean =>
+  profileType === ProfileType.ADMIN || profileType === ProfileType.REGIONAL_MASTER
+
 export interface TenantInfo {
   organizationId: string
   organizationSlug: string

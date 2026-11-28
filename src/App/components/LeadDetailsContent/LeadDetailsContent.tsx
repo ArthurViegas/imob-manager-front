@@ -14,8 +14,9 @@ import dayjs from 'dayjs'
 import FormSectionCard from '../forms/FormSectionCard'
 import { formatBRL, formatPhoneNumber, toTitleCase } from '../../common/helpers'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
-import { getLeadBusinessStatusHistory } from '../../../services/leadBusinessStatusService'
+import { getLeadBusinessStatusHistory, getLeadDistributionHistory } from '../../../services/leadBusinessStatusService'
 import type { LeadBusinessStatusHistoryEntry } from '../../../types/leadBusinessStatus'
+import { DISTRIBUTION_METHOD_LABELS, INTAKE_CHANNEL_LABELS, type LeadDistributionHistoryEntry } from '../../../types/leadAttribution'
 import {
   BUILDER_NAME_OPTIONS,
   CCA_OPTIONS,
@@ -59,6 +60,9 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
   const [history, setHistory] = useState<LeadBusinessStatusHistoryEntry[]>([])
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyLoaded, setHistoryLoaded] = useState(false)
+  const [distributionHistory, setDistributionHistory] = useState<LeadDistributionHistoryEntry[]>([])
+  const [distributionHistoryLoading, setDistributionHistoryLoading] = useState(false)
+  const [distributionHistoryLoaded, setDistributionHistoryLoaded] = useState(false)
 
   const brokerName = resolveBrokerName?.(lead) ?? lead.assignedBrokerName
 
@@ -80,6 +84,8 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
   useEffect(() => {
     setHistory([])
     setHistoryLoaded(false)
+    setDistributionHistory([])
+    setDistributionHistoryLoaded(false)
   }, [lead.id])
 
   const handleLoadHistory = async () => {
@@ -96,6 +102,20 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
       ui.error('Não foi possível carregar o histórico de status.')
     } finally {
       setHistoryLoading(false)
+    }
+  }
+
+  const handleLoadDistributionHistory = async () => {
+    if (distributionHistoryLoading) return
+
+    setDistributionHistoryLoading(true)
+    try {
+      setDistributionHistory(await getLeadDistributionHistory(lead.id))
+      setDistributionHistoryLoaded(true)
+    } catch {
+      ui.error('Não foi possível carregar o histórico de distribuição.')
+    } finally {
+      setDistributionHistoryLoading(false)
     }
   }
 
@@ -194,6 +214,25 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
       <FormSectionCard icon={<Briefcase size={16} />} title="Origem e Análise" color="#722ED1">
         <Row gutter={16}>
           <Col xs={24} md={6}>
+            <Field label="Entrada">{INTAKE_CHANNEL_LABELS[lead.intakeChannel ?? 'UNKNOWN'] ?? lead.intakeChannel ?? '-'}</Field>
+          </Col>
+          <Col xs={24} md={6}>
+            <Field label="Fonte">{lead.attributionSource ?? '-'}</Field>
+          </Col>
+          <Col xs={24} md={6}>
+            <Field label="Meio">{lead.attributionMedium ?? '-'}</Field>
+          </Col>
+          <Col xs={24} md={6}>
+            <Field label="Conteúdo">{lead.attributionContent ?? lead.adName ?? '-'}</Field>
+          </Col>
+        </Row>
+        <Row gutter={16} style={{ marginTop: '16px' }}>
+          <Col span={24}>
+            <Field label="Campanha">{lead.attributionCampaign ?? lead.campaignName ?? '-'}</Field>
+          </Col>
+        </Row>
+        <Row gutter={16}>
+          <Col xs={24} md={6}>
             <Field label="Origem do Lead">{getLabelFromValue(LEAD_ORIGIN_OPTIONS, lead.leadOrigin)}</Field>
           </Col>
           <Col xs={24} md={6}>
@@ -243,6 +282,65 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
                     </Typography.Text>
                     <div style={{ color: token.colorTextSecondary, fontSize: 12 }}>
                       {entry.fromBusinessStatusName || 'Sem status'} {'→'} {entry.toBusinessStatusName || 'Sem status'}
+                      {' · '}
+                      {formatDateTime(entry.changedAt)}
+                      {' · '}
+                      {entry.changedByName || 'Sistema'}
+                    </div>
+                  </div>
+                ),
+              }))}
+            />
+          )
+        )}
+      </FormSectionCard>
+
+      <FormSectionCard icon={<TagIcon size={16} />} title="Distribuição" color="#FA8C16">
+        <Row gutter={16}>
+          <Col xs={24} md={8}>
+            <Field label="Distribuição inicial">
+              {DISTRIBUTION_METHOD_LABELS[lead.initialDistributionMethod ?? 'NONE'] ?? lead.initialDistributionMethod ?? '-'}
+            </Field>
+          </Col>
+          <Col xs={24} md={8}>
+            <Field label="Distribuição atual">
+              {DISTRIBUTION_METHOD_LABELS[lead.currentDistributionMethod ?? 'NONE'] ?? lead.currentDistributionMethod ?? '-'}
+            </Field>
+          </Col>
+          <Col xs={24} md={8}>
+            <Field label="Roleta atual">
+              {lead.currentDistributionMethod === 'ROULETTE' ? lead.leadRouletteName ?? '-' : '-'}
+            </Field>
+          </Col>
+        </Row>
+        <Button
+          type="link"
+          size="small"
+          onClick={() => void handleLoadDistributionHistory()}
+          loading={distributionHistoryLoading}
+          style={{ padding: 0, marginTop: 12 }}
+        >
+          {distributionHistoryLoaded ? 'Atualizar histórico de distribuição' : 'Ver histórico de distribuição'}
+        </Button>
+        {distributionHistoryLoaded && (
+          distributionHistory.length === 0 ? (
+            <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
+              Nenhuma alteração de distribuição registrada.
+            </Typography.Text>
+          ) : (
+            <Timeline
+              style={{ marginTop: 16 }}
+              items={distributionHistory.map((entry) => ({
+                color: 'orange',
+                children: (
+                  <div>
+                    <Typography.Text strong>
+                      {DISTRIBUTION_METHOD_LABELS[entry.toMethod ?? ''] ?? entry.toMethod ?? 'Sem distribuição'}
+                    </Typography.Text>
+                    <div style={{ color: token.colorTextSecondary, fontSize: 12 }}>
+                      {DISTRIBUTION_METHOD_LABELS[entry.fromMethod ?? ''] ?? entry.fromMethod ?? 'Sem distribuição'}
+                      {' → '}
+                      {DISTRIBUTION_METHOD_LABELS[entry.toMethod ?? ''] ?? entry.toMethod ?? 'Sem distribuição'}
                       {' · '}
                       {formatDateTime(entry.changedAt)}
                       {' · '}

@@ -8,7 +8,7 @@ import { getCompanies, updateCompany, createCompany, deleteCompany } from '../..
 import type { Company, CompanyPayload } from '../../../services/companyService'
 import { formatCnpj } from '../../common/helpers'
 import { useAuth } from '../../../contexts/AuthContext'
-import { ProfileType } from '../../../types/auth'
+import { isAdminEquivalent } from '../../../types/auth'
 import FloatingActionButton from '../../components/FloatingActionButton/FloatingActionButton'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { PageHeader, DataTable } from '../../components/management'
@@ -74,7 +74,7 @@ const CompaniesManagement: React.FC = () => {
   const ui = useUiFeedback()
   const { user } = useAuth()
   const { token: themeToken } = theme.useToken()
-  const isAdmin = user?.profileType === ProfileType.ADMIN
+  const isAdmin = isAdminEquivalent(user?.profileType)
   const [companies, setCompanies] = useState<Company[]>([])
   const [properties, setProperties] = useState<Property[]>([])
   const [companyProperties, setCompanyProperties] = useState<Property[]>([])

@@ -34,7 +34,7 @@ import { getBusinessStatusTagColor } from '../../../utils/statusTagColors'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import { useAuth } from '../../../contexts/AuthContext'
 import type { User } from '../../../types/auth'
-import { ProfileType } from '../../../types/auth'
+import { ProfileType, isAdminEquivalent } from '../../../types/auth'
 import type { PipelineStage } from '../../../types/pipelineStage'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
 import FormSectionCard from '../forms/FormSectionCard'
@@ -70,7 +70,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
   const [discardSubmitting, setDiscardSubmitting] = useState(false)
   const duplicateDecisionRef = useRef<'same' | 'new' | null>(null)
 
-  const isAdmin = user?.profileType === ProfileType.ADMIN
+  const isAdmin = isAdminEquivalent(user?.profileType)
   const isDark = mode === 'dark'
   const isCreate = !initialValues?.id
 

@@ -27,3 +27,6 @@ export interface Sale {
   saleDate?: string
   updatedAt?: string
 }
+
+export const getSalePersonName = (sale: Sale): string | undefined =>
+  sale.leadName ?? sale.customerName

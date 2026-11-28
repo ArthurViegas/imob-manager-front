@@ -132,7 +132,7 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
     >
       <div style={headerStyle}>
         <h3 style={titleStyle}>
-          {sale.customerName ?? 'Cliente não informado'}
+          {sale.leadName ?? sale.customerName ?? 'Cliente não informado'}
         </h3>
       </div>
 
