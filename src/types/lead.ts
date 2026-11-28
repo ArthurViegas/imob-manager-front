@@ -44,6 +44,17 @@ export interface Lead {
   autoMatchNote?: string | null
   source: LeadSource
   sourceRaw?: string
+  intakeChannel?: string | null
+  attributionSource?: string | null
+  attributionMedium?: string | null
+  attributionCampaign?: string | null
+  attributionContent?: string | null
+  attributionTerm?: string | null
+  attributionSourcePlatform?: string | null
+  attributionRawSource?: string | null
+  initialDistributionMethod?: string | null
+  currentDistributionMethod?: string | null
+  initialLeadRouletteId?: string | null
   status: LeadStatus
   businessStatus?: LeadBusinessStatus | null
   pipelineStageId: string
