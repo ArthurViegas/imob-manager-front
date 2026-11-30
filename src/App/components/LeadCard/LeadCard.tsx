@@ -686,7 +686,7 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
         <div style={bottomRowStyle}>
           <div style={timeInfoStyle}>
             <Calendar size={14} weight="regular" style={lineIconStyle} />
-            <span>Criado {getRelativeTime(lead.createdAt)}</span>
+            <span>Recebido {getRelativeTime(lead.receivedAt ?? lead.createdAt)}</span>
           </div>
 
           {showAcceptanceActions && (
