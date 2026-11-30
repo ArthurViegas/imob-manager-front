@@ -223,7 +223,11 @@ const CommissionDetails: React.FC<Props> = ({ open, onCancel, commission, onEdit
 
           <Col span={6}>
             <Title level={5}>Valores</Title>
-            <Text strong>Comissão Total: </Text><Text>{formatBRL(commission.saleCommission ?? 0)}</Text><br />
+          {isAdmin && (
+            <>
+              <Text strong>Comissão Total: </Text><Text>{formatBRL(commission.saleCommission ?? 0)}</Text><br />
+            </>
+          )}
             <Text strong>Comissão Corretor: </Text><Text>{formatBRL(commission.brokerCommission ?? 0)}</Text><br />
             {isAdmin && (
               <>

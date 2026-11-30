@@ -318,11 +318,15 @@ const CommissionsManagement: React.FC = () => {
         key: 'vgv',
         render: (value: number) => formatBRL(value),
       },
-      {
-        title: 'Comissão Total',
-        key: 'saleCommission',
-        render: (_: any, record: Commission) => formatBRL(record.saleCommission ?? 0),
-      },
+      ...(isAdmin
+        ? [
+            {
+              title: 'Comissão Total',
+              key: 'saleCommission',
+              render: (_: any, record: Commission) => formatBRL(record.saleCommission ?? 0),
+            },
+          ]
+        : []),
       {
         title: 'Comissão Corretor',
         key: 'brokerCommission',
@@ -408,9 +412,11 @@ const CommissionsManagement: React.FC = () => {
               <span>
                 <strong>VGV:</strong> {formatBRL(record.totalVgv)}
               </span>
-              <span>
-                <strong>Total:</strong> {formatBRL(record.totalSaleCommission)}
-              </span>
+              {isAdmin && (
+                <span>
+                  <strong>Total:</strong> {formatBRL(record.totalSaleCommission)}
+                </span>
+              )}
               <span>
                 <strong>Corretor:</strong> {formatBRL(record.totalBrokerCommission)}
               </span>
