@@ -22,7 +22,7 @@ import { ProfileType } from '../../../types/auth'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { DataTable, Avatar, EmptyState } from '../../components/management'
 import { useThemeMode } from '../../../contexts/ThemeContext'
-import LeadDetailsContent from '../../components/LeadDetailsContent'
+import LeadDetailsTabs from '../../components/LeadDetailsTabs/LeadDetailsTabs'
 import LeadFormModal from '../../components/modais/LeadFormModal'
 import LeadTagsDisplay, { LeadTagsEmptyState } from '../../components/LeadTags/LeadTagsDisplay'
 import LeadTagsModal from '../../components/modais/LeadTagsModal'
@@ -50,6 +50,7 @@ const LeadsManagement: React.FC = () => {
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
+  const [detailsActiveTab, setDetailsActiveTab] = useState('details')
   const [searchValue, setSearchValue] = useState('')
   const [originFilter, setOriginFilter] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<string>('')
@@ -209,6 +210,38 @@ const LeadsManagement: React.FC = () => {
       ui.error('Erro ao atualizar as tags do lead')
     } finally {
       setSavingLeadTags(false)
+    }
+  }
+
+  const handleQuickTagsChange = async (lead: Lead, tagIds: string[]) => {
+    const previousTags = lead.tags
+    const nextTags = tagIds
+      .map((tagId) => allTags.find((tag) => tag.id === tagId))
+      .filter((tag): tag is TagModel => Boolean(tag))
+
+    setLeads((previousLeads) => previousLeads.map((item) => (
+      item.id === lead.id ? { ...item, tags: nextTags } : item
+    )))
+    setSelectedLead((previous) => (
+      previous?.id === lead.id ? { ...previous, tags: nextTags } : previous
+    ))
+
+    try {
+      const updatedLead = await setLeadTags(lead.id, tagIds)
+      setLeads((previousLeads) => previousLeads.map((item) => (
+        item.id === updatedLead.id ? updatedLead : item
+      )))
+      setSelectedLead((previous) => (
+        previous?.id === updatedLead.id ? updatedLead : previous
+      ))
+    } catch {
+      setLeads((previousLeads) => previousLeads.map((item) => (
+        item.id === lead.id ? { ...item, tags: previousTags } : item
+      )))
+      setSelectedLead((previous) => (
+        previous?.id === lead.id ? { ...previous, tags: previousTags } : previous
+      ))
+      ui.error('Erro ao atualizar as tags do lead')
     }
   }
 
@@ -826,10 +859,7 @@ const LeadsManagement: React.FC = () => {
           setSelectedLead(null)
         }}
         footer={[
-          <Button key="tags" onClick={() => handleEditTags(selectedLead!)}>
-            Editar Tags
-          </Button>,
-          ...(selectedLead && canViewLeadContact(selectedLead, user)
+          ...(detailsActiveTab === 'details' && selectedLead && canViewLeadContact(selectedLead, user)
             ? [
                 <Button key="edit" type="primary" onClick={() => {
                   setDetailsModalOpen(false)
@@ -853,8 +883,11 @@ const LeadsManagement: React.FC = () => {
         }}
       >
         {selectedLead && (
-          <LeadDetailsContent
+          <LeadDetailsTabs
             lead={selectedLead}
+            availableTags={allTags}
+            onTagsChange={handleQuickTagsChange}
+            onActiveTabChange={setDetailsActiveTab}
           />
         )}
       </Modal>

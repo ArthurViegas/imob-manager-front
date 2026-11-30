@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Briefcase,
   Building,
+  ClockCounterClockwise,
   House,
   Tag as TagIcon,
   User as UserIcon,
@@ -14,9 +15,16 @@ import dayjs from 'dayjs'
 import FormSectionCard from '../forms/FormSectionCard'
 import { formatBRL, formatPhoneNumber, toTitleCase } from '../../common/helpers'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
+import { INTAKE_CHANNEL_LABELS } from '../../../types/leadAttribution'
+import { getLeadActivityLog } from '../../../services/activityLogService'
+import type { ActivityLogEntry } from '../../../types/activityLog'
+import ActivityTimeline from '../ActivityTimeline/ActivityTimeline'
+import LeadTagsQuickMenu from '../LeadTags/LeadTagsQuickMenu'
+import LeadTagsDisplay, { LeadTagsEmptyState } from '../LeadTags/LeadTagsDisplay'
+import type { Tag as LeadTag } from '../../../types/tag'
 import { getLeadBusinessStatusHistory, getLeadDistributionHistory } from '../../../services/leadBusinessStatusService'
 import type { LeadBusinessStatusHistoryEntry } from '../../../types/leadBusinessStatus'
-import { DISTRIBUTION_METHOD_LABELS, INTAKE_CHANNEL_LABELS, type LeadDistributionHistoryEntry } from '../../../types/leadAttribution'
+import { DISTRIBUTION_METHOD_LABELS, type LeadDistributionHistoryEntry } from '../../../types/leadAttribution'
 import {
   BUILDER_NAME_OPTIONS,
   CCA_OPTIONS,
@@ -35,6 +43,10 @@ import {
 interface LeadDetailsContentProps {
   lead: Lead
   resolveBrokerName?: (lead: Lead) => string | undefined
+  showActivityTimeline?: boolean
+  showLegacyHistory?: boolean
+  availableTags?: LeadTag[]
+  onTagsChange?: (tagIds: string[]) => void
 }
 
 const fieldLabelStyle: React.CSSProperties = { fontSize: '12px' }
@@ -53,10 +65,20 @@ const formatDateTime = (value?: string) => (value ? dayjs(value).format('DD/MM/Y
 
 // Shared read-only lead details body used by the Kanban and Management
 // detail modals. Keeps both surfaces visually identical and compact.
-const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBrokerName }) => {
+const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({
+  lead,
+  resolveBrokerName,
+  showActivityTimeline = true,
+  showLegacyHistory = true,
+  availableTags = [],
+  onTagsChange,
+}) => {
   const navigate = useNavigate()
   const { token } = theme.useToken()
   const ui = useUiFeedback()
+  const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>([])
+  const [activityLogLoading, setActivityLogLoading] = useState(false)
+  const [activityLogLoaded, setActivityLogLoaded] = useState(false)
   const [history, setHistory] = useState<LeadBusinessStatusHistoryEntry[]>([])
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyLoaded, setHistoryLoaded] = useState(false)
@@ -82,18 +104,30 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
   )
 
   useEffect(() => {
+    setActivityLog([])
+    setActivityLogLoaded(false)
     setHistory([])
     setHistoryLoaded(false)
     setDistributionHistory([])
     setDistributionHistoryLoaded(false)
   }, [lead.id])
 
-  const handleLoadHistory = async () => {
-    // The same action is used for the initial load and for an explicit refresh.
-    // Blocking while `historyLoaded` was true made the "Atualizar histórico"
-    // button a no-op after the first request.
-    if (historyLoading) return
+  const handleLoadActivityLog = async () => {
+    if (activityLogLoading) return
+    try {
+      setActivityLogLoading(true)
+      const page = await getLeadActivityLog(lead.id)
+      setActivityLog(page.items)
+      setActivityLogLoaded(true)
+    } catch {
+      ui.error('Não foi possível carregar o histórico de atividades.')
+    } finally {
+      setActivityLogLoading(false)
+    }
+  }
 
+  const handleLoadHistory = async () => {
+    if (historyLoading) return
     setHistoryLoading(true)
     try {
       setHistory(await getLeadBusinessStatusHistory(lead.id))
@@ -107,7 +141,6 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
 
   const handleLoadDistributionHistory = async () => {
     if (distributionHistoryLoading) return
-
     setDistributionHistoryLoading(true)
     try {
       setDistributionHistory(await getLeadDistributionHistory(lead.id))
@@ -150,15 +183,25 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
       )}
 
       <FormSectionCard icon={<TagIcon size={16} />} title="Tags" color="#13C2C2">
-        {lead.tags && lead.tags.length > 0 ? (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-            {lead.tags.map((tag) => (
-              <Tag key={tag.id} color={tag.color} title={tag.description}>
-                {tag.name}
-              </Tag>
-            ))}
-          </div>
-        ) : null}
+        {onTagsChange ? (
+          <LeadTagsQuickMenu
+            tags={availableTags}
+            selectedTagIds={lead.tags?.map((tag) => tag.id) ?? []}
+            onChange={onTagsChange}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', cursor: 'pointer', minHeight: 22 }}>
+              {lead.tags && lead.tags.length > 0 ? (
+                <LeadTagsDisplay tags={lead.tags} />
+              ) : (
+                <LeadTagsEmptyState />
+              )}
+            </div>
+          </LeadTagsQuickMenu>
+        ) : lead.tags && lead.tags.length > 0 ? (
+          <LeadTagsDisplay tags={lead.tags} />
+        ) : (
+          <LeadTagsEmptyState />
+        )}
       </FormSectionCard>
 
       <FormSectionCard icon={<UserIcon size={16} />} title="Informações Pessoais" color="#FF7A18">
@@ -226,11 +269,6 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
             <Field label="Conteúdo">{lead.attributionContent ?? lead.adName ?? '-'}</Field>
           </Col>
         </Row>
-        <Row gutter={16} style={{ marginTop: '16px' }}>
-          <Col span={24}>
-            <Field label="Campanha">{lead.attributionCampaign ?? lead.campaignName ?? '-'}</Field>
-          </Col>
-        </Row>
         <Row gutter={16}>
           <Col xs={24} md={6}>
             <Field label="Origem do Lead">{getLabelFromValue(LEAD_ORIGIN_OPTIONS, lead.leadOrigin)}</Field>
@@ -254,7 +292,7 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
         </Row>
       </FormSectionCard>
 
-      <FormSectionCard icon={<TagIcon size={16} />} title="Histórico de Status" color="#13C2C2">
+      {showLegacyHistory && <FormSectionCard icon={<TagIcon size={16} />} title="Histórico de Status" color="#13C2C2">
         <Button
           type="link"
           size="small"
@@ -293,9 +331,9 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
             />
           )
         )}
-      </FormSectionCard>
+      </FormSectionCard>}
 
-      <FormSectionCard icon={<TagIcon size={16} />} title="Distribuição" color="#FA8C16">
+      {showLegacyHistory && <FormSectionCard icon={<TagIcon size={16} />} title="Distribuição" color="#FA8C16">
         <Row gutter={16}>
           <Col xs={24} md={8}>
             <Field label="Distribuição inicial">
@@ -352,7 +390,18 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
             />
           )
         )}
-      </FormSectionCard>
+      </FormSectionCard>}
+
+      {showActivityTimeline && (
+        <FormSectionCard icon={<ClockCounterClockwise size={16} />} title="Histórico de atividades" color="#13C2C2">
+          <ActivityTimeline
+            entries={activityLog}
+            loading={activityLogLoading}
+            loaded={activityLogLoaded}
+            onLoad={() => void handleLoadActivityLog()}
+          />
+        </FormSectionCard>
+      )}
 
       <FormSectionCard icon={<Building size={16} />} title="Informações do Empreendimento" color="#FA8C16">
         <Row gutter={16}>
@@ -471,7 +520,10 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({ lead, resolveBr
 
         <Row gutter={16} style={{ marginTop: '16px' }}>
           <Col xs={24} md={6}>
-            <Field label="Criado em">{formatDateTime(lead.createdAt)}</Field>
+            <Field label="Recebido em">{formatDateTime(lead.receivedAt ?? lead.createdAt)}</Field>
+          </Col>
+          <Col xs={24} md={6}>
+            <Field label="Criado no sistema">{formatDateTime(lead.createdAt)}</Field>
           </Col>
           <Col xs={24} md={6}>
             <Field label="Atualizado em">{formatDateTime(lead.updatedAt)}</Field>
