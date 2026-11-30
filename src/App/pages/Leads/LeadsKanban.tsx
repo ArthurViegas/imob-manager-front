@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState, useMemo, useRef, useDeferredValue } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import dayjs, { type Dayjs } from 'dayjs'
 import { DndContext, DragEndEvent, DragMoveEvent, DragOverlay, DragStartEvent, closestCorners, MeasuringStrategy, PointerSensor, useDndContext, useSensor, useSensors } from '@dnd-kit/core'
 import { Input, Select, Button, Modal, Spin, theme, Segmented, DatePicker, Dropdown, Tooltip, type MenuProps } from 'antd'
@@ -122,6 +123,8 @@ const ActiveLeadOverlay: React.FC<ActiveLeadOverlayProps> = ({
 
 const LeadsKanban: React.FC = () => {
   const ui = useUiFeedback()
+  const location = useLocation()
+  const navigate = useNavigate()
   const { user, tenant } = useAuth()
   const { mode } = useThemeMode()
   const { isMobile } = useBreakpoint()
@@ -150,6 +153,7 @@ const LeadsKanban: React.FC = () => {
   const [brokers, setBrokers] = useState<User[]>([])
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
+  const focusedLeadIdRef = useRef<string | null>(null)
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [editingLead, setEditingLead] = useState<Lead | null>(null)
   const [createModalOpen, setCreateModalOpen] = useState(false)
@@ -804,6 +808,20 @@ const LeadsKanban: React.FC = () => {
 
     return () => clearInterval(interval)
   }, [])
+
+  useEffect(() => {
+    const focusLeadId = (location.state as { focusLeadId?: string } | null)?.focusLeadId
+    if (!focusLeadId || !leads.length || focusedLeadIdRef.current === focusLeadId) return
+
+    const lead = leads.find((item) => item.id === focusLeadId)
+    if (!lead) return
+
+    focusedLeadIdRef.current = focusLeadId
+    setSearchTerm(lead.name)
+    setSelectedLead(lead)
+    setDetailsModalOpen(true)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [leads, location.pathname, location.state, navigate])
 
   const setSaleStageTransitionPending = (leadId: string, pending: boolean) => {
     setPendingSaleStageTransitionIds((current) => {

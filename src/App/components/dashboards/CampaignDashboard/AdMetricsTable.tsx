@@ -15,11 +15,12 @@ export interface AdMetricsTableProps {
   filters?: CampaignDashboardFilters
   onToggleDetails?: (key: string, filters: CampaignDashboardFilters) => void
   onDetailsPageChange?: (filters: CampaignDashboardFilters, page: number, pageSize: number) => void
+  onOpenLeadInKanban?: (leadId: string) => void
 }
 
 const AdMetricsTable: React.FC<AdMetricsTableProps> = ({
   items, loading = false, description, expandedKey, details, detailsLoading, filters,
-  onToggleDetails, onDetailsPageChange,
+  onToggleDetails, onDetailsPageChange, onOpenLeadInKanban,
 }) => {
   const { token } = theme.useToken()
   const baseFilters: CampaignDashboardFilters = {
@@ -99,6 +100,7 @@ const AdMetricsTable: React.FC<AdMetricsTableProps> = ({
                       data={details ?? null}
                       loading={detailsLoading}
                       onPageChange={(page, pageSize) => onDetailsPageChange?.(rowFilters, page, pageSize)}
+                      onOpenInKanban={onOpenLeadInKanban}
                     />
                   </td>
                 </tr>

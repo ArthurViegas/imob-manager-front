@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Spin } from 'antd'
 import { useAuth } from '../../contexts/AuthContext'
@@ -26,6 +27,7 @@ const DEFAULT_FILTERS: CampaignDashboardFilters = {
 
 const CampaignDashboardPage: React.FC = () => {
   const { user, authenticated } = useAuth()
+  const navigate = useNavigate()
 
   const [pendingFilters, setPendingFilters] = useState<CampaignDashboardFilters>({
     ...DEFAULT_FILTERS,
@@ -166,6 +168,10 @@ const CampaignDashboardPage: React.FC = () => {
     void loadLeadDetails(key, filters, page, pageSize)
   }, [loadLeadDetails])
 
+  const handleOpenLeadInKanban = useCallback((leadId: string) => {
+    navigate('/leads/kanban', { state: { focusLeadId: leadId } })
+  }, [navigate])
+
   if (!authenticated || !user) {
     return null
   }
@@ -219,6 +225,7 @@ const CampaignDashboardPage: React.FC = () => {
           detailsLoading={loadingDetailsKey === expandedMetricKey}
           onToggleDetails={handleToggleMetricDetails}
           onDetailsPageChange={handleMetricDetailsPageChange}
+          onOpenLeadInKanban={handleOpenLeadInKanban}
         />
       )}
 
@@ -233,6 +240,7 @@ const CampaignDashboardPage: React.FC = () => {
           detailsLoading={loadingDetailsKey === expandedMetricKey}
           onToggleDetails={handleToggleMetricDetails}
           onDetailsPageChange={handleMetricDetailsPageChange}
+          onOpenLeadInKanban={handleOpenLeadInKanban}
         />
       )}
 
@@ -247,6 +255,7 @@ const CampaignDashboardPage: React.FC = () => {
           detailsLoading={loadingDetailsKey === expandedMetricKey}
           onToggleDetails={handleToggleMetricDetails}
           onDetailsPageChange={handleMetricDetailsPageChange}
+          onOpenLeadInKanban={handleOpenLeadInKanban}
         />
       )}
 
