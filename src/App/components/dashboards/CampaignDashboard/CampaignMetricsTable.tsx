@@ -1,16 +1,33 @@
 import React from 'react'
+import { CaretDown, CaretRight } from '@phosphor-icons/react'
 import { Card, Empty, Skeleton, theme } from 'antd'
 import ChartTitle from '../SalesDashboard/ChartTitle'
-import type { CampaignMetric } from '../../../../types/campaignDashboard'
+import CampaignLeadDetailsTable from './CampaignLeadDetailsTable'
+import type { CampaignDashboardFilters, CampaignLeadDetailsPage, CampaignMetric } from '../../../../types/campaignDashboard'
 
 export interface CampaignMetricsTableProps {
   items: CampaignMetric[]
   loading?: boolean
   description?: string
+  expandedKey?: string | null
+  details?: CampaignLeadDetailsPage | null
+  detailsLoading?: boolean
+  onToggleDetails?: (key: string, filters: CampaignDashboardFilters) => void
+  onDetailsPageChange?: (filters: CampaignDashboardFilters, page: number, pageSize: number) => void
+  filters?: CampaignDashboardFilters
+  onOpenLeadInKanban?: (leadId: string) => void
 }
 
-const CampaignMetricsTable: React.FC<CampaignMetricsTableProps> = ({ items, loading = false, description }) => {
+const CampaignMetricsTable: React.FC<CampaignMetricsTableProps> = ({
+  items, loading = false, description, expandedKey, details, detailsLoading,
+  onToggleDetails, onDetailsPageChange, filters, onOpenLeadInKanban,
+}) => {
   const { token } = theme.useToken()
+  const baseFilters: CampaignDashboardFilters = {
+    ...filters,
+    startDate: filters?.startDate ?? null,
+    endDate: filters?.endDate ?? null,
+  }
   if (loading) {
     return (
       <Card style={{ marginBottom: 16 }}>
@@ -49,21 +66,42 @@ const CampaignMetricsTable: React.FC<CampaignMetricsTableProps> = ({ items, load
           </thead>
           <tbody>
             {items.map((item, idx) => (
-              <tr
-                key={idx}
-                style={{
-                  borderBottom: `1px solid ${token.colorBorderSecondary}`,
-                  backgroundColor: idx % 2 === 0 ? token.colorBgBase : 'transparent',
-                }}
-              >
-                <td style={{ padding: 10, color: token.colorText, maxWidth: 250, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {item.campaignName}
-                </td>
-                <td style={{ padding: 10, textAlign: 'right', color: token.colorText }}>{item.totalLeads}</td>
-                <td style={{ padding: 10, textAlign: 'right', color: token.colorText }}>{item.convertedLeads}</td>
-                <td style={{ padding: 10, textAlign: 'right', color: token.colorText }}>{item.lostLeads}</td>
-                <td style={{ padding: 10, textAlign: 'right', color: token.colorText }}>{item.conversionRate.toFixed(1)}%</td>
-              </tr>
+              <React.Fragment key={item.campaignName || idx}>
+                <tr
+                  onClick={() => onToggleDetails?.(`campaign:${item.campaignName}`, {
+                    ...baseFilters,
+                    campaignName: item.campaignName,
+                  })}
+                  style={{
+                    borderBottom: `1px solid ${token.colorBorderSecondary}`,
+                    backgroundColor: idx % 2 === 0 ? token.colorBgBase : 'transparent',
+                    cursor: onToggleDetails ? 'pointer' : 'default',
+                  }}
+                >
+                  <td style={{ padding: 10, color: token.colorText, maxWidth: 250, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {expandedKey === `campaign:${item.campaignName}` ? <CaretDown size={14} /> : <CaretRight size={14} />} {item.campaignName}
+                  </td>
+                  <td style={{ padding: 10, textAlign: 'right', color: token.colorText }}>{item.totalLeads}</td>
+                  <td style={{ padding: 10, textAlign: 'right', color: token.colorText }}>{item.convertedLeads}</td>
+                  <td style={{ padding: 10, textAlign: 'right', color: token.colorText }}>{item.lostLeads}</td>
+                  <td style={{ padding: 10, textAlign: 'right', color: token.colorText }}>{item.conversionRate.toFixed(1)}%</td>
+                </tr>
+                {expandedKey === `campaign:${item.campaignName}` && (
+                  <tr>
+                    <td colSpan={5} style={{ padding: 12, background: token.colorBgContainer }}>
+                      <CampaignLeadDetailsTable
+                        data={details ?? null}
+                        loading={detailsLoading}
+                        onPageChange={(page, pageSize) => onDetailsPageChange?.({
+                          ...baseFilters,
+                          campaignName: item.campaignName,
+                        }, page, pageSize)}
+                        onOpenInKanban={onOpenLeadInKanban}
+                      />
+                    </td>
+                  </tr>
+                )}
+              </React.Fragment>
             ))}
           </tbody>
         </table>

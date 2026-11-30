@@ -1,5 +1,6 @@
 import React from 'react'
-import { Card, Empty, Skeleton, Table, Tag, theme } from 'antd'
+import { ArrowSquareOut } from '@phosphor-icons/react'
+import { Button, Card, Empty, Skeleton, Table, Tag, Tooltip, theme } from 'antd'
 import ChartTitle from '../SalesDashboard/ChartTitle'
 import { getLeadSourceLabel } from '../../../../types/lead'
 import type { LeadCampaignDetail, CampaignLeadDetailsPage } from '../../../../types/campaignDashboard'
@@ -9,6 +10,7 @@ export interface CampaignLeadDetailsTableProps {
   loading?: boolean
   onPageChange?: (page: number, pageSize: number) => void
   description?: string
+  onOpenInKanban?: (leadId: string) => void
 }
 
 const CampaignLeadDetailsTable: React.FC<CampaignLeadDetailsTableProps> = ({
@@ -16,6 +18,7 @@ const CampaignLeadDetailsTable: React.FC<CampaignLeadDetailsTableProps> = ({
   loading = false,
   onPageChange,
   description,
+  onOpenInKanban,
 }) => {
   const { token } = theme.useToken()
 
@@ -73,6 +76,22 @@ const CampaignLeadDetailsTable: React.FC<CampaignLeadDetailsTableProps> = ({
         if (record.isLost) return <Tag color="red">Perdido</Tag>
         return <Tag color="orange">Em andamento</Tag>
       },
+    },
+    {
+      title: 'Ações',
+      key: 'actions',
+      render: (_: unknown, record: LeadCampaignDetail) => (
+        <Tooltip title="Abrir lead no Kanban">
+          <Button
+            type="text"
+            size="small"
+            icon={<ArrowSquareOut size={17} />}
+            aria-label="Abrir lead no Kanban"
+            onClick={() => onOpenInKanban?.(record.id)}
+            disabled={!onOpenInKanban}
+          />
+        </Tooltip>
+      ),
     },
     {
       title: 'Etapa',
