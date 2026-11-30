@@ -78,7 +78,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
     if (open) duplicateDecisionRef.current = null
   }, [open, initialValues?.id])
   const isBrokerOwned = initialValues?.ownershipType === 'Broker' || initialValues?.ownershipType === 2
-  const canAssignBroker = isAdmin && (isCreate || !isBrokerOwned)
+  const isRegionalMaster = user?.profileType === ProfileType.REGIONAL_MASTER
+  const canAssignBroker = isAdmin && (isCreate || !isBrokerOwned || isRegionalMaster)
   const entryStageId = availableStages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id
   // Sensitive contact/personal fields are disabled when the API masked them
   // (lead not accepted by the current broker). The API also rejects writes (403).
@@ -220,7 +221,10 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
   const loadBrokers = async () => {
     try {
       const users = await getUsers()
-      const brokerUsers = users.filter(u => u.profileType === ProfileType.BROKER || u.profileType === ProfileType.ADMIN)
+      const brokerUsers = users.filter(u =>
+        u.profileType === ProfileType.BROKER ||
+        u.profileType === ProfileType.ADMIN ||
+        u.profileType === ProfileType.REGIONAL_MASTER)
       setBrokers(brokerUsers)
     } catch (error) {
       console.error('Error loading brokers:', error)
