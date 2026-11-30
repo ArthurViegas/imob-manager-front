@@ -1,5 +1,6 @@
 import React from 'react'
-import { Button, Card, Empty, Skeleton, Table, Tag, theme } from 'antd'
+import { ArrowSquareOut } from '@phosphor-icons/react'
+import { Button, Card, Empty, Skeleton, Table, Tag, Tooltip, theme } from 'antd'
 import ChartTitle from '../SalesDashboard/ChartTitle'
 import { getLeadSourceLabel } from '../../../../types/lead'
 import type { LeadCampaignDetail, CampaignLeadDetailsPage } from '../../../../types/campaignDashboard'
@@ -80,14 +81,16 @@ const CampaignLeadDetailsTable: React.FC<CampaignLeadDetailsTableProps> = ({
       title: 'Ações',
       key: 'actions',
       render: (_: unknown, record: LeadCampaignDetail) => (
-        <Button
-          type="link"
-          size="small"
-          onClick={() => onOpenInKanban?.(record.id)}
-          disabled={!onOpenInKanban}
-        >
-          Abrir no Kanban
-        </Button>
+        <Tooltip title="Abrir lead no Kanban">
+          <Button
+            type="text"
+            size="small"
+            icon={<ArrowSquareOut size={17} />}
+            aria-label="Abrir lead no Kanban"
+            onClick={() => onOpenInKanban?.(record.id)}
+            disabled={!onOpenInKanban}
+          />
+        </Tooltip>
       ),
     },
     {
