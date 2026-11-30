@@ -1,13 +1,14 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Spin } from 'antd'
 import { useAuth } from '../../contexts/AuthContext'
 import {
   getCampaignDashboardBrokers,
+  getCampaignLeadDetails,
   getCampaignDashboardOverview,
 } from '../../services/campaignDashboardService'
 import { getBrokers } from '../../services/userService'
-import type { CampaignDashboardFilters } from '../../types/campaignDashboard'
+import type { CampaignDashboardFilters, CampaignLeadDetailsPage } from '../../types/campaignDashboard'
 import { ProfileType, isAdminEquivalent } from '../../types/auth'
 import CampaignDashboardHeader from '../components/dashboards/CampaignDashboard/CampaignDashboardHeader'
 import CampaignDashboardKPIGrid from '../components/dashboards/CampaignDashboard/CampaignDashboardKPIGrid'
@@ -34,6 +35,9 @@ const CampaignDashboardPage: React.FC = () => {
     ...DEFAULT_FILTERS,
     organizationId: user?.organizationId || '',
   })
+  const [expandedMetricKey, setExpandedMetricKey] = useState<string | null>(null)
+  const [leadDetailsByKey, setLeadDetailsByKey] = useState<Record<string, CampaignLeadDetailsPage>>({})
+  const [loadingDetailsKey, setLoadingDetailsKey] = useState<string | null>(null)
 
   const serverFilters = useMemo<CampaignDashboardFilters>(() => ({
     startDate: appliedFilters.startDate,
@@ -124,6 +128,44 @@ const CampaignDashboardPage: React.FC = () => {
     appliedFilters.adName,
   ])
 
+  const loadLeadDetails = useCallback(async (
+    key: string,
+    filters: CampaignDashboardFilters,
+    page = 1,
+    pageSize = 20,
+  ) => {
+    setLoadingDetailsKey(key)
+    try {
+      const details = await getCampaignLeadDetails(filters, page, pageSize)
+      setLeadDetailsByKey((current) => ({ ...current, [key]: details }))
+    } finally {
+      setLoadingDetailsKey(null)
+    }
+  }, [])
+
+  const handleToggleMetricDetails = useCallback((key: string, filters: CampaignDashboardFilters) => {
+    if (expandedMetricKey === key) {
+      setExpandedMetricKey(null)
+      return
+    }
+
+    setExpandedMetricKey(key)
+    void loadLeadDetails(key, filters)
+  }, [expandedMetricKey, loadLeadDetails])
+
+  const handleMetricDetailsPageChange = useCallback((
+    filters: CampaignDashboardFilters,
+    page: number,
+    pageSize: number,
+  ) => {
+    const key = filters.adName
+      ? `ad:${filters.campaignName}:${filters.adSetName}:${filters.adName}`
+      : filters.adSetName
+        ? `adset:${filters.campaignName}:${filters.adSetName}`
+        : `campaign:${filters.campaignName}`
+    void loadLeadDetails(key, filters, page, pageSize)
+  }, [loadLeadDetails])
+
   if (!authenticated || !user) {
     return null
   }
@@ -171,6 +213,12 @@ const CampaignDashboardPage: React.FC = () => {
           items={filteredAggregations.campaigns ?? []}
           loading={isFetching}
           description={data.chartDescriptions?.campaignAggregation}
+          filters={serverFilters}
+          expandedKey={expandedMetricKey}
+          details={expandedMetricKey?.startsWith('campaign:') ? leadDetailsByKey[expandedMetricKey] : null}
+          detailsLoading={loadingDetailsKey === expandedMetricKey}
+          onToggleDetails={handleToggleMetricDetails}
+          onDetailsPageChange={handleMetricDetailsPageChange}
         />
       )}
 
@@ -179,6 +227,12 @@ const CampaignDashboardPage: React.FC = () => {
           items={filteredAggregations.adSets ?? []}
           loading={isFetching}
           description={data.chartDescriptions?.adSetAggregation}
+          filters={serverFilters}
+          expandedKey={expandedMetricKey}
+          details={expandedMetricKey?.startsWith('adset:') ? leadDetailsByKey[expandedMetricKey] : null}
+          detailsLoading={loadingDetailsKey === expandedMetricKey}
+          onToggleDetails={handleToggleMetricDetails}
+          onDetailsPageChange={handleMetricDetailsPageChange}
         />
       )}
 
@@ -187,6 +241,12 @@ const CampaignDashboardPage: React.FC = () => {
           items={filteredAggregations.ads ?? []}
           loading={isFetching}
           description={data.chartDescriptions?.adAggregation}
+          filters={serverFilters}
+          expandedKey={expandedMetricKey}
+          details={expandedMetricKey?.startsWith('ad:') ? leadDetailsByKey[expandedMetricKey] : null}
+          detailsLoading={loadingDetailsKey === expandedMetricKey}
+          onToggleDetails={handleToggleMetricDetails}
+          onDetailsPageChange={handleMetricDetailsPageChange}
         />
       )}
 
