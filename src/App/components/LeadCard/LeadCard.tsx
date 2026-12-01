@@ -8,7 +8,8 @@ import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import 'dayjs/locale/pt-br'
 import LeadAcceptanceCountdown from '../LeadCountdown/LeadAcceptanceCountdown'
-import { formatPhoneNumber } from '../../common/helpers'
+import { formatPhoneNumber, toTitleCase } from '../../common/helpers'
+import { DISTRIBUTION_METHOD_LABELS } from '../../../types/leadAttribution'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
 import { getLeadOriginLabel } from '../../../constants/leadConstants'
 import LeadTagsDisplay from '../LeadTags/LeadTagsDisplay'
@@ -147,6 +148,15 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
   const resolvedBrokerName = brokerName ?? lead.assignedBrokerName ?? undefined
   const hasAssignedBroker = Boolean(lead.assignedBrokerId)
   const brokerDisplayName = resolvedBrokerName ?? 'Corretor atribuído'
+  // New leads carry the distribution method; pre-taxonomy leads only have
+  // leadRouletteName, which still identifies a roulette distribution.
+  const isRouletteDistribution = lead.currentDistributionMethod === 'ROULETTE'
+    || (!lead.currentDistributionMethod && Boolean(lead.leadRouletteName))
+  const distributionBadge = isRouletteDistribution
+    ? `🎡 ${lead.leadRouletteName ?? 'Roleta'}`
+    : lead.currentDistributionMethod && lead.currentDistributionMethod !== 'NONE'
+      ? DISTRIBUTION_METHOD_LABELS[lead.currentDistributionMethod] ?? lead.currentDistributionMethod
+      : null
 
   const [acceptHovered, setAcceptHovered] = useState(false)
   const [rejectHovered, setRejectHovered] = useState(false)
@@ -578,18 +588,21 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
 
         <div style={{ ...metaRowStyle, marginTop: '4px', gap: '6px', flexWrap: 'wrap' }}>
           <span style={sourceBadgeStyle}>
-            {getLeadOriginLabel(lead.leadOrigin) ?? getLeadSourceLabel(lead)}
+            {(lead.attributionSource && toTitleCase(lead.attributionSource)) ?? getLeadOriginLabel(lead.leadOrigin) ?? getLeadSourceLabel(lead)}
           </span>
-          {lead.leadRouletteName && (
-            <span style={{
-              background: 'rgba(255, 122, 24, 0.2)',
-              color: '#FF7A18',
-              padding: '2px 8px',
-              borderRadius: '4px',
-              fontSize: '11px',
-              fontWeight: 500,
-            }}>
-              🎡 {lead.leadRouletteName}
+          {distributionBadge && (
+            <span
+              style={{
+                background: 'rgba(255, 122, 24, 0.2)',
+                color: '#FF7A18',
+                padding: '2px 8px',
+                borderRadius: '4px',
+                fontSize: '11px',
+                fontWeight: 500,
+              }}
+              title="Como o lead foi distribuído"
+            >
+              {distributionBadge}
             </span>
           )}
         </div>
