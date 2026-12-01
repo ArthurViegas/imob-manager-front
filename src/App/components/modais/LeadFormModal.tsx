@@ -95,7 +95,13 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
   const selectedStageOrder = selectedStage?.order ?? 0
   const stageOrderFor = (code: string) =>
     availableStages.find((stage) => stage.requiredStageType?.code === code)?.order
-  const requiresQualification = isCreate && selectedStageOrder >= (stageOrderFor(REQUIRED_STAGE_CODES.Qualification) ?? Number.MAX_SAFE_INTEGER)
+  // Qualification is a skippable column: only required when the lead is
+  // created directly INTO the qualification stage itself. Creating past it
+  // (analysis, closing, signed) does not demand qualification data.
+  const requiresQualification = isCreate && selectedStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.Qualification
+  // Edit mode always exposes the qualification fields so an existing lead's
+  // aptidão can be corrected (e.g. legacy leads that predate the stage gate).
+  const showQualificationFields = !isCreate || requiresQualification
   const isCompanySigned = isCreate && selectedStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.CompanySigned
   // Creating straight into the analysis stage (or past it) must demand the
   // same personal data the card-move flow requires via requireAnalysisEntry.
@@ -137,6 +143,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
       closingScheduled: initialValues.closingScheduled || false,
       closingDate: initialValues.closingDate ? dayjs(initialValues.closingDate) : undefined,
       closingDoneAt: initialValues.closingDoneAt ? dayjs(initialValues.closingDoneAt) : undefined,
+      isQualified: initialValues.isQualified ?? undefined,
+      qualificationReason: initialValues.qualificationReason ?? undefined,
       receivedAt: initialValues.receivedAt ? dayjs(initialValues.receivedAt) : undefined,
     }
   }, [initialValues])
@@ -174,6 +182,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
         closingScheduled: initialValues.closingScheduled || false,
         closingDate: initialValues.closingDate ? dayjs(initialValues.closingDate) : undefined,
         closingDoneAt: initialValues.closingDoneAt ? dayjs(initialValues.closingDoneAt) : undefined,
+        isQualified: initialValues.isQualified ?? undefined,
+        qualificationReason: initialValues.qualificationReason ?? undefined,
         receivedAt: initialValues.receivedAt ? dayjs(initialValues.receivedAt) : undefined,
       })
       setDraftBrokerId(initialValues.assignedBrokerId)
@@ -181,7 +191,6 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
       form.resetFields()
       setDraftBrokerId(undefined)
       setSelectedCompanyId(null)
-      form.setFieldValue('receivedAt', dayjs())
     }
 
     setDiscardReason(undefined)
@@ -395,6 +404,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
                   notes: values.saleNotes,
                   propertyCommissionPercent: values.propertyCommissionPercent,
                   brokerCommissionPercent: values.brokerCommissionPercent,
+                  vgv: values.saleVgv || undefined,
+                  saleDate: values.saleDate ? values.saleDate.toISOString() : undefined,
+                  commissionDate: values.commissionDate ? values.commissionDate.toISOString() : undefined,
                 },
               }
             : {}),
@@ -415,6 +427,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
           phoneNumber: values.phoneNumber,
           cpf: values.cpf,
         notes: values.notes,
+        isQualified: values.isQualified,
+        qualificationReason: values.isQualified === false ? values.qualificationReason : undefined,
         receivedAt: values.receivedAt ? values.receivedAt.toISOString() : undefined,
       })
 
@@ -541,7 +555,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
               <Col xs={24} md={6}>
                 <Form.Item
                   name="receivedAt"
-                  label="Data de recebimento"
+                  label="Data de recebimento do lead"
+                  rules={[{ required: true, message: 'Informe a data de recebimento do lead' }]}
                 >
                   <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
                 </Form.Item>
@@ -600,7 +615,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
             <Col xs={24} md={12}>
               <Form.Item
                 name="receivedAt"
-                label="Data de recebimento"
+                label="Data de recebimento do lead"
+                rules={[{ required: true, message: 'Informe a data de recebimento do lead' }]}
               >
                 <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
               </Form.Item>
@@ -788,19 +804,19 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
                 </Select>
               </Form.Item>
             </Col>
-            {requiresQualification && (
+            {showQualificationFields && (
               <Col xs={24} md={originAnalysisColumnSpan}>
                 <Form.Item
                   name="isQualified"
                   label="Lead qualificado?"
-                  rules={[{ required: true, message: 'Informe se o lead foi qualificado' }]}
+                  rules={requiresQualification ? [{ required: true, message: 'Informe se o lead foi qualificado' }] : []}
                   style={{ marginBottom: 0 }}
                 >
                   <Select placeholder="Selecione" options={[{ value: true, label: 'Sim' }, { value: false, label: 'Não' }]} />
                 </Form.Item>
               </Col>
             )}
-            {requiresQualification && (
+            {showQualificationFields && (
               <Col xs={24} md={originAnalysisColumnSpan}>
                 <Form.Item
                   name="qualificationReason"
@@ -882,7 +898,22 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
               </Col>
             </Row>
             <Row gutter={16}>
-              <Col xs={24}>
+              <Col xs={24} md={8}>
+                <Form.Item name="saleDate" label="Data da venda" rules={[{ required: true, message: 'Informe a data da venda' }]} style={{ marginBottom: 0 }}>
+                  <DatePicker format="DD/MM/YYYY" placeholder="Selecione" style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={8}>
+                <Form.Item name="commissionDate" label="Data da comissão" rules={[{ required: true, message: 'Informe a data da comissão' }]} style={{ marginBottom: 0 }}>
+                  <DatePicker format="DD/MM/YYYY" placeholder="Selecione" style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={8}>
+                <Form.Item name="saleVgv" label="Valor de referência (base da comissão)" style={{ marginBottom: 0 }}>
+                  <InputMoney />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={8}>
                 <Form.Item name="saleNotes" label="Observações da venda" style={{ marginBottom: 0 }}>
                   <Input.TextArea rows={2} />
                 </Form.Item>
