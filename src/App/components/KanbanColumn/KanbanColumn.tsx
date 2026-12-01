@@ -116,7 +116,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
         return sortOption === 'alphabeticalAsc' ? comparison : -comparison
       }
 
-      const comparison = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+        const comparison = new Date(a.receivedAt ?? a.createdAt).getTime() - new Date(b.receivedAt ?? b.createdAt).getTime()
       return sortOption === 'createdAsc' ? comparison : -comparison
     })
   }, [leads, sortOption])

@@ -32,7 +32,7 @@ import LeadConversionModal from '../../components/modais/LeadConversionModal'
 import PipelineStageFormModal from '../../components/modais/PipelineStageFormModal'
 import LeadTagsModal from '../../components/modais/LeadTagsModal'
 import TagManagementModal from '../../components/modais/TagManagementModal'
-import LeadDetailsContent from '../../components/LeadDetailsContent'
+import LeadDetailsTabs from '../../components/LeadDetailsTabs/LeadDetailsTabs'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useAuth } from '../../../contexts/AuthContext'
 import { useThemeMode } from '../../../contexts/ThemeContext'
@@ -152,6 +152,7 @@ const LeadsKanban: React.FC = () => {
   const [entryPeriod, setEntryPeriod] = useState<EntryPeriodFilter | undefined>()
   const [brokers, setBrokers] = useState<User[]>([])
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
+  const [detailsActiveTab, setDetailsActiveTab] = useState('details')
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
   const focusedLeadIdRef = useRef<string | null>(null)
   const [editModalOpen, setEditModalOpen] = useState(false)
@@ -1491,6 +1492,9 @@ const LeadsKanban: React.FC = () => {
     setLeads((previousLeads) => previousLeads.map((item) => (
       item.id === lead.id ? { ...item, tags: nextTags } : item
     )))
+    setSelectedLead((previous) => (
+      previous?.id === lead.id ? { ...previous, tags: nextTags } : previous
+    ))
 
     const existingTimer = quickTagTimersRef.current[lead.id]
     if (existingTimer) {
@@ -1503,11 +1507,17 @@ const LeadsKanban: React.FC = () => {
         setLeads((previousLeads) => previousLeads.map((item) => (
           item.id === updatedLead.id ? updatedLead : item
         )))
+        setSelectedLead((previous) => (
+          previous?.id === updatedLead.id ? updatedLead : previous
+        ))
       } catch {
         const previousTags = quickTagSnapshotsRef.current[lead.id]
         setLeads((previousLeads) => previousLeads.map((item) => (
           item.id === lead.id ? { ...item, tags: previousTags } : item
         )))
+        setSelectedLead((previous) => (
+          previous?.id === lead.id ? { ...previous, tags: previousTags } : previous
+        ))
         ui.error('Erro ao atualizar as tags do lead')
       } finally {
         delete quickTagTimersRef.current[lead.id]
@@ -2099,10 +2109,7 @@ const LeadsKanban: React.FC = () => {
         open={detailsModalOpen}
         onCancel={() => setDetailsModalOpen(false)}
         footer={[
-          <Button key="tags" onClick={() => handleEditTags(selectedLead!)}>
-            Editar Tags
-          </Button>,
-          ...(selectedLead && (canViewLeadContact(selectedLead, user) || selectedLead.assignedBrokerId === user?.id)
+          ...(detailsActiveTab === 'details' && selectedLead && (canViewLeadContact(selectedLead, user) || selectedLead.assignedBrokerId === user?.id)
             ? [
                 <Button key="edit" type="primary" onClick={() => handleEdit(selectedLead!)}>
                   Editar
@@ -2124,9 +2131,12 @@ const LeadsKanban: React.FC = () => {
         }}
       >
         {selectedLead && (
-          <LeadDetailsContent
+          <LeadDetailsTabs
             lead={selectedLead}
             resolveBrokerName={resolveBrokerName}
+            availableTags={tags}
+            onTagsChange={handleQuickTagsChange}
+            onActiveTabChange={setDetailsActiveTab}
           />
         )}
       </Modal>

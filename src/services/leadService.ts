@@ -168,6 +168,15 @@ export interface CreateLeadPayload {
   closingScheduled?: boolean
   closingDate?: string
   closingDoneAt?: string
+  isQualified?: boolean
+  qualificationReason?: string
+  sale?: {
+    saleValue: number
+    propertyId?: string
+    notes?: string
+    propertyCommissionPercent?: number
+    brokerCommissionPercent?: number
+  }
 }
 
 export const createLead = async (lead: CreateLeadPayload): Promise<Lead> => {

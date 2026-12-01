@@ -27,6 +27,9 @@ import { getProperties } from '../../../services/propertyService'
 import type { Property } from '../../../services/propertyService'
 import { CommissionCalculator } from '../../../utils/commissionCalculator'
 import FormSectionCard from '../../components/forms/FormSectionCard'
+import ActivityTimeline from '../../components/ActivityTimeline/ActivityTimeline'
+import { getSaleActivityLog } from '../../../services/activityLogService'
+import type { ActivityLogEntry } from '../../../types/activityLog'
 import dayjs, { type Dayjs } from 'dayjs'
 import 'dayjs/locale/pt-br'
 
@@ -103,10 +106,32 @@ const SalesKanban: React.FC = () => {
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [savingSale, setSavingSale] = useState(false)
   const [properties, setProperties] = useState<Property[]>([])
+  const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>([])
+  const [activityLogLoading, setActivityLogLoading] = useState(false)
+  const [activityLogLoaded, setActivityLogLoaded] = useState(false)
 
   const hasActiveFilters =
     searchTerm !== '' || customerFilter !== '' || propertyFilter !== '' || brokerFilter !== '' ||
     statusFilter !== null || entryPeriod !== undefined
+
+  useEffect(() => {
+    setActivityLog([])
+    setActivityLogLoaded(false)
+  }, [selectedSale?.id])
+
+  const handleLoadActivityLog = async () => {
+    if (!selectedSale || activityLogLoading) return
+    setActivityLogLoading(true)
+    try {
+      const page = await getSaleActivityLog(selectedSale.id)
+      setActivityLog(page.items)
+      setActivityLogLoaded(true)
+    } catch {
+      ui.error('Não foi possível carregar o histórico de atividades da venda.')
+    } finally {
+      setActivityLogLoading(false)
+    }
+  }
 
   // Configure sensors to prevent micro-drags from clicks
   const sensors = useSensors(
@@ -992,7 +1017,7 @@ const SalesKanban: React.FC = () => {
               </Row>
             </FormSectionCard>
 
-            {!selectedSale.commission && (
+            {!selectedSale.commission && !selectedSale.hasCommission && (
               <FormSectionCard
                 icon={<Calculator size={16} />}
                 title="Comissão"
@@ -1173,6 +1198,19 @@ const SalesKanban: React.FC = () => {
                 )}
               </FormSectionCard>
             )}
+
+            <FormSectionCard
+              icon={<Info size={16} />}
+              title="Histórico de atividades"
+              color="#13C2C2"
+            >
+              <ActivityTimeline
+                entries={activityLog}
+                loading={activityLogLoading}
+                loaded={activityLogLoaded}
+                onLoad={() => void handleLoadActivityLog()}
+              />
+            </FormSectionCard>
 
             {selectedSale.notes && (
               <FormSectionCard

@@ -348,7 +348,7 @@ const Integration: React.FC = () => {
       name: 'city',
       type: 'string',
       required: false,
-      description: 'Cidade do lead. Catálogo fechado - envie apenas um dos valores: ALVORADA, CACHOEIRINHA, CANOAS, ELDORADO_DO_SUL, ESTEIO, GRAVATAI, GUAIBA, NOVA_HARTZ, NOVO_HAMBURGO, POA_ZN, POA_ZS, SAO_LEOPOLDO, SAPUCAIA_DO_SUL, VIAMAO, OUTRAS',
+      description: 'Cidade de interesse do lead. Catálogo fechado - envie apenas um dos valores: ALVORADA, CACHOEIRINHA, CANOAS, ELDORADO_DO_SUL, ESTEIO, GRAVATAI, GUAIBA, NOVA_HARTZ, NOVO_HAMBURGO, POA_ZN, POA_ZS, SAO_LEOPOLDO, SAPUCAIA_DO_SUL, VIAMAO, OUTRAS',
     },
     {
       key: 'birthDate',

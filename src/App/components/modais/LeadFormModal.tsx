@@ -8,6 +8,7 @@ import {
   Col,
   Checkbox,
   DatePicker,
+  InputNumber,
   Button,
   Typography,
   Tag,
@@ -38,7 +39,7 @@ import { ProfileType, isAdminEquivalent } from '../../../types/auth'
 import type { PipelineStage } from '../../../types/pipelineStage'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
 import FormSectionCard from '../forms/FormSectionCard'
-import { parseCurrencyToNumber } from '../../common/helpers'
+import { parseCurrencyToNumber, toTitleCase } from '../../common/helpers'
 
 interface Props {
   open: boolean
@@ -78,18 +79,37 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
     if (open) duplicateDecisionRef.current = null
   }, [open, initialValues?.id])
   const isBrokerOwned = initialValues?.ownershipType === 'Broker' || initialValues?.ownershipType === 2
-  const canAssignBroker = isAdmin && (isCreate || !isBrokerOwned)
+  const isRegionalMaster = user?.profileType === ProfileType.REGIONAL_MASTER
+  const canAssignBroker = isAdmin && (isCreate || !isBrokerOwned || isRegionalMaster)
   const entryStageId = availableStages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id
   // Sensitive contact/personal fields are disabled when the API masked them
   // (lead not accepted by the current broker). The API also rejects writes (403).
   const contactRestricted = !isAdmin && initialValues?.contactInfoRestricted === true
   const originAnalysisColumnSpan = isCreate ? 12 : 8
   const currentStageCode = initialValues?.pipelineStage?.requiredStageType?.code
+  const selectedStageId = Form.useWatch('pipelineStageId', form)
+  const selectedStage = useMemo(
+    () => availableStages.find((stage) => stage.id === selectedStageId),
+    [availableStages, selectedStageId],
+  )
+  const selectedStageOrder = selectedStage?.order ?? 0
+  const stageOrderFor = (code: string) =>
+    availableStages.find((stage) => stage.requiredStageType?.code === code)?.order
+  const requiresQualification = isCreate && selectedStageOrder >= (stageOrderFor(REQUIRED_STAGE_CODES.Qualification) ?? Number.MAX_SAFE_INTEGER)
+  const isCompanySigned = isCreate && selectedStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.CompanySigned
+  // Creating straight into the analysis stage (or past it) must demand the
+  // same personal data the card-move flow requires via requireAnalysisEntry.
+  const requiresAnalysisData = isCreate && selectedStageOrder >= (stageOrderFor(REQUIRED_STAGE_CODES.LeadInAnalysis) ?? Number.MAX_SAFE_INTEGER)
+  // Creating at/past the closing stage requires closing data: a scheduled
+  // closing (date) or a performed closing. COMPANY_SIGNED requires the
+  // performed closing specifically (mirrors the backend stage-entry gate).
+  const requiresClosingData = isCreate && selectedStageOrder >= (stageOrderFor(REQUIRED_STAGE_CODES.LeadClosing) ?? Number.MAX_SAFE_INTEGER)
+  const closingScheduledChecked = Form.useWatch('closingScheduled', form) === true
   const canDiscardLead =
     !isCreate &&
     !initialValues?.saleId &&
     currentStageCode === REQUIRED_STAGE_CODES.LeadAccepted
-  const analysisRequiredRules = (message: string) => (requireAnalysisEntry ? [{ required: true, message }] : [])
+  const analysisRequiredRules = (message: string) => (requireAnalysisEntry || requiresAnalysisData ? [{ required: true, message }] : [])
 
   const formInitialValues = useMemo(() => {
     if (!initialValues) return {}
@@ -220,7 +240,10 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
   const loadBrokers = async () => {
     try {
       const users = await getUsers()
-      const brokerUsers = users.filter(u => u.profileType === ProfileType.BROKER || u.profileType === ProfileType.ADMIN)
+      const brokerUsers = users.filter(u =>
+        u.profileType === ProfileType.BROKER ||
+        u.profileType === ProfileType.ADMIN ||
+        u.profileType === ProfileType.REGIONAL_MASTER)
       setBrokers(brokerUsers)
     } catch (error) {
       console.error('Error loading brokers:', error)
@@ -352,6 +375,8 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
           employmentType: values.employmentType,
           vgv: values.vgv ? values.vgv.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : undefined,
           analysisNotes: values.analysisNotes,
+          isQualified: values.isQualified,
+          qualificationReason: values.qualificationReason,
           builderName: values.builderName,
           projectName: values.projectName,
           cca: values.cca,
@@ -362,6 +387,17 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
           closingDate: values.closingDate ? values.closingDate.toISOString() : undefined,
           closingDoneAt: values.closingDoneAt ? values.closingDoneAt.toISOString() : undefined,
           receivedAt: values.receivedAt ? values.receivedAt.toISOString() : undefined,
+          ...(isCompanySigned
+            ? {
+                sale: {
+                  saleValue: values.vgv,
+                  propertyId: filteredProperties.find((property) => property.name === values.projectName)?.id,
+                  notes: values.saleNotes,
+                  propertyCommissionPercent: values.propertyCommissionPercent,
+                  brokerCommissionPercent: values.brokerCommissionPercent,
+                },
+              }
+            : {}),
         })
 
         ui.success('Lead criado com sucesso')
@@ -434,7 +470,9 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
         return
       }
       console.error('Error saving lead:', error)
-      ui.error('Erro ao salvar lead')
+      const backendMessage =
+        (error as { response?: { data?: { message?: string } } })?.response?.data?.message
+      ui.error(backendMessage || 'Erro ao salvar lead')
     } finally {
       setLoading(false)
     }
@@ -485,30 +523,38 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
             color="#FF7A18"
           >
             <Row gutter={16}>
-              <Col xs={24} md={isAdmin ? 8 : 12}>
+              <Col xs={24} md={6}>
                 <Form.Item name="name" label="Nome" rules={[{ required: true, whitespace: true, message: 'Nome é obrigatório' }]}>
                   <Input placeholder="Nome completo" />
                 </Form.Item>
               </Col>
-              <Col xs={24} md={isAdmin ? 8 : 12}>
-                <Form.Item name="phoneNumber" label="Telefone">
+              <Col xs={24} md={6}>
+                <Form.Item name="phoneNumber" label="Telefone" rules={requiresAnalysisData ? [{ required: true, whitespace: true, message: 'Telefone é obrigatório' }] : []}>
                   <Input placeholder="(00) 00000-0000" />
                 </Form.Item>
               </Col>
-              <Col xs={24} md={isAdmin ? 8 : 12}>
+              <Col xs={24} md={6}>
                 <Form.Item name="cpf" label="CPF">
                   <Input placeholder="000.000.000-00" />
                 </Form.Item>
               </Col>
+              <Col xs={24} md={6}>
+                <Form.Item
+                  name="receivedAt"
+                  label="Data de recebimento"
+                >
+                  <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+                </Form.Item>
+              </Col>
+            </Row>
+
+            <Row gutter={16}>
               {canAssignBroker && (
                 <Col xs={24} md={8}>
                   {renderBrokerSelect('Corretor Responsável')}
                 </Col>
               )}
-            </Row>
-
-            <Row gutter={16}>
-              <Col xs={24} md={12}>
+              <Col xs={24} md={canAssignBroker ? 8 : 12}>
                 <Form.Item name="leadOrigin" label="Origem do Lead" rules={[{ required: true, message: 'Origem do lead é obrigatória' }]}>
                   <Select placeholder="Selecione a origem">
                     {LEAD_ORIGIN_OPTIONS.map((option) => (
@@ -519,7 +565,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
                   </Select>
                 </Form.Item>
               </Col>
-              <Col xs={24} md={12}>
+              <Col xs={24} md={canAssignBroker ? 8 : 12}>
                 <Form.Item
                   name="pipelineStageId"
                   label="Etapa que entra"
@@ -534,7 +580,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
                   >
                     {availableStages.map((stage) => (
                       <Select.Option key={stage.id} value={stage.id}>
-                        {stage.name}
+                        {toTitleCase(stage.name)}
                       </Select.Option>
                     ))}
                   </Select>
@@ -549,16 +595,18 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
           </FormSectionCard>
         )}
 
-        <Row gutter={16}>
-          <Col xs={24} md={12}>
-            <Form.Item
-              name="receivedAt"
-              label="Data de recebimento"
-            >
-              <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
-            </Form.Item>
-          </Col>
-        </Row>
+        {!isCreate && (
+          <Row gutter={16}>
+            <Col xs={24} md={12}>
+              <Form.Item
+                name="receivedAt"
+                label="Data de recebimento"
+              >
+                <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+              </Form.Item>
+            </Col>
+          </Row>
+        )}
 
         <FormSectionCard
           icon={<UserIcon size={16} />}
@@ -573,7 +621,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
                 </Form.Item>
               </Col>
               <Col xs={24} md={12}>
-                <Form.Item name="phoneNumber" label="Telefone" rules={requireAnalysisEntry ? [{ required: true, whitespace: true, message: 'Telefone é obrigatório' }] : []}>
+                <Form.Item name="phoneNumber" label="Telefone" rules={requireAnalysisEntry || requiresAnalysisData ? [{ required: true, whitespace: true, message: 'Telefone é obrigatório' }] : []}>
                   <Input placeholder="(00) 00000-0000" disabled={contactRestricted} />
                 </Form.Item>
               </Col>
@@ -617,7 +665,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
               </Form.Item>
             </Col>
             <Col xs={24} md={8}>
-              <Form.Item name="city" label="Cidade" rules={analysisRequiredRules('Cidade é obrigatória')}>
+              <Form.Item name="city" label="Cidade de interesse" rules={analysisRequiredRules('Cidade de interesse é obrigatória')}>
                 <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
                   {CITY_OPTIONS.map((option) => (
                     <Select.Option key={option.value} value={option.value}>
@@ -740,6 +788,34 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
                 </Select>
               </Form.Item>
             </Col>
+            {requiresQualification && (
+              <Col xs={24} md={originAnalysisColumnSpan}>
+                <Form.Item
+                  name="isQualified"
+                  label="Lead qualificado?"
+                  rules={[{ required: true, message: 'Informe se o lead foi qualificado' }]}
+                  style={{ marginBottom: 0 }}
+                >
+                  <Select placeholder="Selecione" options={[{ value: true, label: 'Sim' }, { value: false, label: 'Não' }]} />
+                </Form.Item>
+              </Col>
+            )}
+            {requiresQualification && (
+              <Col xs={24} md={originAnalysisColumnSpan}>
+                <Form.Item
+                  name="qualificationReason"
+                  label="Motivo da qualificação"
+                  dependencies={['isQualified']}
+                  rules={[({ getFieldValue }) => ({
+                    required: getFieldValue('isQualified') === false,
+                    message: 'Informe o motivo da qualificação negativa',
+                  })]}
+                  style={{ marginBottom: 0 }}
+                >
+                  <Input placeholder="Informe o motivo" />
+                </Form.Item>
+              </Col>
+            )}
             <Col xs={24} md={originAnalysisColumnSpan}>
               <Form.Item name="analysisNotes" label="Observações da análise" style={{ marginBottom: 0 }}>
                 <Input.TextArea rows={2} placeholder="Observações sobre a análise" disabled={contactRestricted} />
@@ -791,6 +867,30 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
           </Row>
         </FormSectionCard>
 
+        {isCompanySigned && (
+          <FormSectionCard icon={<Briefcase size={16} />} title="Dados da Venda" color="#EB2F96">
+            <Row gutter={16}>
+              <Col xs={24} md={8}>
+                <Form.Item name="propertyCommissionPercent" label="% Comissão Imóvel" rules={[{ required: true, message: 'Informe a comissão do imóvel' }]}>
+                  <InputNumber min={0.01} max={100} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={8}>
+                <Form.Item name="brokerCommissionPercent" label="% Comissão Corretor" rules={[{ required: true, message: 'Informe a comissão do corretor' }]}>
+                  <InputNumber min={0.01} max={100} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+            </Row>
+            <Row gutter={16}>
+              <Col xs={24}>
+                <Form.Item name="saleNotes" label="Observações da venda" style={{ marginBottom: 0 }}>
+                  <Input.TextArea rows={2} />
+                </Form.Item>
+              </Col>
+            </Row>
+          </FormSectionCard>
+        )}
+
         <FormSectionCard
           icon={<House size={16} />}
           title="Visita"
@@ -827,12 +927,22 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
               </Form.Item>
             </Col>
             <Col xs={24} md={8}>
-              <Form.Item name="closingDate" label="Fechamento agendado para" style={{ marginBottom: 0 }}>
+              <Form.Item
+                name="closingDate"
+                label="Fechamento agendado para"
+                rules={requiresClosingData && closingScheduledChecked ? [{ required: true, message: 'Informe a data do fechamento agendado' }] : []}
+                style={{ marginBottom: 0 }}
+              >
                 <DatePicker showTime={{ format: 'HH:mm' }} format="DD/MM/YYYY HH:mm" placeholder="Selecione" style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col xs={24} md={8}>
-              <Form.Item name="closingDoneAt" label="Fechamento realizado em" style={{ marginBottom: 0 }}>
+              <Form.Item
+                name="closingDoneAt"
+                label="Fechamento realizado em"
+                rules={isCompanySigned || (requiresClosingData && !closingScheduledChecked) ? [{ required: true, message: 'Informe a data do fechamento realizado' }] : []}
+                style={{ marginBottom: 0 }}
+              >
                 <DatePicker showTime={{ format: 'HH:mm' }} format="DD/MM/YYYY HH:mm" placeholder="Selecione" style={{ width: '100%' }} />
               </Form.Item>
             </Col>
