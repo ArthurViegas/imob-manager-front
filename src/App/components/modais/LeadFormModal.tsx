@@ -665,7 +665,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
               </Form.Item>
             </Col>
             <Col xs={24} md={8}>
-              <Form.Item name="city" label="Cidade" rules={analysisRequiredRules('Cidade é obrigatória')}>
+              <Form.Item name="city" label="Cidade de interesse" rules={analysisRequiredRules('Cidade de interesse é obrigatória')}>
                 <Select placeholder="Selecione" allowClear disabled={contactRestricted}>
                   {CITY_OPTIONS.map((option) => (
                     <Select.Option key={option.value} value={option.value}>

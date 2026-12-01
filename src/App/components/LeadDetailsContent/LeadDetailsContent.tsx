@@ -241,7 +241,7 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({
             <Field label="Data de nascimento">{lead.birthDate ? dayjs(lead.birthDate).format('DD/MM/YYYY') : '-'}</Field>
           </Col>
           <Col xs={24} md={12}>
-            <Field label="Cidade">{getLabelFromValue(CITY_OPTIONS, lead.city)}</Field>
+            <Field label="Cidade de interesse">{getLabelFromValue(CITY_OPTIONS, lead.city)}</Field>
           </Col>
         </Row>
         <Row gutter={16} style={{ marginTop: '16px' }}>
