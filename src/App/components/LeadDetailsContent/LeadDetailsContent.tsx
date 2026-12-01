@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react'
-import { Button, Col, Row, Tag, Timeline, Typography, theme } from 'antd'
+import { Button, Col, Row, Tag, Timeline, Tooltip, Typography, theme } from 'antd'
 import {
   ArrowRight,
   Briefcase,
   Building,
   ClockCounterClockwise,
   House,
+  Info,
   Tag as TagIcon,
   User as UserIcon,
 } from '@phosphor-icons/react'
@@ -31,7 +32,6 @@ import {
   CITY_OPTIONS,
   EMPLOYMENT_TYPE_OPTIONS,
   GENDER_OPTIONS,
-  LEAD_ORIGIN_OPTIONS,
   getLabelFromValue,
 } from '../../../constants/leadConstants'
 import {
@@ -52,10 +52,15 @@ interface LeadDetailsContentProps {
 const fieldLabelStyle: React.CSSProperties = { fontSize: '12px' }
 const fieldValueStyle: React.CSSProperties = { fontSize: '16px', fontWeight: 500, marginTop: '4px' }
 
-const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+const Field: React.FC<{ label: string; info?: string; children: React.ReactNode }> = ({ label, info, children }) => (
   <div>
     <Typography.Text type="secondary" style={fieldLabelStyle}>
       {label}
+      {info && (
+        <Tooltip title={info} placement="top">
+          <Info size={11} style={{ marginLeft: 4, verticalAlign: '-1px', cursor: 'help' }} />
+        </Tooltip>
+      )}
     </Typography.Text>
     <div style={fieldValueStyle}>{children}</div>
   </div>
@@ -102,6 +107,13 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({
   ) : (
     '-'
   )
+
+  const distributionMethod = lead.currentDistributionMethod
+  const distributionLabel = !distributionMethod || distributionMethod === 'NONE'
+    ? null
+    : distributionMethod === 'ROULETTE' && lead.leadRouletteName
+      ? `${DISTRIBUTION_METHOD_LABELS.ROULETTE} ${lead.leadRouletteName}`
+      : DISTRIBUTION_METHOD_LABELS[distributionMethod] ?? distributionMethod
 
   useEffect(() => {
     setActivityLog([])
@@ -254,25 +266,73 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({
         </Row>
       </FormSectionCard>
 
-      <FormSectionCard icon={<Briefcase size={16} />} title="Origem e Análise" color="#722ED1">
+      <FormSectionCard
+        icon={<Briefcase size={16} />}
+        title="Origem e Análise"
+        color="#722ED1"
+        extra={(
+          <Tooltip
+            title={(
+              <div style={{ maxWidth: 360 }}>
+                <div style={{ marginBottom: 6 }}>
+                  <strong>Como ler:</strong> "o lead veio do Instagram, capturado no anúncio 02 SOBRADO,
+                  entrou por integração e foi distribuído pela roleta 100."
+                </div>
+                <div><strong>Entrada:</strong> como o lead chegou ao CRM (manual, integração, chatbot).</div>
+                <div><strong>Fonte:</strong> plataforma de marketing que gerou o lead (Instagram, Facebook, Google).</div>
+                <div><strong>Meio:</strong> tipo de tráfego (social pago, orgânico, e-mail, CPC).</div>
+                <div><strong>Conteúdo:</strong> anúncio ou criativo específico que atraiu o lead.</div>
+                <div style={{ marginTop: 8 }}>
+                  <strong>Distribuído por:</strong> quem encaminhou o lead dentro da operação
+                  (roleta, manual, corretor direto). Distribuição não é origem de marketing.
+                </div>
+              </div>
+            )}
+          >
+            <Info size={16} style={{ color: token.colorTextSecondary, cursor: 'help' }} />
+          </Tooltip>
+        )}
+      >
         <Row gutter={16}>
           <Col xs={24} md={6}>
-            <Field label="Entrada">{INTAKE_CHANNEL_LABELS[lead.intakeChannel ?? 'UNKNOWN'] ?? lead.intakeChannel ?? '-'}</Field>
+            <Field
+              label="Entrada"
+              info="Como o lead chegou ao CRM: cadastro manual, integração (Make/API), chatbot, site ou importação."
+            >
+              {INTAKE_CHANNEL_LABELS[lead.intakeChannel ?? 'UNKNOWN'] ?? lead.intakeChannel ?? '-'}
+              {distributionLabel && (
+                <div style={{ fontSize: '12px', fontWeight: 400, color: token.colorTextSecondary, marginTop: 2 }}>
+                  Distribuído por: {distributionLabel}
+                </div>
+              )}
+            </Field>
           </Col>
           <Col xs={24} md={6}>
-            <Field label="Fonte">{lead.attributionSource ?? '-'}</Field>
+            <Field
+              label="Fonte"
+              info="Plataforma de marketing que gerou o lead (Instagram, Facebook, Google). Equivale ao utm_source."
+            >
+              {lead.attributionSource ?? '-'}
+            </Field>
           </Col>
           <Col xs={24} md={6}>
-            <Field label="Meio">{lead.attributionMedium ?? '-'}</Field>
+            <Field
+              label="Meio"
+              info="Tipo de tráfego que trouxe o lead (social pago, orgânico, e-mail, CPC). Equivale ao utm_medium. Leads da integração Meta são inferidos como social pago."
+            >
+              {lead.attributionMedium ?? '-'}
+            </Field>
           </Col>
           <Col xs={24} md={6}>
-            <Field label="Conteúdo">{lead.attributionContent ?? lead.adName ?? '-'}</Field>
+            <Field
+              label="Conteúdo"
+              info="Anúncio ou criativo específico que atraiu o lead (ex.: Stories, nome do anúncio). Equivale ao utm_content."
+            >
+              {lead.attributionContent ?? lead.adName ?? '-'}
+            </Field>
           </Col>
         </Row>
         <Row gutter={16}>
-          <Col xs={24} md={6}>
-            <Field label="Origem do Lead">{getLabelFromValue(LEAD_ORIGIN_OPTIONS, lead.leadOrigin)}</Field>
-          </Col>
           <Col xs={24} md={6}>
             <Field label="Status da Análise">{analysisStatusNode}</Field>
           </Col>
@@ -282,11 +342,22 @@ const LeadDetailsContent: React.FC<LeadDetailsContentProps> = ({
           <Col xs={24} md={6}>
             <Field label="Análise concluída em">{formatDateTime(lead.analysisDoneAt)}</Field>
           </Col>
-        </Row>
-        <Row gutter={16} style={{ marginTop: '16px' }}>
-          <Col span={24}>
+          <Col xs={24} md={6}>
             <Field label="Observações da análise">
-              <span style={{ fontSize: '14px', fontWeight: 400, whiteSpace: 'pre-wrap' }}>{lead.analysisNotes || '-'}</span>
+              <Tooltip title={lead.analysisNotes || undefined}>
+                <span
+                  style={{
+                    fontSize: '14px',
+                    fontWeight: 400,
+                    display: 'block',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {lead.analysisNotes || '-'}
+                </span>
+              </Tooltip>
             </Field>
           </Col>
         </Row>
