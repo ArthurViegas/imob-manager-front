@@ -52,7 +52,7 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
   // reorder/insert pipeline columns, which would otherwise shift the
   // numeric order away from these mandatory stages.
   const isCompleted = isStageNamed(sale.pipelineStage, SALE_STAGE_CONCLUIDO)
-  const canGenerateCommission = isStageNamed(sale.pipelineStage, SALE_STAGE_ASSINADO_CAIXA)
+  const canGenerateCommission = isStageNamed(sale.pipelineStage, SALE_STAGE_ASSINADO_CAIXA) && !sale.hasCommission
   const isGeneratingCommission = generatingCommissionId === sale.id
 
   const cardStyle: React.CSSProperties = {

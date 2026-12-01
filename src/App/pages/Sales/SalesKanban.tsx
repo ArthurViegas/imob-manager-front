@@ -1017,7 +1017,7 @@ const SalesKanban: React.FC = () => {
               </Row>
             </FormSectionCard>
 
-            {!selectedSale.commission && (
+            {!selectedSale.commission && !selectedSale.hasCommission && (
               <FormSectionCard
                 icon={<Calculator size={16} />}
                 title="Comissão"

@@ -18,6 +18,7 @@ export interface Sale {
   companyName?: string
   leadName?: string
   commission?: Commission
+  hasCommission?: boolean
   // Commission-related properties (moved from Commission entity)
   vgv?: number
   propertyCommissionPercent?: number
