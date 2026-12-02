@@ -23,13 +23,11 @@ function buildQueryString(params: SalesDashboardFilters): string {
   const query = new URLSearchParams()
 
   if (params.startDate) {
-    // Usar dayjs para evitar problema de timezone com toISOString()
-    query.append('startDate', dayjs(params.startDate).format('YYYY-MM-DD'))
+    query.append('startDate', dayjs(params.startDate).startOf('day').toISOString())
   }
 
   if (params.endDate) {
-    // Usar dayjs para evitar problema de timezone com toISOString()
-    query.append('endDate', dayjs(params.endDate).format('YYYY-MM-DD'))
+    query.append('endDate', dayjs(params.endDate).endOf('day').toISOString())
   }
 
   if (params.brokerId) {
