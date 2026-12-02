@@ -7,6 +7,7 @@ interface LeadTagsQuickMenuProps {
   selectedTagIds: string[]
   onChange: (tagIds: string[]) => void
   children: React.ReactNode
+  title?: string
 }
 
 const LeadTagsQuickMenu: React.FC<LeadTagsQuickMenuProps> = ({
@@ -14,6 +15,7 @@ const LeadTagsQuickMenu: React.FC<LeadTagsQuickMenuProps> = ({
   selectedTagIds,
   onChange,
   children,
+  title = 'Tags do lead',
 }) => {
   const { token } = theme.useToken()
   const [open, setOpen] = useState(false)
@@ -48,7 +50,7 @@ const LeadTagsQuickMenu: React.FC<LeadTagsQuickMenuProps> = ({
       onMouseDown={(event) => event.stopPropagation()}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-        <strong style={{ fontSize: 12, color: token.colorText }}>Tags do lead</strong>
+        <strong style={{ fontSize: 12, color: token.colorText }}>{title}</strong>
       </div>
 
       {tags.length === 0 ? (
@@ -119,7 +121,7 @@ const LeadTagsQuickMenu: React.FC<LeadTagsQuickMenuProps> = ({
       <span
         role="button"
         tabIndex={0}
-        aria-label="Selecionar tags do lead"
+        aria-label={`Selecionar ${title.toLowerCase()}`}
         onClick={(event) => event.stopPropagation()}
         onMouseDown={(event) => event.stopPropagation()}
         onKeyDown={(event) => {

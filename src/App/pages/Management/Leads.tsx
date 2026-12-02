@@ -694,11 +694,13 @@ const LeadsManagement: React.FC = () => {
           allowClear
           style={{ width: 160 }}
         >
-          {LEAD_ORIGIN_OPTIONS.map(({ value, label, disabled }) => (
-            <Option key={value} value={value} disabled={disabled}>
-              {label}
-            </Option>
-          ))}
+          {[...LEAD_ORIGIN_OPTIONS]
+            .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR', { sensitivity: 'base' }))
+            .map(({ value, label, disabled }) => (
+              <Option key={value} value={value} disabled={disabled}>
+                {label}
+              </Option>
+            ))}
         </Select>
 
         <Select
@@ -713,13 +715,15 @@ const LeadsManagement: React.FC = () => {
             background: token.colorBgContainer,
           }}
         >
-          {allTags.map((tag) => (
-            <Option key={tag.id} value={tag.id}>
-              <Tag color={tag.color} style={{ marginRight: 0 }}>
-                {tag.name}
-              </Tag>
-            </Option>
-          ))}
+          {[...allTags]
+            .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
+            .map((tag) => (
+              <Option key={tag.id} value={tag.id}>
+                <Tag color={tag.color} style={{ marginRight: 0 }}>
+                  {tag.name}
+                </Tag>
+              </Option>
+            ))}
         </Select>
 
         {isAdmin && (
@@ -735,11 +739,13 @@ const LeadsManagement: React.FC = () => {
             background: token.colorBgContainer,
           }}
         >
-          {brokers.map((broker) => (
-            <Option key={broker.id} value={broker.id}>
-              {broker.name}
-            </Option>
-          ))}
+          {[...brokers]
+            .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
+            .map((broker) => (
+              <Option key={broker.id} value={broker.id}>
+                {broker.name}
+              </Option>
+            ))}
         </Select>
         )}
 
@@ -753,11 +759,13 @@ const LeadsManagement: React.FC = () => {
             background: token.colorBgContainer,
           }}
         >
-          {stages.map((stage) => (
-            <Option key={stage.id} value={stage.id}>
-              {toTitleCase(stage.name)}
-            </Option>
-          ))}
+          {[...stages]
+            .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
+            .map((stage) => (
+              <Option key={stage.id} value={stage.id}>
+                {toTitleCase(stage.name)}
+              </Option>
+            ))}
         </Select>
 
         <Select

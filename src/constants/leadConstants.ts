@@ -103,6 +103,7 @@ export const CCA_OPTIONS = [
   { value: 'CENTRO', label: 'Centro' },
   { value: 'CASA_NOVA', label: 'Casa Nova' },
   { value: 'CONSTRUTORA', label: 'Construtora' },
+  { value: 'FIUZA', label: 'Fiuza' },
 ]
 
 // Helper functions to get label from value

@@ -4,7 +4,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { theme, Dropdown, Select, Tooltip, Spin, Pagination, Card, Typography, Button, type MenuProps } from 'antd'
 import { DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, Info, DownloadSimple, MicrosoftExcelLogo, FilePdf } from '@phosphor-icons/react'
 import { useThemeMode } from '../../../contexts/ThemeContext'
-import { Lead, LeadStatus } from '../../../types/lead'
+import { Lead, LeadStatus, LEAD_STATUS_LABELS } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { stageFunctionMenuItems } from '../../../utils/pipelineStageMenu'
 import LeadCard from '../LeadCard/LeadCard'
@@ -14,7 +14,7 @@ import type { ExpiredLeadCard as ExpiredLeadCardData, LockedLeadCard as LockedLe
 import ExpiredLeadCard from '../ExpiredLeadCard/ExpiredLeadCard'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
 
-type SortOption = 'alphabeticalAsc' | 'alphabeticalDesc' | 'createdAsc' | 'createdDesc'
+type SortOption = 'alphabeticalAsc' | 'alphabeticalDesc' | 'createdAsc' | 'createdDesc' | 'tagsAsc' | 'statusAsc'
 export type ResponseFilter = 'all' | 'noResponse' | 'withResponse' | 'expired' | 'lockedBySale'
 
 interface ColumnPerformancePolicy {
@@ -114,6 +114,18 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
       if (sortOption === 'alphabeticalAsc' || sortOption === 'alphabeticalDesc') {
         const comparison = a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' })
         return sortOption === 'alphabeticalAsc' ? comparison : -comparison
+      }
+
+      if (sortOption === 'tagsAsc') {
+        const tagsA = (a.tags ?? []).map((t) => t.name).sort((x, y) => x.localeCompare(y, 'pt-BR')).join(', ')
+        const tagsB = (b.tags ?? []).map((t) => t.name).sort((x, y) => x.localeCompare(y, 'pt-BR')).join(', ')
+        return tagsA.localeCompare(tagsB, 'pt-BR', { sensitivity: 'base' })
+      }
+
+      if (sortOption === 'statusAsc') {
+        const statusA = a.businessStatus?.name ?? LEAD_STATUS_LABELS[a.status] ?? ''
+        const statusB = b.businessStatus?.name ?? LEAD_STATUS_LABELS[b.status] ?? ''
+        return statusA.localeCompare(statusB, 'pt-BR', { sensitivity: 'base' })
       }
 
         const comparison = new Date(a.receivedAt ?? a.createdAt).getTime() - new Date(b.receivedAt ?? b.createdAt).getTime()
@@ -391,6 +403,8 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
               { value: 'alphabeticalDesc', label: 'Z - A' },
               { value: 'createdAsc', label: 'Criação crescente' },
               { value: 'createdDesc', label: 'Criação decrescente' },
+              { value: 'tagsAsc', label: 'Etiquetas A - Z' },
+              { value: 'statusAsc', label: 'Status A - Z' },
             ]}
           />
           <Select<ResponseFilter>
