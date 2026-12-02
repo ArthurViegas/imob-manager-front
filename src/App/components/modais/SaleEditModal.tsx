@@ -111,7 +111,7 @@ const SaleEditModal: React.FC<SaleEditModalProps> = ({
             ))}
           </Select>
         </Form.Item>
-        <Form.Item name="saleDate" label="Data da venda">
+        <Form.Item name="saleDate" label="Data da venda" rules={[{ required: true, message: 'Informe a data da venda' }]}>
           <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
         </Form.Item>
         <Row gutter={16}>
@@ -121,7 +121,7 @@ const SaleEditModal: React.FC<SaleEditModalProps> = ({
             </Form.Item>
           </Col>
           <Col xs={24} md={12}>
-            <Form.Item label="VGV (base da comissão)">
+            <Form.Item label="Valor de referência (base da comissão)">
               <InputMoney value={vgv} onChange={setVgv} />
             </Form.Item>
           </Col>

@@ -176,6 +176,9 @@ export interface CreateLeadPayload {
     notes?: string
     propertyCommissionPercent?: number
     brokerCommissionPercent?: number
+    vgv?: number
+    saleDate?: string
+    commissionDate?: string
   }
 }
 
@@ -223,6 +226,9 @@ export interface MoveLeadToStageClosingPayload {
   closingScheduledFor?: string
   closingDoneAt?: string
   closingNotPerformed?: boolean
+  // Closing-entry only: business status the analysis ended with. Persisted via
+  // the business-status endpoint before the stage move; not sent to move-stage.
+  businessStatusId?: string
 }
 
 export interface MoveLeadToStageQualificationPayload {
@@ -288,6 +294,7 @@ export interface GenerateSaleDTO {
   propertyCommissionPercent?: number
   brokerCommissionPercent?: number
   bonus?: number
+  vgv?: number
   saleDate?: string
   commissionDate?: string
 

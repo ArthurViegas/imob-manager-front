@@ -1047,9 +1047,24 @@ const LeadsKanban: React.FC = () => {
       return
     }
 
+    const currentStage = stages.find((s) => s.id === currentStageId)
+
     // Reaching "Assinado Construtora" starts the sale conversion flow. Keep the
     // lead in its current stage until the sale form is successfully submitted.
     if (targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.CompanySigned) {
+      // Leaving FECHAMENTO toward ASSINADO without a recorded closing asks
+      // whether the closing already happened before opening the sale modal.
+      if (
+        currentStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadClosing &&
+        !activeLead.closingDoneAt
+      ) {
+        setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id, position })
+        setClosingModalLead(activeLead)
+        setClosingModalMode('exit')
+        setClosingModalOpen(true)
+        return
+      }
+
       if (!activeLead.closingDoneAt) {
         ui.error('O lead precisa concluir a etapa de Fechamento antes de ir para Assinado Construtora')
         return
@@ -1062,7 +1077,6 @@ const LeadsKanban: React.FC = () => {
     // Entry-stage lock applies only to leads that have not been accepted.
     // Manually created leads assigned to a broker are already accepted and
     // may be moved normally even if their selected initial stage is LEAD_ENTRY.
-    const currentStage = stages.find((s) => s.id === currentStageId)
     if (
       currentStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry &&
       !activeLead.acceptedAt &&
@@ -1085,17 +1099,6 @@ const LeadsKanban: React.FC = () => {
       return
     }
 
-    // Special handling for LEAD_REQUIRES_UPDATE and LEAD_IN_ANALYSIS stages - open modal first
-    if (
-      targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadRequiresUpdate ||
-      targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadInAnalysis
-    ) {
-      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id, position })
-      setEditingLead(activeLead)
-      setEditModalOpen(true)
-      return
-    }
-
     // Entering a LEAD_VISIT stage requires the visit modal unless the lead
     // already has a completed visit recorded. In that case, preserve the
     // existing visit data and move directly without asking again.
@@ -1110,18 +1113,29 @@ const LeadsKanban: React.FC = () => {
       return
     }
 
-    // Exiting a LEAD_VISIT stage with a scheduled, unconfirmed visit requires
-    // the confirmation modal. Moving to LEAD_LOST moves directly (no modal).
+    // Exiting a LEAD_VISIT stage without a confirmed visit requires the
+    // confirmation modal BEFORE any other destination handling (including the
+    // analysis form). Moving to LEAD_LOST moves directly (no modal).
     if (
       currentStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadVisit &&
       targetStage.requiredStageType?.code !== REQUIRED_STAGE_CODES.LeadLost &&
-      activeLead.visitScheduled &&
       !activeLead.visitDoneAt
     ) {
       setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id, position })
       setVisitModalLead(activeLead)
       setVisitModalMode('exit')
       setVisitModalOpen(true)
+      return
+    }
+
+    // Special handling for LEAD_REQUIRES_UPDATE and LEAD_IN_ANALYSIS stages - open modal first
+    if (
+      targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadRequiresUpdate ||
+      targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadInAnalysis
+    ) {
+      setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id, position })
+      setEditingLead(activeLead)
+      setEditModalOpen(true)
       return
     }
 
@@ -1146,7 +1160,6 @@ const LeadsKanban: React.FC = () => {
     if (
       currentStage?.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadClosing &&
       targetStage.requiredStageType?.code !== REQUIRED_STAGE_CODES.LeadLost &&
-      activeLead.closingScheduled &&
       !activeLead.closingDoneAt
     ) {
       setPendingStageChange({ leadId: activeId, targetStageId: targetStage.id, position })
@@ -1250,8 +1263,58 @@ const LeadsKanban: React.FC = () => {
     const targetStage = stages.find((stage) => stage.id === pendingStageChange.targetStageId)
     if (!targetStage) return
 
+    const leadBeingMoved = leads.find((lead) => lead.id === pendingStageChange.leadId)
+    const isCompanySignedTarget =
+      targetStage.requiredStageType?.code === REQUIRED_STAGE_CODES.CompanySigned
+
+    // FECHAMENTO → ASSINADO: the backend never accepts a direct stage move into
+    // COMPANY_SIGNED. Record the closing via a marker-only move (same stage) and
+    // then open the sale modal, which performs the real transition on generate.
+    if (isCompanySignedTarget) {
+      if (payload.closingNotPerformed || !payload.closingDoneAt || !leadBeingMoved) {
+        ui.info('Fechamento não realizado; o lead permanece na etapa de Fechamento.')
+        setClosingModalOpen(false)
+        setClosingModalLead(null)
+        setClosingModalRestorePayload(null)
+        setPendingStageChange(null)
+        return
+      }
+
+      setSavingClosing(true)
+      try {
+        const updated = await moveLeadToStage(leadBeingMoved.id, leadBeingMoved.pipelineStageId, {
+          closingDoneAt: payload.closingDoneAt,
+        })
+        setLeads((prev) => prev.map((lead) => (lead.id === updated.id ? updated : lead)))
+        ui.success('Fechamento registrado com sucesso')
+        setClosingModalOpen(false)
+        setClosingModalLead(null)
+        setClosingModalRestorePayload(null)
+        setPendingStageChange(null)
+        maybeOpenSaleModalForEntry(updated, targetStage)
+      } catch {
+        ui.error('Erro ao registrar o fechamento')
+      } finally {
+        setSavingClosing(false)
+      }
+      return
+    }
+
+    const { businessStatusId, ...movePayload } = payload
     setSavingClosing(true)
     try {
+      // Closing-entry confirmation captures the business status the analysis
+      // ended with; persist it before the stage move when it changed.
+      if (
+        closingModalMode === 'entry' &&
+        businessStatusId &&
+        leadBeingMoved &&
+        businessStatusId !== leadBeingMoved.businessStatus?.id
+      ) {
+        const statusUpdated = await updateLeadBusinessStatus(leadBeingMoved.id, businessStatusId)
+        setLeads((prev) => prev.map((lead) => (lead.id === statusUpdated.id ? statusUpdated : lead)))
+      }
+
       setLeads((prev) => prev.map((lead) =>
         lead.id === pendingStageChange.leadId
           ? {
@@ -1269,7 +1332,7 @@ const LeadsKanban: React.FC = () => {
       const updated = await moveLeadToStage(
         pendingStageChange.leadId,
         pendingStageChange.targetStageId,
-        { ...payload, ...pendingStageChange.position },
+        { ...movePayload, ...pendingStageChange.position },
       )
       setLeads((prev) => prev.map((lead) => (lead.id === updated.id ? updated : lead)))
       ui.success('Lead movido com sucesso')
@@ -2236,6 +2299,7 @@ const LeadsKanban: React.FC = () => {
         lead={closingModalLead}
         initialPayload={closingModalRestorePayload}
         submitting={savingClosing}
+        businessStatuses={businessStatuses}
         onCancel={() => {
           if (savingClosing) return
           setClosingModalOpen(false)
