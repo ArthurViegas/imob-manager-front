@@ -199,8 +199,8 @@ const CommissionsManagement: React.FC = () => {
     if (!id) return
 
     ui.confirm({
-      title: 'Excluir comissão',
-      content: 'Tem certeza que deseja excluir esta comissão?',
+      title: 'Excluir comissão permanentemente',
+      content: 'Esta ação remove a comissão e todos os pagamentos vinculados do banco e não pode ser desfeita. A venda vinculada (se houver) será mantida.',
       okText: 'Excluir',
       okType: 'danger',
       cancelText: 'Cancelar',
@@ -215,8 +215,8 @@ const CommissionsManagement: React.FC = () => {
           const paged = await getCommissions(filterToUse)
           setCommissions(paged.rows)
           setPagination(prev => ({ ...prev, total: paged.rowCount }))
-        } catch (e) {
-          ui.error('Erro ao excluir comissão')
+        } catch (e: any) {
+          ui.error(e?.response?.data?.message || 'Erro ao excluir comissão')
         }
       },
     })

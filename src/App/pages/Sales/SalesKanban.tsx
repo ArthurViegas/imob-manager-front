@@ -5,7 +5,7 @@ import { Input, Select, Button, Modal, Descriptions, Tag, Spin, theme, Dropdown,
 import { MagnifyingGlass, Funnel, Plus, DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, User, Building, Calculator, FileText, Info } from '@phosphor-icons/react'
 import { Sale } from '../../../types/sale'
 import { PipelineStage } from '../../../types/pipelineStage'
-import { getSales, updateSaleStatus, updateSale } from '../../../services/saleService'
+import { getSales, updateSaleStatus, updateSale, deleteSale } from '../../../services/saleService'
 import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
 import type { RequiredStageType } from '../../../types/requiredStageType'
@@ -43,9 +43,11 @@ interface SalesKanbanColumnContentProps {
   onViewDetails: (sale: Sale) => void
   onGenerateCommission: (sale: Sale) => void
   generatingCommissionId: string | null
+  onDeleteSale: (sale: Sale) => void
+  canDeleteSale: boolean
 }
 
-const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ stageId, sales, onViewDetails, onGenerateCommission, generatingCommissionId }) => {
+const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ stageId, sales, onViewDetails, onGenerateCommission, generatingCommissionId, onDeleteSale, canDeleteSale }) => {
   const { setNodeRef } = useDroppable({ id: stageId })
 
   return (
@@ -68,6 +70,8 @@ const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ sta
             onClick={onViewDetails}
             onGenerateCommission={onGenerateCommission}
             generatingCommissionId={generatingCommissionId}
+            onDeleteSale={onDeleteSale}
+            canDeleteSale={canDeleteSale}
           />
         ))}
       </SortableContext>
@@ -393,6 +397,30 @@ const SalesKanban: React.FC = () => {
   const handleViewDetails = (sale: Sale) => {
     setSelectedSale(sale)
     setDetailsModalOpen(true)
+  }
+
+  const handleDeleteSale = (sale: Sale) => {
+    ui.confirm({
+      title: 'Excluir esta venda?',
+      content: 'Esta ação remove a venda permanentemente do banco e não pode ser desfeita. Se a venda possuir comissão vinculada, exclua a comissão primeiro.',
+      okText: 'Excluir',
+      okType: 'danger',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        try {
+          await deleteSale(sale.id)
+          setSales((prev) => prev.filter((item) => item.id !== sale.id))
+          if (selectedSale?.id === sale.id) {
+            setDetailsModalOpen(false)
+            setSelectedSale(null)
+          }
+          ui.success('Venda excluída')
+        } catch (error: any) {
+          const message = error?.response?.data?.message
+          ui.error(message || 'Não foi possível excluir a venda.')
+        }
+      },
+    })
   }
 
   const handleOpenCommissionModal = (sale: Sale) => {
@@ -909,6 +937,8 @@ const SalesKanban: React.FC = () => {
                   onViewDetails={handleViewDetails}
                   onGenerateCommission={handleOpenCommissionModal}
                   generatingCommissionId={generatingCommissionCardId}
+                  onDeleteSale={handleDeleteSale}
+                  canDeleteSale={isAdmin}
                 />
               </div>
             )

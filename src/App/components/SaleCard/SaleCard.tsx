@@ -1,10 +1,10 @@
 import React, { memo } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Calendar, User, Building, CheckCircle } from '@phosphor-icons/react'
+import { Calendar, User, Building, CheckCircle, DotsThreeVertical } from '@phosphor-icons/react'
 import { Sale } from '../../../types/sale'
 import { isStageNamed, SALE_STAGE_ASSINADO_CAIXA, SALE_STAGE_CONCLUIDO } from '../../../utils/pipelineStageHelpers'
-import { Spin, theme } from 'antd'
+import { Dropdown, Spin, theme } from 'antd'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import 'dayjs/locale/pt-br'
@@ -18,9 +18,11 @@ interface SaleCardProps {
   disabled?: boolean
   onGenerateCommission?: (sale: Sale) => void
   generatingCommissionId?: string | null
+  onDeleteSale?: (sale: Sale) => void
+  canDeleteSale?: boolean
 }
 
-const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = false, onGenerateCommission, generatingCommissionId }) => {
+const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = false, onGenerateCommission, generatingCommissionId, onDeleteSale, canDeleteSale = false }) => {
   const { token } = theme.useToken()
   const {
     attributes,
@@ -68,8 +70,14 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
     transition: 'all 0.2s ease',
   }
 
+  const showDeleteAction = canDeleteSale && Boolean(onDeleteSale)
+
   const headerStyle: React.CSSProperties = {
     marginBottom: '12px',
+    display: 'flex',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: '8px',
   }
 
   const titleStyle: React.CSSProperties = {
@@ -134,6 +142,41 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
         <h3 style={titleStyle}>
           {sale.leadName ?? sale.customerName ?? 'Cliente não informado'}
         </h3>
+        {showDeleteAction && (
+          <Dropdown
+            trigger={['click']}
+            placement="bottomRight"
+            menu={{
+              items: [
+                { key: 'delete', label: 'Excluir venda', danger: true },
+              ],
+              onClick: (info) => {
+                info.domEvent.stopPropagation()
+                if (info.key === 'delete') {
+                  onDeleteSale?.(sale)
+                }
+              },
+            }}
+          >
+            <button
+              type="button"
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                color: token.colorTextSecondary,
+                padding: '2px',
+                flexShrink: 0,
+              }}
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              aria-label="Ações da venda"
+              title="Ações da venda"
+            >
+              <DotsThreeVertical size={18} weight="bold" />
+            </button>
+          </Dropdown>
+        )}
       </div>
 
       <div style={contentStyle}>
