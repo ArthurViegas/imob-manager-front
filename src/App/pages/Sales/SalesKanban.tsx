@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo, useRef } from 'react'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors, useDroppable } from '@dnd-kit/core'
 import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { Input, Select, Button, Modal, Descriptions, Tag, Spin, theme, Dropdown, Tooltip, DatePicker, type MenuProps, Row, Col, Typography } from 'antd'
-import { MagnifyingGlass, Funnel, Plus, DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, User, Building, Calculator, FileText, Info } from '@phosphor-icons/react'
+import { MagnifyingGlass, Funnel, Plus, DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, User, Building, Calculator, FileText, Info, ArrowClockwise } from '@phosphor-icons/react'
 import { Sale } from '../../../types/sale'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { getSales, updateSaleStatus, updateSale, deleteSale } from '../../../services/saleService'
@@ -18,6 +18,7 @@ import PipelineStageFormModal from '../../components/modais/PipelineStageFormMod
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useBreakpoint } from '../../../hooks/useBreakpoint'
 import KanbanToolbar from '../../components/KanbanToolbar/KanbanToolbar'
+import { isNightWindow } from '../../../utils/pollingWindow'
 import { useAuth } from '../../../contexts/AuthContext'
 import { ProfileType, isAdminEquivalent } from '../../../types/auth'
 import type { EntryPeriodFilter } from '../../../types/dateFilter'
@@ -147,6 +148,7 @@ const SalesKanban: React.FC = () => {
   )
 
   const POLL_INTERVAL_MS = 10000
+  const [isNight, setIsNight] = useState(() => isNightWindow())
   const isDraggingRef = useRef(false)
   isDraggingRef.current = !!activeId
   const salesRef = useRef<Sale[]>(sales)
@@ -320,7 +322,8 @@ const SalesKanban: React.FC = () => {
     loadAll()
 
     const interval = setInterval(() => {
-      if (!isDraggingRef.current) {
+      setIsNight(isNightWindow())
+      if (!isDraggingRef.current && !isNightWindow()) {
         refreshSalesSilently()
       }
     }, POLL_INTERVAL_MS)
@@ -792,6 +795,17 @@ const SalesKanban: React.FC = () => {
           actionLabel="Ações de vendas"
           actions={
             <>
+              {isNight && (
+                <Tooltip title="Atualizar agora">
+                  <Button
+                    type="text"
+                    icon={<ArrowClockwise size={20} weight="bold" />}
+                    onClick={() => void refreshSalesSilently()}
+                    aria-label="Atualizar vendas"
+                    style={overflowButtonStyle}
+                  />
+                </Tooltip>
+              )}
               {isAdmin && (
                 <Dropdown
                   menu={{ items: stageActionsMenuItems, onClick: handleStageActionsMenuClick }}
