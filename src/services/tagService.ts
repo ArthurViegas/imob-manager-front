@@ -1,13 +1,13 @@
 import api from './api'
-import type { Tag } from '../types/tag'
+import type { Tag, TagScope } from '../types/tag'
 
-export const getTags = async (): Promise<Tag[]> => {
-  const { data } = await api.get<Tag[]>('/tags')
+export const getTags = async (scope?: TagScope): Promise<Tag[]> => {
+  const { data } = await api.get<Tag[]>('/tags', { params: scope ? { scope } : undefined })
   return data
 }
 
-export const createTag = async (name: string, color: string, description?: string): Promise<Tag> => {
-  const { data } = await api.post<Tag>('/tags', { name, color, description })
+export const createTag = async (name: string, color: string, description?: string, scope: TagScope = 'Lead'): Promise<Tag> => {
+  const { data } = await api.post<Tag>('/tags', { name, color, description, scope })
   return data
 }
 

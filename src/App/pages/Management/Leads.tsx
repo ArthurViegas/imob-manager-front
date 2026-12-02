@@ -92,7 +92,7 @@ const LeadsManagement: React.FC = () => {
 
     const fetchTags = async () => {
       try {
-        const data = await getTags()
+        const data = await getTags('Lead')
         setAllTags(data)
       } catch {
         // silently ignore, tag filter is not critical

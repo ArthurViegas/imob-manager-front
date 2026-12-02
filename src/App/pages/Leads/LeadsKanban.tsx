@@ -774,7 +774,7 @@ const LeadsKanban: React.FC = () => {
 
   const loadTags = async () => {
     try {
-      const data = await getTags()
+      const data = await getTags('Lead')
       setTags(data)
     } catch (error) {
       console.error('Error loading tags:', error)
@@ -1626,7 +1626,7 @@ const LeadsKanban: React.FC = () => {
   const handleCreateTag = async (name: string, color: string, description?: string) => {
     setSavingTag(true)
     try {
-      await createTag(name, color, description)
+      await createTag(name, color, description, 'Lead')
       ui.success('Tag criada com sucesso')
       await loadTags()
     } catch (error) {
