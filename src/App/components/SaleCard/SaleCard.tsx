@@ -1,8 +1,11 @@
 import React, { memo } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Calendar, User, Building, CheckCircle, DotsThreeVertical } from '@phosphor-icons/react'
+import { Calendar, User, Building, CheckCircle, DotsThreeVertical, Tag as TagIcon } from '@phosphor-icons/react'
 import { Sale } from '../../../types/sale'
+import type { Tag } from '../../../types/tag'
+import LeadTagsQuickMenu from '../LeadTags/LeadTagsQuickMenu'
+import LeadTagsDisplay from '../LeadTags/LeadTagsDisplay'
 import { isStageNamed, SALE_STAGE_ASSINADO_CAIXA, SALE_STAGE_CONCLUIDO } from '../../../utils/pipelineStageHelpers'
 import { Dropdown, Spin, theme } from 'antd'
 import dayjs from 'dayjs'
@@ -20,9 +23,11 @@ interface SaleCardProps {
   generatingCommissionId?: string | null
   onDeleteSale?: (sale: Sale) => void
   canDeleteSale?: boolean
+  availableTags?: Tag[]
+  onQuickTagsChange?: (sale: Sale, tagIds: string[]) => void
 }
 
-const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = false, onGenerateCommission, generatingCommissionId, onDeleteSale, canDeleteSale = false }) => {
+const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = false, onGenerateCommission, generatingCommissionId, onDeleteSale, canDeleteSale = false, availableTags = [], onQuickTagsChange }) => {
   const { token } = theme.useToken()
   const {
     attributes,
@@ -203,6 +208,29 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
             <span>{sale.brokerName}</span>
           </div>
         )}
+
+        {(sale.tags && sale.tags.length > 0) || onQuickTagsChange ? (
+          <div style={{ ...infoRowStyle, minHeight: '22px' }}>
+            {onQuickTagsChange ? (
+              <LeadTagsQuickMenu
+                tags={availableTags}
+                selectedTagIds={sale.tags?.map((tag) => tag.id) ?? []}
+                onChange={(tagIds) => onQuickTagsChange(sale, tagIds)}
+                title="Tags da venda"
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, width: '100%' }}>
+                  <TagIcon size={14} weight="regular" style={{ color: token.colorTextSecondary, flexShrink: 0 }} />
+                  <LeadTagsDisplay tags={sale.tags ?? []} />
+                </div>
+              </LeadTagsQuickMenu>
+            ) : (
+              <>
+                <TagIcon size={14} weight="regular" style={{ color: token.colorTextSecondary }} />
+                <LeadTagsDisplay tags={sale.tags ?? []} />
+              </>
+            )}
+          </div>
+        ) : null}
 
         <div style={timeRowStyle}>
           <Calendar size={14} weight="regular" />

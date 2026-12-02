@@ -5,7 +5,9 @@ import { Input, Select, Button, Modal, Descriptions, Tag, Spin, theme, Dropdown,
 import { MagnifyingGlass, Funnel, Plus, DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, User, Building, Calculator, FileText, Info, ArrowClockwise } from '@phosphor-icons/react'
 import { Sale } from '../../../types/sale'
 import { PipelineStage } from '../../../types/pipelineStage'
-import { getSales, updateSaleStatus, updateSale, deleteSale } from '../../../services/saleService'
+import { getSales, updateSaleStatus, updateSale, deleteSale, setSaleTags } from '../../../services/saleService'
+import { getTags } from '../../../services/tagService'
+import type { Tag as SaleTag } from '../../../types/tag'
 import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
 import type { RequiredStageType } from '../../../types/requiredStageType'
@@ -46,9 +48,11 @@ interface SalesKanbanColumnContentProps {
   generatingCommissionId: string | null
   onDeleteSale: (sale: Sale) => void
   canDeleteSale: boolean
+  availableTags: SaleTag[]
+  onQuickTagsChange: (sale: Sale, tagIds: string[]) => void
 }
 
-const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ stageId, sales, onViewDetails, onGenerateCommission, generatingCommissionId, onDeleteSale, canDeleteSale }) => {
+const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ stageId, sales, onViewDetails, onGenerateCommission, generatingCommissionId, onDeleteSale, canDeleteSale, availableTags, onQuickTagsChange }) => {
   const { setNodeRef } = useDroppable({ id: stageId })
 
   return (
@@ -73,6 +77,8 @@ const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ sta
             generatingCommissionId={generatingCommissionId}
             onDeleteSale={onDeleteSale}
             canDeleteSale={canDeleteSale}
+            availableTags={availableTags}
+            onQuickTagsChange={onQuickTagsChange}
           />
         ))}
       </SortableContext>
@@ -95,7 +101,9 @@ const SalesKanban: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('')
   const [customerFilter, setCustomerFilter] = useState<string>('')
   const [propertyFilter, setPropertyFilter] = useState<string>('')
+  const [companyFilter, setCompanyFilter] = useState<string>('')
   const [brokerFilter, setBrokerFilter] = useState<string>('')
+  const [staleDaysFilter, setStaleDaysFilter] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<string | null>(null)
   const [entryPeriod, setEntryPeriod] = useState<EntryPeriodFilter | undefined>()
   const [columnSortOption, setColumnSortOption] = useState<Record<string, SortOption | undefined>>({})
@@ -111,13 +119,14 @@ const SalesKanban: React.FC = () => {
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [savingSale, setSavingSale] = useState(false)
   const [properties, setProperties] = useState<Property[]>([])
+  const [availableTags, setAvailableTags] = useState<SaleTag[]>([])
   const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>([])
   const [activityLogLoading, setActivityLogLoading] = useState(false)
   const [activityLogLoaded, setActivityLogLoaded] = useState(false)
 
   const hasActiveFilters =
-    searchTerm !== '' || customerFilter !== '' || propertyFilter !== '' || brokerFilter !== '' ||
-    statusFilter !== null || entryPeriod !== undefined
+    searchTerm !== '' || customerFilter !== '' || propertyFilter !== '' || companyFilter !== '' ||
+    brokerFilter !== '' || staleDaysFilter !== null || statusFilter !== null || entryPeriod !== undefined
 
   useEffect(() => {
     setActivityLog([])
@@ -172,19 +181,63 @@ const SalesKanban: React.FC = () => {
         return false
       }
 
-      if (propertyFilter && (sale.propertyName ?? 'Avulso').toLowerCase().includes(propertyFilter.toLowerCase()) === false) {
+      if (propertyFilter) {
+        const salePropertyKey = sale.propertyId ?? 'avulso'
+        if (salePropertyKey !== propertyFilter) return false
+      }
+
+      if (companyFilter && (sale.companyName ?? '') !== companyFilter) {
         return false
       }
 
-      if (brokerFilter && sale.brokerName?.toLowerCase().includes(brokerFilter.toLowerCase()) === false) {
+      if (brokerFilter && sale.brokerId !== brokerFilter) {
         return false
+      }
+
+      if (staleDaysFilter) {
+        const stageSince = sale.stageEnteredAt ?? sale.updatedAt ?? sale.createdAt
+        const daysInStage = stageSince
+          ? Math.floor((Date.now() - new Date(stageSince).getTime()) / 86_400_000)
+          : 0
+        if (staleDaysFilter === 'recent7' && daysInStage > 7) return false
+        if (staleDaysFilter === 'over15' && daysInStage <= 15) return false
+        if (staleDaysFilter === 'over30' && daysInStage <= 30) return false
       }
 
       if (statusFilter !== null && sale.pipelineStageId !== statusFilter) return false
 
       return true
     })
-  }, [sales, searchTerm, customerFilter, propertyFilter, brokerFilter, statusFilter])
+  }, [sales, searchTerm, customerFilter, propertyFilter, companyFilter, brokerFilter, staleDaysFilter, statusFilter])
+
+  const brokerFilterOptions = useMemo(() => {
+    const map = new Map<string, string>()
+    sales.forEach((sale) => {
+      if (sale.brokerId && sale.brokerName && !map.has(sale.brokerId)) {
+        map.set(sale.brokerId, sale.brokerName)
+      }
+    })
+    return [...map.entries()]
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR', { sensitivity: 'base' }))
+  }, [sales])
+
+  const companyFilterOptions = useMemo(() => {
+    const names = new Set<string>()
+    sales.forEach((sale) => {
+      if (sale.companyName) names.add(sale.companyName)
+    })
+    return [...names]
+      .sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }))
+      .map((name) => ({ value: name, label: name }))
+  }, [sales])
+
+  const propertyFilterOptions = useMemo(() => {
+    const options = properties
+      .map((property) => ({ value: property.id, label: property.name }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR', { sensitivity: 'base' }))
+    return [{ value: 'avulso', label: 'Avulso' }, ...options]
+  }, [properties])
 
   const salesByStage = useMemo(() => {
     const grouped: Record<string, Sale[]> = {}
@@ -254,7 +307,9 @@ const SalesKanban: React.FC = () => {
     setSearchTerm('')
     setCustomerFilter('')
     setPropertyFilter('')
+    setCompanyFilter('')
     setBrokerFilter('')
+    setStaleDaysFilter(null)
     setStatusFilter(null)
     setEntryPeriod(undefined)
     void loadSales({})
@@ -311,12 +366,41 @@ const SalesKanban: React.FC = () => {
     }
   }
 
+  const loadTags = async () => {
+    try {
+      setAvailableTags(await getTags())
+    } catch {
+      // Tags are optional; don't block the board if the catalog fails to load.
+    }
+  }
+
+  const handleQuickTagsChange = async (sale: Sale, tagIds: string[]) => {
+    const previousTags = sale.tags ?? []
+    const tagById = new Map(availableTags.map((tag) => [tag.id, tag]))
+    const optimisticTags = tagIds
+      .map((id) => tagById.get(id))
+      .filter((tag): tag is SaleTag => Boolean(tag))
+    setSales((prev) => prev.map((item) => (item.id === sale.id ? { ...item, tags: optimisticTags } : item)))
+    setSelectedSale((prev) => (prev?.id === sale.id ? { ...prev, tags: optimisticTags } : prev))
+    try {
+      const updated = await setSaleTags(sale.id, tagIds)
+      const mergedTags = updated.tags ?? optimisticTags
+      setSales((prev) => prev.map((item) => (item.id === sale.id ? { ...item, tags: mergedTags } : item)))
+      setSelectedSale((prev) => (prev?.id === sale.id ? { ...prev, tags: mergedTags } : prev))
+    } catch {
+      setSales((prev) => prev.map((item) => (item.id === sale.id ? { ...item, tags: previousTags } : item)))
+      setSelectedSale((prev) => (prev?.id === sale.id ? { ...prev, tags: previousTags } : prev))
+      ui.error('Erro ao atualizar etiquetas da venda')
+    }
+  }
+
   useEffect(() => {
     const loadAll = () => {
       loadSales()
       loadStages()
       loadRequiredStageTypes()
       loadProperties()
+      loadTags()
     }
 
     loadAll()
@@ -745,23 +829,57 @@ const SalesKanban: React.FC = () => {
                 style={{ ...inputStyle, width: isMobile ? '100%' : '200px' }}
               />
 
-              <Input
+              <Select
                 size={isMobile ? 'large' : 'small'}
-                placeholder="Filtrar por imóvel"
-                value={propertyFilter}
-                onChange={(e) => setPropertyFilter(e.target.value)}
-                style={{ ...inputStyle, width: isMobile ? '100%' : '200px' }}
+                placeholder="Filtrar por empreendimento"
+                value={propertyFilter || undefined}
+                onChange={(value) => setPropertyFilter(value ?? '')}
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                style={{ ...selectStyle, width: isMobile ? '100%' : '220px' }}
+                options={propertyFilterOptions}
+              />
+
+              <Select
+                size={isMobile ? 'large' : 'small'}
+                placeholder="Filtrar por construtora"
+                value={companyFilter || undefined}
+                onChange={(value) => setCompanyFilter(value ?? '')}
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                style={{ ...selectStyle, width: isMobile ? '100%' : '200px' }}
+                options={companyFilterOptions}
               />
 
               {isAdmin && (
-                <Input
+                <Select
                   size={isMobile ? 'large' : 'small'}
                   placeholder="Filtrar por corretor"
-                  value={brokerFilter}
-                  onChange={(e) => setBrokerFilter(e.target.value)}
-                  style={{ ...inputStyle, width: isMobile ? '100%' : '200px' }}
+                  value={brokerFilter || undefined}
+                  onChange={(value) => setBrokerFilter(value ?? '')}
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  style={{ ...selectStyle, width: isMobile ? '100%' : '200px' }}
+                  options={brokerFilterOptions}
                 />
               )}
+
+              <Select
+                size={isMobile ? 'large' : 'small'}
+                placeholder="Tempo na etapa"
+                value={staleDaysFilter}
+                onChange={(value) => setStaleDaysFilter(value ?? null)}
+                allowClear
+                style={{ ...selectStyle, width: isMobile ? '100%' : '200px' }}
+                options={[
+                  { value: 'recent7', label: 'Recentes (até 7 dias)' },
+                  { value: 'over15', label: 'Mais de 15 dias parado' },
+                  { value: 'over30', label: 'Mais de 30 dias parado' },
+                ]}
+              />
 
               <Select
                 size={isMobile ? 'large' : 'small'}
@@ -769,13 +887,17 @@ const SalesKanban: React.FC = () => {
                 value={statusFilter}
                 onChange={(value) => setStatusFilter(value ?? null)}
                 allowClear
+                showSearch
+                optionFilterProp="children"
                 style={selectStyle}
               >
-                {stages.map((stage) => (
-                  <Select.Option key={stage.id} value={stage.id}>
-                    {stage.name}
-                  </Select.Option>
-                ))}
+                {[...stages]
+                  .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
+                  .map((stage) => (
+                    <Select.Option key={stage.id} value={stage.id}>
+                      {stage.name}
+                    </Select.Option>
+                  ))}
               </Select>
 
               {hasActiveFilters && (
@@ -953,6 +1075,8 @@ const SalesKanban: React.FC = () => {
                   generatingCommissionId={generatingCommissionCardId}
                   onDeleteSale={handleDeleteSale}
                   canDeleteSale={isAdmin}
+                  availableTags={availableTags}
+                  onQuickTagsChange={handleQuickTagsChange}
                 />
               </div>
             )
