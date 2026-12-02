@@ -33,12 +33,20 @@ const parseBrazilianNumber = (value: string | number): number => {
   return parseFloat(value.replace(/\./g, '').replace(',', '.')) || 0
 }
 
-const percentRangeValidator = (_: unknown, value: string) => {
+const propertyCommissionValidator = (_: unknown, value: string) => {
   if (!value || !PERCENT_PATTERN.test(value)) return Promise.resolve()
   const parsed = parseBrazilianNumber(value)
-  return parsed > 0 && parsed <= 100
+  return parsed > 0 && parsed <= 10
     ? Promise.resolve()
-    : Promise.reject(new Error('Valor deve ser maior que 0 e até 100'))
+    : Promise.reject(new Error('A comissão da construtora deve ser maior que 0% e no máximo 10%'))
+}
+
+const brokerCommissionValidator = (_: unknown, value: string) => {
+  if (!value || !PERCENT_PATTERN.test(value)) return Promise.resolve()
+  const parsed = parseBrazilianNumber(value)
+  return parsed >= 30 && parsed <= 70
+    ? Promise.resolve()
+    : Promise.reject(new Error('A comissão do corretor deve estar entre 30% e 70%'))
 }
 
 const SaleEditModal: React.FC<SaleEditModalProps> = ({
@@ -138,7 +146,7 @@ const SaleEditModal: React.FC<SaleEditModalProps> = ({
                   pattern: PERCENT_PATTERN,
                   message: 'Use até 2 casas decimais (ex: 3,5)',
                 },
-                { validator: percentRangeValidator },
+                { validator: propertyCommissionValidator },
               ]}
             >
               <Input placeholder="Ex: 3,5 ou 5" />
@@ -154,7 +162,7 @@ const SaleEditModal: React.FC<SaleEditModalProps> = ({
                   pattern: PERCENT_PATTERN,
                   message: 'Use até 2 casas decimais (ex: 50,5)',
                 },
-                { validator: percentRangeValidator },
+                { validator: brokerCommissionValidator },
               ]}
             >
               <Input placeholder="Ex: 50 ou 50,5" />

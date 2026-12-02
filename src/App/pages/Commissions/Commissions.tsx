@@ -473,7 +473,9 @@ const CommissionsManagement: React.FC = () => {
               optionFilterProp="label"
               style={{ minWidth: 190 }}
               value={filter.brokerId}
-              options={brokers.map(broker => ({ value: broker.id, label: broker.name }))}
+              options={[...brokers]
+                .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
+                .map(broker => ({ value: broker.id, label: broker.name }))}
               onChange={brokerId => {
                 setFilter(current => ({ ...current, page: 1, brokerId: brokerId || undefined }))
                 setPagination(current => ({ ...current, current: 1 }))
@@ -487,7 +489,9 @@ const CommissionsManagement: React.FC = () => {
             optionFilterProp="label"
             style={{ minWidth: 190 }}
             value={filter.companyName}
-            options={companies.map(company => ({ value: company.name, label: company.name }))}
+            options={[...companies]
+              .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
+              .map(company => ({ value: company.name, label: company.name }))}
             onChange={companyName => {
               setFilter(current => ({ ...current, page: 1, companyName: companyName || undefined }))
               setPagination(current => ({ ...current, current: 1 }))
@@ -500,7 +504,9 @@ const CommissionsManagement: React.FC = () => {
             optionFilterProp="label"
             style={{ minWidth: 220 }}
             value={filter.propertyName}
-            options={properties.map(property => ({ value: property.name, label: property.name }))}
+            options={[...properties]
+              .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
+              .map(property => ({ value: property.name, label: property.name }))}
             onChange={propertyName => {
               setFilter(current => ({ ...current, page: 1, propertyName: propertyName || undefined }))
               setPagination(current => ({ ...current, current: 1 }))
@@ -553,7 +559,9 @@ const CommissionsManagement: React.FC = () => {
         expandable={{
           expandedRowKeys,
           onExpand: (expanded, record) => {
-            setExpandedRowKeys(expanded ? [record.id] : [])
+            setExpandedRowKeys((prev) =>
+              expanded ? [...prev, record.id] : prev.filter((key) => key !== record.id)
+            )
           },
           expandRowByClick: true,
           rowExpandable: () => true,

@@ -887,13 +887,37 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
           <FormSectionCard icon={<Briefcase size={16} />} title="Dados da Venda" color="#EB2F96">
             <Row gutter={16}>
               <Col xs={24} md={8}>
-                <Form.Item name="propertyCommissionPercent" label="% Comissão Imóvel" rules={[{ required: true, message: 'Informe a comissão do imóvel' }]}>
-                  <InputNumber min={0.01} max={100} style={{ width: '100%' }} />
+                <Form.Item
+                  name="propertyCommissionPercent"
+                  label="% Comissão Imóvel"
+                  rules={[
+                    { required: true, message: 'Informe a comissão do imóvel' },
+                    {
+                      validator: (_: unknown, value: number) =>
+                        value > 0 && value <= 10
+                          ? Promise.resolve()
+                          : Promise.reject(new Error('A comissão da construtora deve ser maior que 0% e no máximo 10%')),
+                    },
+                  ]}
+                >
+                  <InputNumber min={0.01} max={10} style={{ width: '100%' }} />
                 </Form.Item>
               </Col>
               <Col xs={24} md={8}>
-                <Form.Item name="brokerCommissionPercent" label="% Comissão Corretor" rules={[{ required: true, message: 'Informe a comissão do corretor' }]}>
-                  <InputNumber min={0.01} max={100} style={{ width: '100%' }} />
+                <Form.Item
+                  name="brokerCommissionPercent"
+                  label="% Comissão Corretor"
+                  rules={[
+                    { required: true, message: 'Informe a comissão do corretor' },
+                    {
+                      validator: (_: unknown, value: number) =>
+                        value >= 30 && value <= 70
+                          ? Promise.resolve()
+                          : Promise.reject(new Error('A comissão do corretor deve estar entre 30% e 70%')),
+                    },
+                  ]}
+                >
+                  <InputNumber min={30} max={70} style={{ width: '100%' }} />
                 </Form.Item>
               </Col>
             </Row>
