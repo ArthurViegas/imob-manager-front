@@ -283,8 +283,6 @@ const LeadConversionModal: React.FC<Props> = ({
                 ]}
               >
                 <InputNumber
-                  min={0}
-                  max={10}
                   step={0.1}
                   formatter={(value) => `${value}%`}
                   parser={(value: any) => value?.replace('%', '')}
@@ -307,8 +305,6 @@ const LeadConversionModal: React.FC<Props> = ({
                 ]}
               >
                 <InputNumber
-                  min={30}
-                  max={70}
                   step={0.1}
                   formatter={(value) => `${value}%`}
                   parser={(value: any) => value?.replace('%', '')}

@@ -900,7 +900,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
                     },
                   ]}
                 >
-                  <InputNumber min={0.01} max={10} style={{ width: '100%' }} />
+                  <InputNumber step={0.1} style={{ width: '100%' }} />
                 </Form.Item>
               </Col>
               <Col xs={24} md={8}>
@@ -917,7 +917,7 @@ const LeadFormModal: React.FC<Props> = ({ open, onCancel, onSaved, onDiscarded, 
                     },
                   ]}
                 >
-                  <InputNumber min={30} max={70} style={{ width: '100%' }} />
+                  <InputNumber step={0.1} style={{ width: '100%' }} />
                 </Form.Item>
               </Col>
             </Row>
