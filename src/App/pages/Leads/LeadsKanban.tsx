@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import dayjs, { type Dayjs } from 'dayjs'
 import { DndContext, DragEndEvent, DragMoveEvent, DragOverlay, DragStartEvent, closestCorners, MeasuringStrategy, PointerSensor, useDndContext, useSensor, useSensors } from '@dnd-kit/core'
 import { Input, Select, Button, Modal, Spin, theme, Segmented, DatePicker, Dropdown, Tooltip, type MenuProps } from 'antd'
-import { MagnifyingGlass, Funnel, Plus, Tag as TagIcon, DotsThreeVertical } from '@phosphor-icons/react'
+import { MagnifyingGlass, Funnel, Plus, Tag as TagIcon, DotsThreeVertical, ArrowClockwise } from '@phosphor-icons/react'
 import { Lead, LeadStatus, canViewLeadContact, type LeadResponseStatus } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { REQUIRED_STAGE_CODES } from '../../../constants/pipelineConstants'
@@ -39,6 +39,7 @@ import { useThemeMode } from '../../../contexts/ThemeContext'
 import { useBreakpoint } from '../../../hooks/useBreakpoint'
 import { downloadLeadsReport } from '../../../services/reportExportService'
 import KanbanToolbar from '../../components/KanbanToolbar/KanbanToolbar'
+import { isNightWindow } from '../../../utils/pollingWindow'
 
 // Bumped: sourceFilter (LeadSource enum) was replaced by originFilter (Origem
 // do Lead catalog, string), so old persisted values must not be restored as-is.
@@ -236,6 +237,7 @@ const LeadsKanban: React.FC = () => {
   )
 
   const POLL_INTERVAL_MS = 10000
+  const [isNight, setIsNight] = useState(() => isNightWindow())
   const isDraggingRef = useRef(false)
   const dragPointerRef = useRef({ x: 0, y: 0 })
   const columnAutoScrollFrameRef = useRef<number | null>(null)
@@ -802,7 +804,8 @@ const LeadsKanban: React.FC = () => {
     loadAll()
 
     const interval = setInterval(() => {
-      if (!isDraggingRef.current) {
+      setIsNight(isNightWindow())
+      if (!isDraggingRef.current && !isNightWindow()) {
         refreshLeadsSilently()
       }
     }, POLL_INTERVAL_MS)
@@ -2146,11 +2149,23 @@ const LeadsKanban: React.FC = () => {
           }
           actionLabel="Ações de leads"
           actions={
-            <Dropdown
-              menu={{ items: headerActionMenuItems, onClick: handleHeaderActionMenuClick }}
-              trigger={['click']}
-              placement="bottomRight"
-            >
+            <>
+              {isNight && (
+                <Tooltip title="Atualizar agora">
+                  <Button
+                    type="text"
+                    icon={<ArrowClockwise size={20} weight="bold" />}
+                    onClick={() => void refreshLeadsSilently()}
+                    aria-label="Atualizar leads"
+                    style={overflowButtonStyle}
+                  />
+                </Tooltip>
+              )}
+              <Dropdown
+                menu={{ items: headerActionMenuItems, onClick: handleHeaderActionMenuClick }}
+                trigger={['click']}
+                placement="bottomRight"
+              >
               <Tooltip title="Ações de leads">
                 <Button
                   type="text"
@@ -2159,7 +2174,8 @@ const LeadsKanban: React.FC = () => {
                   style={overflowButtonStyle}
                 />
               </Tooltip>
-            </Dropdown>
+              </Dropdown>
+            </>
           }
         />
       </div>
