@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Modal, Form, Input, Select, Typography, Button, Space, Row, Col, InputNumber, DatePicker } from 'antd'
-import dayjs from 'dayjs'
 import { House, Wallet } from '@phosphor-icons/react'
 import type { Lead, LeadStatus } from '../../../types/lead'
 import type { GenerateSaleDTO } from '../../../services/leadService'
@@ -116,6 +115,7 @@ const LeadConversionModal: React.FC<Props> = ({
       propertyCommissionPercent: values.propertyCommissionPercent,
       brokerCommissionPercent: values.brokerCommissionPercent,
       bonus: values.bonus,
+      vgv: values.vgv || undefined,
       saleDate: values.saleDate?.toISOString(),
       commissionDate: values.commissionDate?.toISOString(),
     }
@@ -250,12 +250,12 @@ const LeadConversionModal: React.FC<Props> = ({
           </Row>
           <Row gutter={16}>
             <Col xs={24} md={12}>
-              <Form.Item label="Data da venda" name="saleDate" initialValue={dayjs()}>
+              <Form.Item label="Data da venda" name="saleDate" rules={[{ required: true, message: 'Informe a data da venda' }]}>
                 <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
-              <Form.Item label="Data da comissão" name="commissionDate" initialValue={dayjs()}>
+              <Form.Item label="Data da comissão" name="commissionDate" rules={[{ required: true, message: 'Informe a data da comissão' }]}>
                 <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
               </Form.Item>
             </Col>
@@ -302,7 +302,15 @@ const LeadConversionModal: React.FC<Props> = ({
             </Col>
           </Row>
           <Row gutter={16}>
-            <Col xs={24}>
+            <Col xs={24} md={12}>
+              <Form.Item label="Valor de referência (base da comissão)" name="vgv">
+                <InputMoney
+                  value={form.getFieldValue('vgv') || 0}
+                  onChange={(val) => form.setFieldValue('vgv', val)}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
               <Form.Item label="Bônus" name="bonus">
                 <InputMoney
                   value={form.getFieldValue('bonus') || 0}

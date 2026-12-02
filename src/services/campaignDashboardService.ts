@@ -11,11 +11,11 @@ function buildQueryString(params: CampaignDashboardFilters & { page?: number; pa
   const query = new URLSearchParams()
 
   if (params.startDate) {
-    query.append('startDate', dayjs(params.startDate).format('YYYY-MM-DD'))
+    query.append('startDate', dayjs(params.startDate).startOf('day').toISOString())
   }
 
   if (params.endDate) {
-    query.append('endDate', dayjs(params.endDate).format('YYYY-MM-DD'))
+    query.append('endDate', dayjs(params.endDate).endOf('day').toISOString())
   }
 
   if (params.campaignName) {

@@ -4,11 +4,9 @@ import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
 import type { ManagementDashboardFilters } from '../../../services/dashboardService'
 
-const DATE_TIME_FORMAT = 'YYYY-MM-DD[T]HH:mm:ss.SSS'
-
 export const createDefaultAnalyticsDashboardFilters = (): ManagementDashboardFilters => ({
-  startDate: dayjs().startOf('month').format(DATE_TIME_FORMAT),
-  endDate: dayjs().endOf('month').format(DATE_TIME_FORMAT),
+  startDate: dayjs().startOf('month').toISOString(),
+  endDate: dayjs().endOf('month').toISOString(),
 })
 
 interface AnalyticsDashboardFiltersProps {
@@ -47,8 +45,8 @@ const AnalyticsDashboardFilters: React.FC<AnalyticsDashboardFiltersProps> = ({
 
     onFiltersChange({
       ...filters,
-      startDate: dates[0].startOf('day').format(DATE_TIME_FORMAT),
-      endDate: dates[1].endOf('day').format(DATE_TIME_FORMAT),
+      startDate: dates[0].startOf('day').toISOString(),
+      endDate: dates[1].endOf('day').toISOString(),
     })
   }
 

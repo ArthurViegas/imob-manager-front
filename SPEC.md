@@ -1790,7 +1790,7 @@ Standalone, mobile-first page (no `MainLayout`) opened from the notification lin
 **Windows PowerShell**:
 ```powershell
 # Run setup script to configure environment
-.\setup-dev-env.ps1
+.\tools/setup-dev-env.ps1
 
 # Then run the application
 dotnet run
@@ -1801,7 +1801,7 @@ dotnet watch run
 **Linux/Mac**:
 ```bash
 # Run setup script to configure environment
-source ./setup-dev-env.sh
+source ./tools/setup-dev-env.sh
 
 # Then run the application
 dotnet run
@@ -2050,7 +2050,7 @@ The production deploy is triggered by merging `develop` into the production bran
 **Setup Instructions**:
 1. Clone repository
 2. Checkout `develop` branch: `git checkout develop`
-3. Run setup script: `.\setup-dev-env.ps1` (Windows) or `source ./setup-dev-env.sh` (Linux/Mac)
+3. Run setup script: `.\tools/setup-dev-env.ps1` (Windows) or `source ./tools/setup-dev-env.sh` (Linux/Mac)
 4. Start development: `dotnet run` (API) or `npm run dev` (UI)
 
 ---
@@ -2314,7 +2314,7 @@ CREATE TABLE "IntegrationTokenMetadata" (
 - `AdName` may contain `|| 115`, `|| NomeDaRoleta`, or `| ANDREI`; the text after the last pipe delimiter is used as the roulette identifier. When there is no pipe, an `AdName` that exactly matches a roulette name or identifier is also resolved.
 - Unresolved roulette identifiers (explicit or extracted) fall back to the organization's default roulette; no error is returned and no WhatsApp notification is sent — the mismatch is recorded only in the integration log.
 - The campaign dashboard (`/api/campaigns-dashboard`) aggregates leads by `Campaign > AdSet > Ad` and is ADMIN-only.
-- `ExternalLeadDTO` also accepts optional lead profile/qualification fields — `notes`, `gender`, `birthDate`, `city`, `monthlyIncome`, `employmentType` — mapped onto the same `Lead` columns used by manual creation/edit. An invalid individual value (negative `monthlyIncome`, future `birthDate`, or a string over 500 characters) is dropped/truncated with a logged warning instead of failing the request; the request only fails outright when no usable contact information is present. `city`, `employmentType`, and `gender` use the same closed catalogs as the manual lead form (`CITY_OPTIONS`, `EMPLOYMENT_TYPE_OPTIONS`, `GENDER_OPTIONS` in `leadConstants.ts`) — integrations must send only the canonical codes listed in `EXTERNAL_LEAD_INTEGRATION.md`; out-of-catalog values are stored as received but do not match form options or dashboard groupings. `leadOrigin` is intentionally not accepted here — it stays derived from `source` via `LeadOriginResolver`. `vgv`, `analysisNotes`, `brokerName`, `cca`, `builderName`, and `projectName` are intentionally excluded from this contract: they are internal analysis/assignment/linkage fields with no safe external-write use case (values sent are preserved only in the raw integration log, never written to the `Lead`). (Spec: `specs/active/leads/2026-11-13-external-lead-enrichment-fields.md`)
+- `ExternalLeadDTO` also accepts optional lead profile/qualification fields — `notes`, `gender`, `birthDate`, `city`, `monthlyIncome`, `employmentType` — mapped onto the same `Lead` columns used by manual creation/edit. An invalid individual value (negative `monthlyIncome`, future `birthDate`, or a string over 500 characters) is dropped/truncated with a logged warning instead of failing the request; the request only fails outright when no usable contact information is present. `city`, `employmentType`, and `gender` use the same closed catalogs as the manual lead form (`CITY_OPTIONS`, `EMPLOYMENT_TYPE_OPTIONS`, `GENDER_OPTIONS` in `leadConstants.ts`) — integrations must send only the canonical codes listed in `docs/EXTERNAL_LEAD_INTEGRATION.md`; out-of-catalog values are stored as received but do not match form options or dashboard groupings. `leadOrigin` is intentionally not accepted here — it stays derived from `source` via `LeadOriginResolver`. `vgv`, `analysisNotes`, `brokerName`, `cca`, `builderName`, and `projectName` are intentionally excluded from this contract: they are internal analysis/assignment/linkage fields with no safe external-write use case (values sent are preserved only in the raw integration log, never written to the `Lead`). (Spec: `specs/active/leads/2026-11-13-external-lead-enrichment-fields.md`)
 
 **Deployment Note**: New `Lead` columns (`AdSetId`, `AdSetName`) are added via the manual SQL script `SQL/20260828_AddAdSetFieldsToLead.sql`. The lead enrichment fields above reuse pre-existing `Lead` columns — no new migration required.
 

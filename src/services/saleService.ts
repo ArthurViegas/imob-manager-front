@@ -39,6 +39,10 @@ export const updateSale = async (id: string, payload: UpdateSalePayload): Promis
   return response.data
 }
 
+export const deleteSale = async (id: string): Promise<void> => {
+  await api.delete(`/Sales/${id}`)
+}
+
 export const generateCommissionFromSale = async (saleId: string, commissionData: any): Promise<any> => {
   const response = await api.post(`/Commissions/from-sale/${saleId}`, commissionData)
   return response.data

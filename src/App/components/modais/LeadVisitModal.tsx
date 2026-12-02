@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react'
-import { Modal, Button, DatePicker, Segmented, Typography } from 'antd'
+import { Modal, Button, Checkbox, DatePicker, Segmented, Select, Typography } from 'antd'
 import { CalendarCheck } from '@phosphor-icons/react'
 import dayjs, { Dayjs } from 'dayjs'
 import 'dayjs/locale/pt-br'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import type { Lead } from '../../../types/lead'
+import type { LeadBusinessStatus } from '../../../types/leadBusinessStatus'
 import type { MoveLeadToStageClosingPayload, MoveLeadToStageVisitPayload } from '../../../services/leadService'
 
 dayjs.locale('pt-br')
@@ -20,6 +21,7 @@ interface LeadVisitModalProps {
   activity?: LeadActivity
   initialPayload?: LeadActivityPayload | null
   submitting?: boolean
+  businessStatuses?: LeadBusinessStatus[]
   onCancel: () => void
   onSubmit: (payload: LeadActivityPayload) => void
 }
@@ -33,6 +35,7 @@ const LeadVisitModal: React.FC<LeadVisitModalProps> = ({
   activity = 'visit',
   initialPayload,
   submitting,
+  businessStatuses = [],
   onCancel,
   onSubmit,
 }) => {
@@ -40,8 +43,11 @@ const LeadVisitModal: React.FC<LeadVisitModalProps> = ({
   const isDark = themeMode === 'dark'
   const [entryKind, setEntryKind] = useState<EntryKind>('schedule')
   const [activityAt, setActivityAt] = useState<Dayjs | null>(null)
+  const [analysisConfirmed, setAnalysisConfirmed] = useState(false)
+  const [analysisStatusId, setAnalysisStatusId] = useState<string | undefined>(undefined)
   const label = activity === 'closing' ? 'fechamento' : 'visita'
   const titleLabel = activity === 'closing' ? 'Fechamento' : 'Visita'
+  const showAnalysisSection = activity === 'closing' && mode === 'entry'
 
   useEffect(() => {
     if (open) {
@@ -53,16 +59,21 @@ const LeadVisitModal: React.FC<LeadVisitModalProps> = ({
       const existingDate = activity === 'closing' ? lead?.closingDate : lead?.visitDate
       setEntryKind(mode === 'entry' && Boolean(activity === 'closing' ? closingPayload?.closingDoneAt : visitPayload?.visitDoneAt) ? 'done' : 'schedule')
       setActivityAt(restoredAt ? dayjs(restoredAt) : mode === 'exit' && existingDate ? dayjs(existingDate) : null)
+      setAnalysisConfirmed(false)
+      setAnalysisStatusId(lead?.businessStatus?.id)
     }
   }, [open, mode, lead, initialPayload, activity])
 
   const handleConfirm = () => {
     if (!activityAt) return
     if (activity === 'closing') {
+      const analysisFields = showAnalysisSection
+        ? { businessStatusId: analysisStatusId }
+        : {}
       onSubmit(mode === 'entry'
         ? entryKind === 'schedule'
-          ? { closingScheduledFor: activityAt.toISOString() }
-          : { closingDoneAt: activityAt.toISOString() }
+          ? { closingScheduledFor: activityAt.toISOString(), ...analysisFields }
+          : { closingDoneAt: activityAt.toISOString(), ...analysisFields }
         : { closingDoneAt: activityAt.toISOString() })
       return
     }
@@ -129,9 +140,45 @@ const LeadVisitModal: React.FC<LeadVisitModalProps> = ({
             />
           </div>
 
+          {showAnalysisSection && (
+            <div style={{ marginTop: 20 }}>
+              <Checkbox
+                checked={analysisConfirmed}
+                onChange={(event) => setAnalysisConfirmed(event.target.checked)}
+              >
+                A análise do lead foi concluída
+              </Checkbox>
+
+              <div style={{ marginTop: 12 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 6 }}>
+                  Status final da análise
+                </Typography.Text>
+                <Select
+                  style={{ width: '100%' }}
+                  placeholder="Selecione o status"
+                  value={analysisStatusId}
+                  onChange={(value) => setAnalysisStatusId(value)}
+                  disabled={!analysisConfirmed}
+                  status={analysisConfirmed && !analysisStatusId ? 'error' : undefined}
+                >
+                  {businessStatuses.map((status) => (
+                    <Select.Option key={status.id} value={status.id}>
+                      {status.order} - {status.name}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+          )}
+
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 24 }}>
             <Button onClick={onCancel}>Cancelar</Button>
-            <Button type="primary" loading={submitting} disabled={!activityAt} onClick={handleConfirm}>
+            <Button
+              type="primary"
+              loading={submitting}
+              disabled={!activityAt || (showAnalysisSection && (!analysisConfirmed || !analysisStatusId))}
+              onClick={handleConfirm}
+            >
               Confirmar
             </Button>
           </div>
