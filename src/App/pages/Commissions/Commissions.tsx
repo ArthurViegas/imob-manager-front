@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Table, Button, Row, Col, Typography, Tooltip, Card, Select, DatePicker, Space } from 'antd'
 import dayjs from 'dayjs'
 import type { Dayjs } from 'dayjs'
@@ -91,6 +92,28 @@ const CommissionsManagement: React.FC = () => {
   const [selectedCommission, setSelectedCommission] = useState<Commission | null>(null)
   const [detailModalOpen, setDetailModalOpen] = useState(false)
   const [expandedRowKeys, setExpandedRowKeys] = useState<React.Key[]>([])
+  const [searchParams] = useSearchParams()
+
+  // Deep link from the sales kanban ("Comissão Gerada"): filter the list by
+  // the sale and open the commission details modal directly.
+  useEffect(() => {
+    const saleId = searchParams.get('saleId')
+    if (!saleId) return
+
+    setFilter(current => ({ ...current, page: 1, saleId }))
+    setPagination(current => ({ ...current, current: 1 }))
+
+    getCommissions({ saleId, page: 1, pageSize: 1 })
+      .then((paged) => {
+        const commission = paged.rows[0]
+        if (commission) {
+          setSelectedCommission(commission)
+          setDetailModalOpen(true)
+        }
+      })
+      .catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     const fetchAll = async () => {
@@ -473,7 +496,9 @@ const CommissionsManagement: React.FC = () => {
               optionFilterProp="label"
               style={{ minWidth: 190 }}
               value={filter.brokerId}
-              options={brokers.map(broker => ({ value: broker.id, label: broker.name }))}
+              options={[...brokers]
+                .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
+                .map(broker => ({ value: broker.id, label: broker.name }))}
               onChange={brokerId => {
                 setFilter(current => ({ ...current, page: 1, brokerId: brokerId || undefined }))
                 setPagination(current => ({ ...current, current: 1 }))
@@ -487,7 +512,9 @@ const CommissionsManagement: React.FC = () => {
             optionFilterProp="label"
             style={{ minWidth: 190 }}
             value={filter.companyName}
-            options={companies.map(company => ({ value: company.name, label: company.name }))}
+            options={[...companies]
+              .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
+              .map(company => ({ value: company.name, label: company.name }))}
             onChange={companyName => {
               setFilter(current => ({ ...current, page: 1, companyName: companyName || undefined }))
               setPagination(current => ({ ...current, current: 1 }))
@@ -500,7 +527,9 @@ const CommissionsManagement: React.FC = () => {
             optionFilterProp="label"
             style={{ minWidth: 220 }}
             value={filter.propertyName}
-            options={properties.map(property => ({ value: property.name, label: property.name }))}
+            options={[...properties]
+              .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
+              .map(property => ({ value: property.name, label: property.name }))}
             onChange={propertyName => {
               setFilter(current => ({ ...current, page: 1, propertyName: propertyName || undefined }))
               setPagination(current => ({ ...current, current: 1 }))
@@ -553,7 +582,9 @@ const CommissionsManagement: React.FC = () => {
         expandable={{
           expandedRowKeys,
           onExpand: (expanded, record) => {
-            setExpandedRowKeys(expanded ? [record.id] : [])
+            setExpandedRowKeys((prev) =>
+              expanded ? [...prev, record.id] : prev.filter((key) => key !== record.id)
+            )
           },
           expandRowByClick: true,
           rowExpandable: () => true,

@@ -1,10 +1,13 @@
 import React, { memo } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Calendar, User, Building, CheckCircle, DotsThreeVertical } from '@phosphor-icons/react'
+import { Calendar, User, Building, DotsThreeVertical, Tag as TagIcon } from '@phosphor-icons/react'
 import { Sale } from '../../../types/sale'
-import { isStageNamed, SALE_STAGE_ASSINADO_CAIXA, SALE_STAGE_CONCLUIDO } from '../../../utils/pipelineStageHelpers'
-import { Dropdown, Spin, theme } from 'antd'
+import type { Tag } from '../../../types/tag'
+import LeadTagsQuickMenu from '../LeadTags/LeadTagsQuickMenu'
+import LeadTagsDisplay from '../LeadTags/LeadTagsDisplay'
+import { Dropdown, theme } from 'antd'
+import { formatPersonName } from '../../common/helpers'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import 'dayjs/locale/pt-br'
@@ -16,13 +19,13 @@ interface SaleCardProps {
   sale: Sale
   onClick: (sale: Sale) => void
   disabled?: boolean
-  onGenerateCommission?: (sale: Sale) => void
-  generatingCommissionId?: string | null
   onDeleteSale?: (sale: Sale) => void
   canDeleteSale?: boolean
+  availableTags?: Tag[]
+  onQuickTagsChange?: (sale: Sale, tagIds: string[]) => void
 }
 
-const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = false, onGenerateCommission, generatingCommissionId, onDeleteSale, canDeleteSale = false }) => {
+const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = false, onDeleteSale, canDeleteSale = false, availableTags = [], onQuickTagsChange }) => {
   const { token } = theme.useToken()
   const {
     attributes,
@@ -50,21 +53,12 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
     }).format(value)
   }
 
-  // Determine stage by name rather than `order`, since admins can freely
-  // reorder/insert pipeline columns, which would otherwise shift the
-  // numeric order away from these mandatory stages.
-  const isCompleted = isStageNamed(sale.pipelineStage, SALE_STAGE_CONCLUIDO)
-  const canGenerateCommission = isStageNamed(sale.pipelineStage, SALE_STAGE_ASSINADO_CAIXA) && !sale.hasCommission
-  const isGeneratingCommission = generatingCommissionId === sale.id
-
   const cardStyle: React.CSSProperties = {
     ...dndStyle,
     background: token.colorBgContainer,
-    border: isCompleted
-      ? '1px solid rgba(82, 196, 26, 0.3)'
-      : `1px solid ${token.colorBorderSecondary}`,
+    border: `1px solid ${token.colorBorderSecondary}`,
     borderRadius: '12px',
-    padding: '16px',
+    padding: '10px 16px',
     marginBottom: '12px',
     cursor: disabled ? 'default' : 'grab',
     transition: 'all 0.2s ease',
@@ -73,7 +67,7 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
   const showDeleteAction = canDeleteSale && Boolean(onDeleteSale)
 
   const headerStyle: React.CSSProperties = {
-    marginBottom: '12px',
+    marginBottom: '10px',
     display: 'flex',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
@@ -86,12 +80,17 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
     fontWeight: 600,
     color: 'var(--app-base-text)',
     lineHeight: '1.4',
+    flex: 1,
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
   }
 
   const contentStyle: React.CSSProperties = {
     display: 'flex',
     flexDirection: 'column',
-    gap: '8px',
+    gap: '6px',
   }
 
   const infoRowStyle: React.CSSProperties = {
@@ -100,6 +99,15 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
     gap: '8px',
     fontSize: '13px',
     color: token.colorText,
+    minWidth: 0,
+  }
+
+  const rowTextStyle: React.CSSProperties = {
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    minWidth: 0,
+    flex: 1,
   }
 
   const timeRowStyle: React.CSSProperties = {
@@ -109,24 +117,7 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
     fontSize: '12px',
     color: token.colorTextSecondary,
     marginTop: '4px',
-  }
-
-  const badgesStyle: React.CSSProperties = {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '6px',
-    marginTop: '12px',
-    paddingTop: '12px',
-    borderTop: `1px solid ${token.colorBorderSecondary}`,
-  }
-
-  const badgeStyle: React.CSSProperties = {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '6px',
-    fontSize: '12px',
-    color: '#52c41a',
-    fontWeight: 500,
+    minWidth: 0,
   }
 
   return (
@@ -138,9 +129,34 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
       onClick={() => onClick(sale)}
       className="sale-card"
     >
+      {(sale.tags && sale.tags.length > 0) || onQuickTagsChange ? (
+        <div style={{ marginBottom: '10px' }}>
+          {onQuickTagsChange ? (
+            <LeadTagsQuickMenu
+              tags={availableTags}
+              selectedTagIds={sale.tags?.map((tag) => tag.id) ?? []}
+              onChange={(tagIds) => onQuickTagsChange(sale, tagIds)}
+              title="Tags da venda"
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, width: '100%' }}>
+                <TagIcon size={14} weight="regular" style={{ color: token.colorTextSecondary, flexShrink: 0 }} />
+                <LeadTagsDisplay tags={sale.tags ?? []} />
+              </div>
+            </LeadTagsQuickMenu>
+          ) : (
+            <div style={infoRowStyle}>
+              <TagIcon size={14} weight="regular" style={{ color: token.colorTextSecondary }} />
+              <LeadTagsDisplay tags={sale.tags ?? []} />
+            </div>
+          )}
+        </div>
+      ) : null}
+
       <div style={headerStyle}>
         <h3 style={titleStyle}>
-          {sale.leadName ?? sale.customerName ?? 'Cliente não informado'}
+          {sale.leadName ?? sale.customerName
+            ? formatPersonName(sale.leadName ?? sale.customerName)
+            : 'Cliente não informado'}
         </h3>
         {showDeleteAction && (
           <Dropdown
@@ -181,87 +197,29 @@ const SaleCard: React.FC<SaleCardProps> = memo(({ sale, onClick, disabled = fals
 
       <div style={contentStyle}>
         <div style={infoRowStyle}>
-          <Building size={14} weight="regular" />
-          <span>{sale.propertyName ?? 'Avulso'}</span>
+          <Building size={14} weight="regular" style={{ flexShrink: 0, display: 'block' }} />
+          <span style={rowTextStyle}>{sale.propertyName ?? 'Avulso'}</span>
         </div>
 
-        {sale.companyName && (
-          <div style={{ ...infoRowStyle, fontSize: '12px', color: token.colorTextSecondary }}>
-            <span>🏢</span>
-            <span>{sale.companyName}</span>
-          </div>
-        )}
+        <div style={{ ...infoRowStyle, fontSize: '12px', color: token.colorTextSecondary }}>
+          <span style={{ flexShrink: 0 }}>🏢</span>
+          <span style={rowTextStyle}>{sale.companyName ?? 'Sem imobiliária'}</span>
+        </div>
 
         <div style={infoRowStyle}>
-          <span>💰</span>
-          <span>{formatCurrency(sale.saleValue)}</span>
+          <span style={{ flexShrink: 0 }}>💰</span>
+          <span style={rowTextStyle}>{formatCurrency(sale.saleValue)}</span>
         </div>
 
-        {sale.brokerName && (
-          <div style={infoRowStyle}>
-            <User size={14} weight="regular" />
-            <span>{sale.brokerName}</span>
-          </div>
-        )}
+        <div style={infoRowStyle}>
+          <User size={14} weight="regular" style={{ flexShrink: 0, display: 'block' }} />
+          <span style={rowTextStyle}>{sale.brokerName ?? 'Sem corretor'}</span>
+        </div>
 
         <div style={timeRowStyle}>
-          <Calendar size={14} weight="regular" />
-          <span>Criada {getRelativeTime(sale.createdAt)}</span>
+          <Calendar size={14} weight="regular" style={{ flexShrink: 0, display: 'block' }} />
+          <span style={rowTextStyle}>Criada {getRelativeTime(sale.createdAt)}</span>
         </div>
-
-        {canGenerateCommission && (
-          <div style={{ marginTop: '8px' }}>
-            <button
-              type="button"
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                background: 'linear-gradient(120deg, #52c41a, #389e0d)',
-                border: 'none',
-                borderRadius: '8px',
-                color: 'white',
-                fontSize: '12px',
-                fontWeight: 600,
-                cursor: isGeneratingCommission ? 'not-allowed' : 'pointer',
-                opacity: isGeneratingCommission ? 0.7 : 1,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                transition: 'all 0.2s ease',
-              }}
-              disabled={isGeneratingCommission}
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation()
-                if (isGeneratingCommission) return
-                onGenerateCommission?.(sale)
-              }}
-            >
-              {isGeneratingCommission ? (
-                <Spin size="small" style={{ color: 'white' }} />
-              ) : (
-                <>
-                  <span>💰</span>
-                  <span>GERAR COMISSÃO</span>
-                </>
-              )}
-            </button>
-          </div>
-        )}
-
-        {isCompleted && (
-          <div style={badgesStyle}>
-            <div style={badgeStyle}>
-              <CheckCircle size={14} weight="fill" />
-              <span>✓ Comissão Gerada</span>
-            </div>
-            <div style={badgeStyle}>
-              <CheckCircle size={14} weight="fill" />
-              <span>✓ Venda Encerrada</span>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   )

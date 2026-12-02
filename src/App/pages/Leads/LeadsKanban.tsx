@@ -774,7 +774,7 @@ const LeadsKanban: React.FC = () => {
 
   const loadTags = async () => {
     try {
-      const data = await getTags()
+      const data = await getTags('Lead')
       setTags(data)
     } catch (error) {
       console.error('Error loading tags:', error)
@@ -1626,7 +1626,7 @@ const LeadsKanban: React.FC = () => {
   const handleCreateTag = async (name: string, color: string, description?: string) => {
     setSavingTag(true)
     try {
-      await createTag(name, color, description)
+      await createTag(name, color, description, 'Lead')
       ui.success('Tag criada com sucesso')
       await loadTags()
     } catch (error) {
@@ -2092,11 +2092,13 @@ const LeadsKanban: React.FC = () => {
                 allowClear
                 style={selectStyle}
               >
-                {LEAD_ORIGIN_OPTIONS.map(({ value, label, disabled }) => (
-                  <Select.Option key={value} value={value} disabled={disabled}>
-                    {label}
-                  </Select.Option>
-                ))}
+                {[...LEAD_ORIGIN_OPTIONS]
+                  .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR', { sensitivity: 'base' }))
+                  .map(({ value, label, disabled }) => (
+                    <Select.Option key={value} value={value} disabled={disabled}>
+                      {label}
+                    </Select.Option>
+                  ))}
               </Select>
 
               {isAdminEquivalent && (
@@ -2125,11 +2127,13 @@ const LeadsKanban: React.FC = () => {
                   allowClear
                   style={selectStyle}
                 >
-                  {brokers.map((broker) => (
-                    <Select.Option key={broker.id} value={broker.id}>
-                      {broker.name}
-                    </Select.Option>
-                  ))}
+                  {[...brokers]
+                    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
+                    .map((broker) => (
+                      <Select.Option key={broker.id} value={broker.id}>
+                        {broker.name}
+                      </Select.Option>
+                    ))}
                 </Select>
               )}
 

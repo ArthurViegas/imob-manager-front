@@ -1,5 +1,6 @@
 import type { PipelineStage } from './pipelineStage'
 import type { Commission } from '../services/commissionService'
+import type { Tag } from './tag'
 
 export interface Sale {
   id: string
@@ -26,6 +27,8 @@ export interface Sale {
   bonus?: number
   createdAt: string
   saleDate?: string
+  stageEnteredAt?: string
+  tags?: Tag[]
   updatedAt?: string
 }
 

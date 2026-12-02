@@ -47,3 +47,8 @@ export const generateCommissionFromSale = async (saleId: string, commissionData:
   const response = await api.post(`/Commissions/from-sale/${saleId}`, commissionData)
   return response.data
 }
+
+export const setSaleTags = async (saleId: string, tagIds: string[]): Promise<Sale> => {
+  const { data } = await api.put<Sale>(`/Sales/${saleId}/tags`, { tagIds })
+  return data
+}

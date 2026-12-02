@@ -182,14 +182,13 @@ const UsersManagement: React.FC = () => {
       }
     }
 
-    if (sortValue) {
-      if (sortValue === 'name-asc') {
-        filtered.sort((a, b) => a.name.localeCompare(b.name))
-      } else if (sortValue === 'name-desc') {
-        filtered.sort((a, b) => b.name.localeCompare(a.name))
-      } else if (sortValue === 'email-asc') {
-        filtered.sort((a, b) => a.email.localeCompare(b.email))
-      }
+    if (sortValue === 'name-desc') {
+      filtered.sort((a, b) => b.name.localeCompare(a.name))
+    } else if (sortValue === 'email-asc') {
+      filtered.sort((a, b) => a.email.localeCompare(b.email))
+    } else {
+      // Default ordering: name A-Z (also applies to 'name-asc')
+      filtered.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
     }
 
     return filtered

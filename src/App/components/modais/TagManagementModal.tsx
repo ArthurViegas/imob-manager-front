@@ -144,7 +144,7 @@ const TagManagementModal: React.FC<TagManagementModalProps> = ({
                   />
                   <Popconfirm
                     title="Remover esta tag?"
-                    description="Ela será removida de todos os leads que a possuem."
+                    description="Ela será removida de todos os leads/vendas que a possuem."
                     okText="Remover"
                     cancelText="Cancelar"
                     onConfirm={() => onDelete(tag.id)}

@@ -63,7 +63,7 @@ const LeadPdv: React.FC = () => {
       const [leadData, brokerData, tagData, businessStatusData] = await Promise.all([
         getAnalysisLeads(undefined, period),
         getBrokers(),
-        getTags(),
+        getTags('Lead'),
         getLeadBusinessStatuses(),
       ])
       setLeads(leadData)

@@ -272,11 +272,17 @@ const LeadConversionModal: React.FC<Props> = ({
               <Form.Item
                 label="% Comissão Imóvel"
                 name="propertyCommissionPercent"
-                rules={[{ required: true, message: 'Informe a porcentagem de comissão do imóvel' }]}
+                rules={[
+                  { required: true, message: 'Informe a porcentagem de comissão do imóvel' },
+                  {
+                    validator: (_: unknown, value: number) =>
+                      value > 0 && value <= 10
+                        ? Promise.resolve()
+                        : Promise.reject(new Error('A comissão da construtora deve ser maior que 0% e no máximo 10%')),
+                  },
+                ]}
               >
                 <InputNumber
-                  min={0}
-                  max={100}
                   step={0.1}
                   formatter={(value) => `${value}%`}
                   parser={(value: any) => value?.replace('%', '')}
@@ -288,11 +294,17 @@ const LeadConversionModal: React.FC<Props> = ({
               <Form.Item
                 label="% Comissão Corretor"
                 name="brokerCommissionPercent"
-                rules={[{ required: true, message: 'Informe a porcentagem de comissão do corretor' }]}
+                rules={[
+                  { required: true, message: 'Informe a porcentagem de comissão do corretor' },
+                  {
+                    validator: (_: unknown, value: number) =>
+                      value >= 30 && value <= 70
+                        ? Promise.resolve()
+                        : Promise.reject(new Error('A comissão do corretor deve estar entre 30% e 70%')),
+                  },
+                ]}
               >
                 <InputNumber
-                  min={0}
-                  max={100}
                   step={0.1}
                   formatter={(value) => `${value}%`}
                   parser={(value: any) => value?.replace('%', '')}

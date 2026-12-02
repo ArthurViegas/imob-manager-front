@@ -76,6 +76,29 @@ export function toTitleCase(value?: string | null): string {
     .join(' ')
 }
 
+const PERSON_NAME_PARTICLES = new Set(['da', 'de', 'do', 'das', 'dos', 'e'])
+
+// Normalizes a person's name for display: trims, collapses whitespace and
+// applies title case — including ALL-CAPS names coming from integrations —
+// while preserving intentional mixed-case (McDonald, D'Ávila) and keeping
+// Portuguese particles (da, de, do, das, dos, e) lowercase mid-name.
+export function formatPersonName(value?: string | null): string {
+  if (!value?.trim()) return '-'
+  return value
+    .trim()
+    .replace(/\s+/g, ' ')
+    .split(' ')
+    .map((word, index) => {
+      const lower = word.toLowerCase()
+      if (index > 0 && PERSON_NAME_PARTICLES.has(lower)) return lower
+      const hasLower = /[a-zà-ÿ]/.test(word)
+      const hasUpper = /[A-ZÀ-Ý]/.test(word)
+      if (hasLower && hasUpper) return word
+      return lower.replace(/(^|[^a-zà-ÿ])([a-zà-ÿ])/g, (_match, prefix, letter) => prefix + letter.toUpperCase())
+    })
+    .join(' ')
+}
+
 export function formatPhoneNumber(value?: string | null): string {
   if (!value) return '-'
   const digits = digitsOnly(value).replace(/^55/, '')

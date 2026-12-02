@@ -11,7 +11,7 @@ import { User, ProfileType } from '../../../types/auth'
 import InputMoney from '../inputs/inputMoney/InputMoney'
 import PersonAddIcon from '@mui/icons-material/PersonAdd'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
-import { formatBRL } from '../../common/helpers'
+import { formatBRL, formatPersonName } from '../../common/helpers'
 
 export interface SaleContext {
   saleId: string
@@ -41,6 +41,27 @@ interface Props {
 
 export interface CommissionFormRef {
   handleNewCustomerAdded: (customer: Customer) => void
+}
+
+const parsePercentInput = (value: unknown): number => {
+  if (typeof value === 'number') return value
+  if (typeof value !== 'string') return NaN
+  const cleaned = value.replace(/[^\d,.]/g, '')
+  return parseFloat(cleaned.replace(',', '.'))
+}
+
+const propertyCommissionValidator = (_: unknown, value: unknown) => {
+  const parsed = parsePercentInput(value)
+  return Number.isNaN(parsed) || parsed <= 0 || parsed > 10
+    ? Promise.reject(new Error('A comissão da construtora deve ser maior que 0% e no máximo 10%'))
+    : Promise.resolve()
+}
+
+const brokerCommissionValidator = (_: unknown, value: unknown) => {
+  const parsed = parsePercentInput(value)
+  return Number.isNaN(parsed) || parsed < 30 || parsed > 70
+    ? Promise.reject(new Error('A comissão do corretor deve estar entre 30% e 70%'))
+    : Promise.resolve()
 }
 
 const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionForm({
@@ -264,7 +285,7 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
               )}
               <Descriptions.Item label="Empreendimento">{saleContext.propertyName ?? 'Avulso'}</Descriptions.Item>
               <Descriptions.Item label="Corretor">{saleContext.brokerName ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="Cliente">{saleContext.customerName ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label="Cliente">{formatPersonName(saleContext.customerName)}</Descriptions.Item>
               <Descriptions.Item label="VGV">{formatBRL(saleContext.saleValue)}</Descriptions.Item>
               {saleContext.propertyCommissionPercent && (
                 <Descriptions.Item label="% Comissão Imóvel">{saleContext.propertyCommissionPercent}%</Descriptions.Item>
@@ -369,7 +390,8 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
                     {
                       pattern: /^\d{1,3}([.,]\d{1,2})?$/,
                       message: 'Valor deve ser entre 0 e 100, com até 2 casas decimais'
-                    }
+                    },
+                    { validator: propertyCommissionValidator }
                   ]}
                 >
                   <Input
@@ -387,7 +409,8 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
                     {
                       pattern: /^\d{1,3}([.,]\d{1,2})?$/,
                       message: 'Valor deve ser entre 0 e 100, com até 2 casas decimais'
-                    }
+                    },
+                    { validator: brokerCommissionValidator }
                   ]}
                 >
                   <Input
