@@ -1,22 +1,25 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, closestCorners, PointerSensor, useSensor, useSensors, useDroppable } from '@dnd-kit/core'
 import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { Input, Select, Button, Modal, Descriptions, Tag, Spin, theme, Dropdown, Tooltip, DatePicker, type MenuProps, Row, Col, Typography } from 'antd'
-import { MagnifyingGlass, Funnel, Plus, DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, User, Building, Calculator, FileText, Info, ArrowClockwise } from '@phosphor-icons/react'
+import { Input, Select, Button, Modal, Descriptions, Tag, Spin, theme, Dropdown, Tooltip, DatePicker, type MenuProps, Row, Col, Typography, Tabs } from 'antd'
+import { MagnifyingGlass, Funnel, Plus, Tag as TagIcon, DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, User, Building, Calculator, FileText, Info, ArrowClockwise } from '@phosphor-icons/react'
 import { Sale } from '../../../types/sale'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { getSales, updateSaleStatus, updateSale, deleteSale, setSaleTags } from '../../../services/saleService'
-import { getTags } from '../../../services/tagService'
+import { getCommissions, type Commission } from '../../../services/commissionService'
+import { getTags, createTag, updateTag, deleteTag } from '../../../services/tagService'
 import type { Tag as SaleTag } from '../../../types/tag'
 import { getPipelineStagesByType, getRequiredStageTypes, createPipelineStage, updatePipelineStage, deletePipelineStage, reorderPipelineStages } from '../../../services/pipelineStageService'
 import { PipelineType } from '../../../types/pipelineType'
 import type { RequiredStageType } from '../../../types/requiredStageType'
-import { findStageByName, SALE_STAGE_CONCLUIDO } from '../../../utils/pipelineStageHelpers'
+import { findStageByName, isStageNamed, SALE_STAGE_ASSINADO_CAIXA, SALE_STAGE_CONCLUIDO } from '../../../utils/pipelineStageHelpers'
 import { stageFunctionMenuItems } from '../../../utils/pipelineStageMenu'
 import CommissionForm, { SaleContext } from '../../components/modais/CommissionForm'
 import SaleCard from '../../components/SaleCard/SaleCard'
 import SaleEditModal, { SaleEditValues } from '../../components/modais/SaleEditModal'
 import PipelineStageFormModal from '../../components/modais/PipelineStageFormModal'
+import TagManagementModal from '../../components/modais/TagManagementModal'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useBreakpoint } from '../../../hooks/useBreakpoint'
 import KanbanToolbar from '../../components/KanbanToolbar/KanbanToolbar'
@@ -26,6 +29,7 @@ import { ProfileType, isAdminEquivalent } from '../../../types/auth'
 import type { EntryPeriodFilter } from '../../../types/dateFilter'
 import { useThemeMode } from '../../../contexts/ThemeContext'
 import { formatCurrency } from '../../../utils/formatters'
+import { formatPersonName } from '../../common/helpers'
 import { getProperties } from '../../../services/propertyService'
 import type { Property } from '../../../services/propertyService'
 import { CommissionCalculator } from '../../../utils/commissionCalculator'
@@ -44,15 +48,13 @@ interface SalesKanbanColumnContentProps {
   stageId: string
   sales: Sale[]
   onViewDetails: (sale: Sale) => void
-  onGenerateCommission: (sale: Sale) => void
-  generatingCommissionId: string | null
   onDeleteSale: (sale: Sale) => void
   canDeleteSale: boolean
   availableTags: SaleTag[]
   onQuickTagsChange: (sale: Sale, tagIds: string[]) => void
 }
 
-const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ stageId, sales, onViewDetails, onGenerateCommission, generatingCommissionId, onDeleteSale, canDeleteSale, availableTags, onQuickTagsChange }) => {
+const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ stageId, sales, onViewDetails, onDeleteSale, canDeleteSale, availableTags, onQuickTagsChange }) => {
   const { setNodeRef } = useDroppable({ id: stageId })
 
   return (
@@ -73,8 +75,6 @@ const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ sta
             key={sale.id}
             sale={sale}
             onClick={onViewDetails}
-            onGenerateCommission={onGenerateCommission}
-            generatingCommissionId={generatingCommissionId}
             onDeleteSale={onDeleteSale}
             canDeleteSale={canDeleteSale}
             availableTags={availableTags}
@@ -88,8 +88,10 @@ const SalesKanbanColumnContent: React.FC<SalesKanbanColumnContentProps> = ({ sta
 
 const SalesKanban: React.FC = () => {
   const ui = useUiFeedback()
+  const navigate = useNavigate()
   const { user } = useAuth()
   const isAdmin = isAdminEquivalent(user?.profileType)
+  const isBroker = user?.profileType === ProfileType.BROKER
   const { isMobile } = useBreakpoint()
   const { token } = theme.useToken()
   const { mode } = useThemeMode()
@@ -99,7 +101,6 @@ const SalesKanban: React.FC = () => {
   const [requiredStageTypes, setRequiredStageTypes] = useState<RequiredStageType[]>([])
   const [loading, setLoading] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
-  const [customerFilter, setCustomerFilter] = useState<string>('')
   const [propertyFilter, setPropertyFilter] = useState<string>('')
   const [companyFilter, setCompanyFilter] = useState<string>('')
   const [brokerFilter, setBrokerFilter] = useState<string>('')
@@ -110,9 +111,9 @@ const SalesKanban: React.FC = () => {
   const [activeId, setActiveId] = useState<string | null>(null)
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null)
+  const [selectedCommission, setSelectedCommission] = useState<Commission | null>(null)
   const [commissionModalOpen, setCommissionModalOpen] = useState(false)
   const [commissionSaleContext, setCommissionSaleContext] = useState<SaleContext | null>(null)
-  const [generatingCommissionCardId, setGeneratingCommissionCardId] = useState<string | null>(null)
   const [stageModalOpen, setStageModalOpen] = useState(false)
   const [editingStage, setEditingStage] = useState<PipelineStage | null>(null)
   const [savingStage, setSavingStage] = useState(false)
@@ -123,15 +124,38 @@ const SalesKanban: React.FC = () => {
   const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>([])
   const [activityLogLoading, setActivityLogLoading] = useState(false)
   const [activityLogLoaded, setActivityLogLoaded] = useState(false)
+  const [detailsActiveTab, setDetailsActiveTab] = useState('details')
+  const [tagManagementModalOpen, setTagManagementModalOpen] = useState(false)
+  const [savingTag, setSavingTag] = useState(false)
 
   const hasActiveFilters =
-    searchTerm !== '' || customerFilter !== '' || propertyFilter !== '' || companyFilter !== '' ||
+    searchTerm !== '' || propertyFilter !== '' || companyFilter !== '' ||
     brokerFilter !== '' || staleDaysFilter !== null || statusFilter !== null || entryPeriod !== undefined
 
   useEffect(() => {
     setActivityLog([])
     setActivityLogLoaded(false)
+    setDetailsActiveTab('details')
   }, [selectedSale?.id])
+
+  // Load the linked commission whenever the details modal opens for a sale
+  // that already has one — the commission is not embedded in the sale DTO.
+  useEffect(() => {
+    setSelectedCommission(null)
+    if (!detailsModalOpen || !selectedSale?.hasCommission) return
+
+    let cancelled = false
+    getCommissions({ saleId: selectedSale.id, page: 1, pageSize: 1 })
+      .then((result) => {
+        if (!cancelled) setSelectedCommission(result.rows[0] ?? null)
+      })
+      .catch(() => {
+        if (!cancelled) setSelectedCommission(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [detailsModalOpen, selectedSale?.id, selectedSale?.hasCommission])
 
   const handleLoadActivityLog = async () => {
     if (!selectedSale || activityLogLoading) return
@@ -146,6 +170,13 @@ const SalesKanban: React.FC = () => {
       setActivityLogLoading(false)
     }
   }
+
+  // Load the activity log when the "Históricos" tab is first opened — same
+  // UX as LeadDetailsTabs, which fetches on tab activation.
+  useEffect(() => {
+    if (!detailsModalOpen || detailsActiveTab !== 'history' || !selectedSale || activityLogLoaded || activityLogLoading) return
+    void handleLoadActivityLog()
+  }, [detailsModalOpen, detailsActiveTab, selectedSale?.id, activityLogLoaded, activityLogLoading])
 
   // Configure sensors to prevent micro-drags from clicks
   const sensors = useSensors(
@@ -177,10 +208,6 @@ const SalesKanban: React.FC = () => {
         if (!matchesSearch) return false
       }
 
-      if (customerFilter && !(sale.leadName ?? sale.customerName ?? '').toLowerCase().includes(customerFilter.toLowerCase())) {
-        return false
-      }
-
       if (propertyFilter) {
         const salePropertyKey = sale.propertyId ?? 'avulso'
         if (salePropertyKey !== propertyFilter) return false
@@ -208,7 +235,7 @@ const SalesKanban: React.FC = () => {
 
       return true
     })
-  }, [sales, searchTerm, customerFilter, propertyFilter, companyFilter, brokerFilter, staleDaysFilter, statusFilter])
+  }, [sales, searchTerm, propertyFilter, companyFilter, brokerFilter, staleDaysFilter, statusFilter])
 
   const brokerFilterOptions = useMemo(() => {
     const map = new Map<string, string>()
@@ -305,7 +332,6 @@ const SalesKanban: React.FC = () => {
 
   const handleClearFilters = () => {
     setSearchTerm('')
-    setCustomerFilter('')
     setPropertyFilter('')
     setCompanyFilter('')
     setBrokerFilter('')
@@ -368,7 +394,7 @@ const SalesKanban: React.FC = () => {
 
   const loadTags = async () => {
     try {
-      setAvailableTags(await getTags())
+      setAvailableTags(await getTags('Sale'))
     } catch {
       // Tags are optional; don't block the board if the catalog fails to load.
     }
@@ -446,9 +472,10 @@ const SalesKanban: React.FC = () => {
 
     if (!targetStage) return
 
-    // "Concluído" can only be reached automatically after a commission is
-    // generated (see handleCommissionSaved) - block manual drops into it.
-    if (completedStage && targetStageId === completedStage.id && currentStageId !== completedStage.id) {
+    // "Concluído" requires a commission. When one already exists the sale can
+    // be moved manually; only sales without a commission stay blocked.
+    if (completedStage && targetStageId === completedStage.id && currentStageId !== completedStage.id
+        && !activeSale.hasCommission) {
       ui.warning('Não é possível mover uma venda para "Concluído" manualmente. Gere a comissão para concluir a venda.')
       return
     }
@@ -525,7 +552,6 @@ const SalesKanban: React.FC = () => {
       brokerCommissionPercent: sale.brokerCommissionPercent,
       bonus: sale.bonus,
     }
-    setGeneratingCommissionCardId(sale.id)
     setCommissionSaleContext(ctx)
     setCommissionModalOpen(true)
   }
@@ -533,7 +559,6 @@ const SalesKanban: React.FC = () => {
   const handleCommissionSaved = async () => {
     setCommissionModalOpen(false)
     setCommissionSaleContext(null)
-    setGeneratingCommissionCardId(null)
     setDetailsModalOpen(false)
 
     // Move sale to "Concluído" stage after commission is generated
@@ -585,10 +610,54 @@ const SalesKanban: React.FC = () => {
       label: 'Nova Etapa',
       icon: <Plus size={16} weight="bold" />,
     },
+    {
+      key: 'manage-tags',
+      label: 'Gerenciar Tags',
+      icon: <TagIcon size={16} weight="regular" />,
+    },
   ]
 
   const handleStageActionsMenuClick: MenuProps['onClick'] = ({ key }) => {
     if (key === 'new-stage') handleOpenCreateStage()
+    if (key === 'manage-tags') setTagManagementModalOpen(true)
+  }
+
+  const handleCreateTag = async (name: string, color: string, description?: string) => {
+    setSavingTag(true)
+    try {
+      await createTag(name, color, description, 'Sale')
+      ui.success('Tag criada com sucesso')
+      await loadTags()
+    } catch {
+      ui.error('Erro ao criar tag. Verifique se o nome já está em uso.')
+    } finally {
+      setSavingTag(false)
+    }
+  }
+
+  const handleUpdateTag = async (id: string, name: string, color: string, description?: string) => {
+    setSavingTag(true)
+    try {
+      await updateTag(id, name, color, description)
+      ui.success('Tag atualizada com sucesso')
+      await loadTags()
+      await loadSales()
+    } catch {
+      ui.error('Erro ao atualizar tag. Verifique se o nome já está em uso.')
+    } finally {
+      setSavingTag(false)
+    }
+  }
+
+  const handleDeleteTag = async (id: string) => {
+    try {
+      await deleteTag(id)
+      ui.success('Tag removida com sucesso')
+      await loadTags()
+      await loadSales()
+    } catch {
+      ui.error('Erro ao remover tag')
+    }
   }
 
   const handleRenameStage = (stage: PipelineStage) => {
@@ -684,13 +753,15 @@ const SalesKanban: React.FC = () => {
   }
 
   const inputStyle: React.CSSProperties = {
-    width: isMobile ? '100%' : '300px',
+    flex: isMobile ? '1 1 100%' : '1 1 220px',
+    minWidth: isMobile ? '100%' : '180px',
     background: token.colorBgContainer,
     border: `1px solid ${token.colorBorderSecondary}`,
   }
 
   const selectStyle: React.CSSProperties = {
-    width: isMobile ? '100%' : '180px',
+    flex: isMobile ? '1 1 100%' : '1 1 160px',
+    minWidth: isMobile ? '100%' : '130px',
     background: token.colorBgContainer,
   }
 
@@ -720,8 +791,8 @@ const SalesKanban: React.FC = () => {
   const columnStyle: React.CSSProperties = {
     display: 'flex',
     flexDirection: 'column',
-    minWidth: '300px',
-    maxWidth: '350px',
+    flex: '0 0 300px',
+    width: '300px',
     height: '100%',
     background: isDark ? 'rgba(255, 255, 255, 0.02)' : token.colorFillTertiary,
     borderRadius: '12px',
@@ -773,7 +844,6 @@ const SalesKanban: React.FC = () => {
     fontWeight: 600,
     color: 'var(--app-base-text)',
     letterSpacing: '0.02em',
-    textTransform: 'uppercase',
   }
 
   const countBadgeStyle: React.CSSProperties = {
@@ -818,15 +888,7 @@ const SalesKanban: React.FC = () => {
                 onChange={handleEntryPeriodChange}
                 format="DD/MM/YYYY"
                 placeholder={['Data inicial', 'Data final']}
-                style={{ ...inputStyle, width: isMobile ? '100%' : '250px' }}
-              />
-
-              <Input
-                size={isMobile ? 'large' : 'small'}
-                placeholder="Filtrar por cliente"
-                value={customerFilter}
-                onChange={(e) => setCustomerFilter(e.target.value)}
-                style={{ ...inputStyle, width: isMobile ? '100%' : '200px' }}
+                style={{ ...inputStyle, flex: isMobile ? '1 1 100%' : '1 1 240px', minWidth: isMobile ? '100%' : '200px' }}
               />
 
               <Select
@@ -837,7 +899,7 @@ const SalesKanban: React.FC = () => {
                 allowClear
                 showSearch
                 optionFilterProp="label"
-                style={{ ...selectStyle, width: isMobile ? '100%' : '220px' }}
+                style={{ ...selectStyle, flex: isMobile ? '1 1 100%' : '1 1 200px', minWidth: isMobile ? '100%' : '150px' }}
                 options={propertyFilterOptions}
               />
 
@@ -849,7 +911,7 @@ const SalesKanban: React.FC = () => {
                 allowClear
                 showSearch
                 optionFilterProp="label"
-                style={{ ...selectStyle, width: isMobile ? '100%' : '200px' }}
+                style={{ ...selectStyle, flex: isMobile ? '1 1 100%' : '1 1 180px', minWidth: isMobile ? '100%' : '140px' }}
                 options={companyFilterOptions}
               />
 
@@ -862,7 +924,7 @@ const SalesKanban: React.FC = () => {
                   allowClear
                   showSearch
                   optionFilterProp="label"
-                  style={{ ...selectStyle, width: isMobile ? '100%' : '200px' }}
+                  style={{ ...selectStyle, flex: isMobile ? '1 1 100%' : '1 1 180px', minWidth: isMobile ? '100%' : '140px' }}
                   options={brokerFilterOptions}
                 />
               )}
@@ -873,7 +935,7 @@ const SalesKanban: React.FC = () => {
                 value={staleDaysFilter}
                 onChange={(value) => setStaleDaysFilter(value ?? null)}
                 allowClear
-                style={{ ...selectStyle, width: isMobile ? '100%' : '200px' }}
+                style={{ ...selectStyle, flex: isMobile ? '1 1 100%' : '1 1 170px', minWidth: isMobile ? '100%' : '130px' }}
                 options={[
                   { value: 'recent7', label: 'Recentes (até 7 dias)' },
                   { value: 'over15', label: 'Mais de 15 dias parado' },
@@ -1022,7 +1084,7 @@ const SalesKanban: React.FC = () => {
                           icon={<Info size={15} />}
                           aria-label={`Descrição da função ${stage.requiredStageType.name}`}
                           style={{
-                            padding: '2px 6px',
+                            padding: '2px',
                             color: token.colorTextSecondary,
                           }}
                           onClick={(e) => e.stopPropagation()}
@@ -1038,8 +1100,8 @@ const SalesKanban: React.FC = () => {
                         <Button
                           type="text"
                           size="small"
-                          icon={<DotsThreeVertical size={16} />}
-                          style={{ padding: '2px 6px', color: isDark ? token.colorTextSecondary : token.colorText }}
+                          icon={<DotsThreeVertical size={15} weight="bold" />}
+                          style={{ padding: '2px', color: isDark ? token.colorTextSecondary : token.colorText }}
                           onClick={(e) => e.stopPropagation()}
                         />
                       </Dropdown>
@@ -1056,7 +1118,7 @@ const SalesKanban: React.FC = () => {
                     placeholder="Ordenar por"
                     aria-label="Ordenar vendas por"
                     className="kanban-sort-select"
-                    style={{ minWidth: '145px', fontSize: '11px' }}
+                    style={{ flex: 1, minWidth: 0, fontSize: '11px' }}
                     styles={{ popup: { root: { fontSize: '11px' } } }}
                     options={[
                       { value: 'alphabeticalAsc', label: 'A - Z' },
@@ -1071,8 +1133,6 @@ const SalesKanban: React.FC = () => {
                   stageId={stage.id}
                   sales={salesByStage[stage.id] ?? []}
                   onViewDetails={handleViewDetails}
-                  onGenerateCommission={handleOpenCommissionModal}
-                  generatingCommissionId={generatingCommissionCardId}
                   onDeleteSale={handleDeleteSale}
                   canDeleteSale={isAdmin}
                   availableTags={availableTags}
@@ -1098,9 +1158,20 @@ const SalesKanban: React.FC = () => {
         open={detailsModalOpen}
         onCancel={() => setDetailsModalOpen(false)}
         footer={[
+          ...(selectedSale && isStageNamed(selectedSale.pipelineStage, SALE_STAGE_ASSINADO_CAIXA) && !selectedSale.hasCommission
+            ? [
+                <Button
+                  key="commission"
+                  type="primary"
+                  icon={<Calculator size={16} />}
+                  onClick={() => handleOpenCommissionModal(selectedSale)}
+                >
+                  Gerar comissão
+                </Button>,
+              ]
+            : []),
           <Button
             key="edit"
-            type="primary"
             icon={<PencilSimple size={16} />}
             onClick={handleOpenEditSale}
           >
@@ -1116,6 +1187,14 @@ const SalesKanban: React.FC = () => {
         styles={{ body: { maxHeight: 'calc(90vh - 120px)', overflowY: 'auto' } }}
       >
         {selectedSale && (
+          <Tabs
+            activeKey={detailsActiveTab}
+            onChange={setDetailsActiveTab}
+            items={[
+              {
+                key: 'details',
+                label: 'Informações',
+                children: (
           <>
             <FormSectionCard
               icon={<User size={16} />}
@@ -1127,7 +1206,7 @@ const SalesKanban: React.FC = () => {
                   <div>
                     <Typography.Text type="secondary" style={{ fontSize: '12px' }}>Nome</Typography.Text>
                     <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
-                      {selectedSale.leadName || selectedSale.customerName || '-'}
+                      {formatPersonName(selectedSale.leadName || selectedSale.customerName)}
                     </div>
                   </div>
                 </Col>
@@ -1185,7 +1264,7 @@ const SalesKanban: React.FC = () => {
               </Row>
             </FormSectionCard>
 
-            {!selectedSale.commission && !selectedSale.hasCommission && (
+            {!selectedCommission && !selectedSale.hasCommission && (
               <FormSectionCard
                 icon={<Calculator size={16} />}
                 title="Comissão"
@@ -1274,7 +1353,7 @@ const SalesKanban: React.FC = () => {
               </FormSectionCard>
             )}
 
-            {selectedSale.commission && (
+            {selectedCommission && (
               <FormSectionCard
                 icon={<Calculator size={16} />}
                 title="Detalhes da Comissão"
@@ -1287,7 +1366,7 @@ const SalesKanban: React.FC = () => {
                         % Comissão Imóvel
                       </Typography.Text>
                       <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
-                        {selectedSale.commission.propertyCommissionPercent ?? '-'}%
+                        {selectedCommission.propertyCommissionPercent ?? '-'}%
                       </div>
                     </div>
                   </Col>
@@ -1297,11 +1376,12 @@ const SalesKanban: React.FC = () => {
                         % Comissão Corretor
                       </Typography.Text>
                       <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
-                        {selectedSale.commission.brokerCommissionPercent ?? '-'}%
+                        {selectedCommission.brokerCommissionPercent ?? '-'}%
                       </div>
                     </div>
                   </Col>
                 </Row>
+                {isAdmin && (
                 <Row gutter={16} style={{ marginTop: '16px' }}>
                   <Col xs={24} md={12}>
                     <div>
@@ -1309,23 +1389,22 @@ const SalesKanban: React.FC = () => {
                         Comissão de Venda
                       </Typography.Text>
                       <div style={{ fontSize: '16px', fontWeight: 600, marginTop: '4px' }}>
-                        {formatCurrency(selectedSale.commission.saleCommission)}
+                        {formatCurrency(selectedCommission.saleCommission)}
                       </div>
                     </div>
                   </Col>
-                  {isAdmin && (
-                    <Col xs={24} md={12}>
-                      <div>
-                        <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
-                          Impostos (13%)
-                        </Typography.Text>
-                        <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
-                          {formatCurrency(selectedSale.commission.saleCommission * 0.13)}
-                        </div>
+                  <Col xs={24} md={12}>
+                    <div>
+                      <Typography.Text type="secondary" style={{ fontSize: '12px' }}>
+                        Impostos (13%)
+                      </Typography.Text>
+                      <div style={{ fontSize: '16px', fontWeight: 500, marginTop: '4px' }}>
+                        {formatCurrency(selectedCommission.saleCommission * 0.13)}
                       </div>
-                    </Col>
-                  )}
+                    </div>
+                  </Col>
                 </Row>
+                )}
                 <Row gutter={16} style={{ marginTop: '16px' }}>
                   <Col xs={24} md={12}>
                     <div>
@@ -1333,7 +1412,7 @@ const SalesKanban: React.FC = () => {
                         Comissão Corretor
                       </Typography.Text>
                       <div style={{ fontSize: '18px', fontWeight: 700, marginTop: '4px', color: '#1890ff' }}>
-                        {formatCurrency(selectedSale.commission.brokerCommission)}
+                        {formatCurrency(selectedCommission.brokerCommission)}
                       </div>
                     </div>
                   </Col>
@@ -1344,13 +1423,13 @@ const SalesKanban: React.FC = () => {
                           Comissão Imobiliária
                         </Typography.Text>
                         <div style={{ fontSize: '16px', fontWeight: 600, marginTop: '4px' }}>
-                          {formatCurrency(selectedSale.commission.realStateCommission)}
+                          {formatCurrency(selectedCommission.realStateCommission)}
                         </div>
                       </div>
                     </Col>
                   )}
                 </Row>
-                {selectedSale.commission.bonus && selectedSale.commission.bonus > 0 && (
+                {(selectedCommission.bonus ?? 0) > 0 && (
                   <Row gutter={16} style={{ marginTop: '16px' }}>
                     <Col xs={24}>
                       <div>
@@ -1358,27 +1437,26 @@ const SalesKanban: React.FC = () => {
                           Bônus
                         </Typography.Text>
                         <div style={{ fontSize: '16px', fontWeight: 600, marginTop: '4px', color: '#fa8c16' }}>
-                          {formatCurrency(selectedSale.commission.bonus)}
+                          {formatCurrency(selectedCommission.bonus)}
                         </div>
                       </div>
                     </Col>
                   </Row>
                 )}
+                <Row style={{ marginTop: '8px' }}>
+                  <Col xs={24}>
+                    <Button
+                      type="link"
+                      size="small"
+                      style={{ padding: 0 }}
+                      onClick={() => navigate('/comissoes/lista')}
+                    >
+                      Ver comissões
+                    </Button>
+                  </Col>
+                </Row>
               </FormSectionCard>
             )}
-
-            <FormSectionCard
-              icon={<Info size={16} />}
-              title="Histórico de atividades"
-              color="#13C2C2"
-            >
-              <ActivityTimeline
-                entries={activityLog}
-                loading={activityLogLoading}
-                loaded={activityLogLoaded}
-                onLoad={() => void handleLoadActivityLog()}
-              />
-            </FormSectionCard>
 
             {selectedSale.notes && (
               <FormSectionCard
@@ -1392,6 +1470,22 @@ const SalesKanban: React.FC = () => {
               </FormSectionCard>
             )}
           </>
+                ),
+              },
+              {
+                key: 'history',
+                label: 'Históricos',
+                children: (
+                  <ActivityTimeline
+                    entries={activityLog}
+                    loading={activityLogLoading}
+                    loaded={activityLogLoaded}
+                    onLoad={() => void handleLoadActivityLog()}
+                  />
+                ),
+              },
+            ]}
+          />
         )}
       </Modal>
 
@@ -1409,7 +1503,6 @@ const SalesKanban: React.FC = () => {
         onCancel={() => {
           setCommissionModalOpen(false)
           setCommissionSaleContext(null)
-          setGeneratingCommissionCardId(null)
         }}
         onSaved={handleCommissionSaved}
         initialValues={null}
@@ -1429,6 +1522,16 @@ const SalesKanban: React.FC = () => {
           setEditingStage(null)
         }}
         onSubmit={handleStageFormSubmit}
+      />
+
+      <TagManagementModal
+        open={tagManagementModalOpen}
+        tags={availableTags}
+        submitting={savingTag}
+        onCancel={() => setTagManagementModalOpen(false)}
+        onCreate={handleCreateTag}
+        onUpdate={handleUpdateTag}
+        onDelete={handleDeleteTag}
       />
 
     </div>

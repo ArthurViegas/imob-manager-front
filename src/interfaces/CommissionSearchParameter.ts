@@ -11,4 +11,5 @@ export interface CommissionSearchParameter {
   cityName?: string;
   startDate?: string;
   endDate?: string;
+  saleId?: string;
 }

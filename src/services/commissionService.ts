@@ -56,6 +56,7 @@ export const getCommissions = async (
   if (params.cityName) query.append('cityName', params.cityName)
   if (params.startDate) query.append('startDate', params.startDate)
   if (params.endDate) query.append('endDate', params.endDate)
+  if (params.saleId) query.append('saleId', params.saleId)
   const { data } = await api.get<PagedResult<Commission>>(`/commissions?${query.toString()}`)
   return data;
 }

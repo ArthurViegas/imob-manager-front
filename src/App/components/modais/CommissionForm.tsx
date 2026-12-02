@@ -11,7 +11,7 @@ import { User, ProfileType } from '../../../types/auth'
 import InputMoney from '../inputs/inputMoney/InputMoney'
 import PersonAddIcon from '@mui/icons-material/PersonAdd'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
-import { formatBRL } from '../../common/helpers'
+import { formatBRL, formatPersonName } from '../../common/helpers'
 
 export interface SaleContext {
   saleId: string
@@ -285,7 +285,7 @@ const CommissionForm = forwardRef<CommissionFormRef, Props>(function CommissionF
               )}
               <Descriptions.Item label="Empreendimento">{saleContext.propertyName ?? 'Avulso'}</Descriptions.Item>
               <Descriptions.Item label="Corretor">{saleContext.brokerName ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="Cliente">{saleContext.customerName ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label="Cliente">{formatPersonName(saleContext.customerName)}</Descriptions.Item>
               <Descriptions.Item label="VGV">{formatBRL(saleContext.saleValue)}</Descriptions.Item>
               {saleContext.propertyCommissionPercent && (
                 <Descriptions.Item label="% Comissão Imóvel">{saleContext.propertyCommissionPercent}%</Descriptions.Item>

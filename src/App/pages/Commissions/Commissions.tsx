@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Table, Button, Row, Col, Typography, Tooltip, Card, Select, DatePicker, Space } from 'antd'
 import dayjs from 'dayjs'
 import type { Dayjs } from 'dayjs'
@@ -91,6 +92,28 @@ const CommissionsManagement: React.FC = () => {
   const [selectedCommission, setSelectedCommission] = useState<Commission | null>(null)
   const [detailModalOpen, setDetailModalOpen] = useState(false)
   const [expandedRowKeys, setExpandedRowKeys] = useState<React.Key[]>([])
+  const [searchParams] = useSearchParams()
+
+  // Deep link from the sales kanban ("Comissão Gerada"): filter the list by
+  // the sale and open the commission details modal directly.
+  useEffect(() => {
+    const saleId = searchParams.get('saleId')
+    if (!saleId) return
+
+    setFilter(current => ({ ...current, page: 1, saleId }))
+    setPagination(current => ({ ...current, current: 1 }))
+
+    getCommissions({ saleId, page: 1, pageSize: 1 })
+      .then((paged) => {
+        const commission = paged.rows[0]
+        if (commission) {
+          setSelectedCommission(commission)
+          setDetailModalOpen(true)
+        }
+      })
+      .catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     const fetchAll = async () => {
