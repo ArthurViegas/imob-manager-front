@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useMemo, useState } from 'react'
 import { useDraggable, useDroppable } from '@dnd-kit/core'
 import { Phone, Envelope, Calendar, User, Lock, Check, X, Tag as TagIcon, Copy, DotsThreeVertical } from '@phosphor-icons/react'
-import { Lead, LeadSource, LeadStatus, getLeadSourceLabel } from '../../../types/lead'
+import { Lead, LeadSource, LeadStatus, getLeadSourceLabel, isDirectBrokerLead } from '../../../types/lead'
 import { Dropdown, Spin, theme } from 'antd'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import dayjs from 'dayjs'
@@ -719,7 +719,11 @@ const LeadCard: React.FC<LeadCardProps> = memo(({ lead, onEdit, onClick, onGener
                     if (rejectButtonDisabled) return
                     onRejectLead?.(lead)
                   }}
-                  title={rejectButtonDisabled ? 'Somente o corretor responsável pode recusar este lead' : 'Recusar Lead'}
+                  title={
+                    isDirectBrokerLead(lead)
+                      ? 'Leads da sua própria integração não podem ser recusados'
+                      : rejectButtonDisabled ? 'Somente o corretor responsável pode recusar este lead' : 'Recusar Lead'
+                  }
                   aria-busy={isRejectingLead}
                 >
                   {isRejectingLead ? <Spin size="small" style={{ color: '#f87171' }} /> : <X size={16} weight="bold" />}
