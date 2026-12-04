@@ -33,6 +33,7 @@ import PipelineStageFormModal from '../../components/modais/PipelineStageFormMod
 import LeadTagsModal from '../../components/modais/LeadTagsModal'
 import TagManagementModal from '../../components/modais/TagManagementModal'
 import LeadDetailsTabs from '../../components/LeadDetailsTabs/LeadDetailsTabs'
+import LeadAcceptedSummary from '../../components/LeadAcceptedSummary/LeadAcceptedSummary'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import { useAuth } from '../../../contexts/AuthContext'
 import { useThemeMode } from '../../../contexts/ThemeContext'
@@ -164,6 +165,8 @@ const LeadsKanban: React.FC = () => {
   const saleModalLeadIdRef = useRef<string | null>(null)
   const [generatingSale, setGeneratingSale] = useState(false)
   const [acceptingLeadId, setAcceptingLeadId] = useState<string | null>(null)
+  // Lead just accepted from the board: shows contact, WhatsApp and pipeline shortcuts.
+  const [acceptedLead, setAcceptedLead] = useState<Lead | null>(null)
   const [rejectingLeadId, setRejectingLeadId] = useState<string | null>(null)
   const [generatingSaleCardId, setGeneratingSaleCardId] = useState<string | null>(null)
   const [companies, setCompanies] = useState<Company[]>([])
@@ -473,8 +476,9 @@ const LeadsKanban: React.FC = () => {
       onOk: async () => {
         setAcceptingLeadId(lead.id)
         try {
-          await acceptLead(lead.id)
+          const updated = await acceptLead(lead.id)
           ui.success('Lead aceito com sucesso.')
+          setAcceptedLead(updated)
           await loadLeads()
         } catch (error) {
           ui.error('Você não pode aceitar este lead.')
@@ -2187,6 +2191,22 @@ const LeadsKanban: React.FC = () => {
       <div style={boardStyle}>
         {boardContent}
       </div>
+
+      <Modal
+        open={acceptedLead !== null}
+        onCancel={() => setAcceptedLead(null)}
+        footer={null}
+        width={480}
+        centered
+        destroyOnClose
+      >
+        {acceptedLead && (
+          <LeadAcceptedSummary
+            lead={acceptedLead}
+            onGoToPipeline={() => setAcceptedLead(null)}
+          />
+        )}
+      </Modal>
 
       <Modal
         open={detailsModalOpen}
