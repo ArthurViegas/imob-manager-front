@@ -1815,13 +1815,37 @@ dotnet watch run
 **Manual Configuration**:
 ```powershell
 # Windows PowerShell
-$env:PORTALHUB_CONNECTION_STRING = "Host=ep-damp-queen-apwm2v8e-pooler.c-7.us-east-1.aws.neon.tech; Database=neondb; Username=neondb_owner; Password=npg_V8Tc7LnhfFzO; SSL Mode=VerifyFull; Channel Binding=Require;"
+$env:PORTALHUB_CONNECTION_STRING = "Host=<neon-host>; Database=neondb; Username=neondb_owner; Password=<password>; SSL Mode=VerifyFull; Channel Binding=Require;"
 ```
 
 ```bash
 # Linux/Mac
-export PORTALHUB_CONNECTION_STRING="Host=ep-damp-queen-apwm2v8e-pooler.c-7.us-east-1.aws.neon.tech; Database=neondb; Username=neondb_owner; Password=npg_V8Tc7LnhfFzO; SSL Mode=VerifyFull; Channel Binding=Require;"
+export PORTALHUB_CONNECTION_STRING="Host=<neon-host>; Database=neondb; Username=neondb_owner; Password=<password>; SSL Mode=VerifyFull; Channel Binding=Require;"
 ```
+
+**Secret Exposure Policy — NON-NEGOTIABLE**:
+
+Credentials, connection strings, passwords, tokens, API keys and any other
+secret MUST NEVER be committed to any git repository — including
+documentation files (SPEC.md, README, docs/, specs/, AGENTS.md), config
+files (appsettings*.json), scripts, or code comments. This rule is absolute;
+a single violation requires immediate credential rotation.
+
+- **Allowed locations for real values**: environment variables, .NET user
+  secrets, `.env` files covered by `.gitignore`, and provider dashboards
+  (Render, Vercel, Neon, R2, Uazapi, Google, SMTP).
+- **Documentation and examples MUST use placeholders** (`<password>`,
+  `your_token`, `Host=<host>`) — never real values, not even "for reference".
+- **Before every commit**, verify no secret is staged, e.g.:
+  `git diff --cached | grep -inE "password=|npg_|secret|token|apikey|api_key"`
+  plus a repo-wide scan for known secret patterns.
+- **GitHub push protection / secret scanning must stay enabled** on all
+  repositories; never bypass or disable it.
+- **If a secret is ever committed**: rotate the credential immediately —
+  git history preserves it even after the file is sanitized — then clean the
+  file and, when required, rewrite history. Incident of 2026-12-02: a Neon
+  connection string with its password was committed to `SPEC.md` and flagged
+  by Neon; passwords were rotated and the spec sanitized.
 
 **Configuration Loading Order** (ASP.NET Core):
 1. appsettings.json (empty/null for sensitive values)
