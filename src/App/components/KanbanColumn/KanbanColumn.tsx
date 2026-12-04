@@ -4,7 +4,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { theme, Dropdown, Select, Tooltip, Spin, Pagination, Card, Typography, Button, type MenuProps } from 'antd'
 import { DotsThreeVertical, PencilSimple, Trash, ArrowLeft, ArrowRight, Info, DownloadSimple, MicrosoftExcelLogo, FilePdf } from '@phosphor-icons/react'
 import { useThemeMode } from '../../../contexts/ThemeContext'
-import { Lead, LeadStatus, LEAD_STATUS_LABELS } from '../../../types/lead'
+import { Lead, LeadStatus, LEAD_STATUS_LABELS, isDirectBrokerLead } from '../../../types/lead'
 import { PipelineStage } from '../../../types/pipelineStage'
 import { stageFunctionMenuItems } from '../../../utils/pipelineStageMenu'
 import LeadCard from '../LeadCard/LeadCard'
@@ -513,7 +513,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
                         canAcceptLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId}
                         isAcceptingLead={acceptingLeadId === lead.id}
                         onRejectLead={onRejectLead}
-                        canRejectLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId}
+                        canRejectLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId && !isDirectBrokerLead(lead)}
                         isRejectingLead={rejectingLeadId === lead.id}
                         isAwaitingAcceptance={
                           !isAdmin && (
@@ -555,7 +555,7 @@ const KanbanColumn: React.FC<KanbanColumnProps> = memo(({ stage, leads, onEdit, 
                 canAcceptLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId}
                 isAcceptingLead={acceptingLeadId === lead.id}
                 onRejectLead={onRejectLead}
-                canRejectLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId}
+                canRejectLead={lead.status === LeadStatus.AwaitingAcceptance && lead.assignedBrokerId === currentUserId && !isDirectBrokerLead(lead)}
                 isRejectingLead={rejectingLeadId === lead.id}
                 isAwaitingAcceptance={
                   !isAdmin && (

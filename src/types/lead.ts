@@ -218,19 +218,34 @@ export const LEAD_STATUS_COLORS: Record<LeadStatus, string> = {
   [LeadStatus.Converted]: '#52c41a',
 }
 
+/** Distribution method of a lead delivered by the broker's own integration token (no roulette). */
+export const DIRECT_BROKER_DISTRIBUTION = 'DIRECT_BROKER'
+
+/**
+ * True for a lead received through the broker's own integration token (no
+ * roulette). It must be accepted like a roulette lead, but never expires and
+ * cannot be rejected.
+ */
+export function isDirectBrokerLead(lead: Pick<Lead, 'currentDistributionMethod'>): boolean {
+  return lead.currentDistributionMethod === DIRECT_BROKER_DISTRIBUTION
+}
+
 /**
  * Returns true when the given user is allowed to see the lead's contact data
  * (phone, email, notes and personal info). Mirrors the API masking rule:
  * ADMIN always sees; a BROKER sees after the lead is accepted and assigned to
  * them, or at any time when they are the lead's owner (e.g. it came through
- * their own integration), even while a roulette has it with a teammate. When
- * in doubt, prefer `lead.contactInfoRestricted` returned by the API — this
+ * their own integration) while a roulette has it with a teammate. A lead from
+ * the broker's own integration (no roulette) stays hidden until they accept it.
+ * When in doubt, prefer `lead.contactInfoRestricted` returned by the API — this
  * helper is a client-side convenience for enabling/disabling UI actions.
  */
-export function canViewLeadContact(lead: Pick<Lead, 'acceptedAt' | 'assignedBrokerId' | 'ownerBrokerId' | 'contactInfoRestricted'>, user?: User | null): boolean {
+export function canViewLeadContact(lead: Pick<Lead, 'acceptedAt' | 'assignedBrokerId' | 'ownerBrokerId' | 'contactInfoRestricted' | 'currentDistributionMethod'>, user?: User | null): boolean {
   if (lead.contactInfoRestricted) return false
   if (!user) return false
   if ((user?.profileType === ProfileType.ADMIN || user?.profileType === ProfileType.REGIONAL_MASTER)) return true
-  if (lead.ownerBrokerId === user.id) return true
-  return !!lead.acceptedAt && !!lead.assignedBrokerId && lead.assignedBrokerId === user.id
+  const isAccepted = !!lead.acceptedAt && !!lead.assignedBrokerId && lead.assignedBrokerId === user.id
+  const isPendingOwnDirectLead = isDirectBrokerLead(lead) && lead.assignedBrokerId === user.id && !lead.acceptedAt
+  if (lead.ownerBrokerId === user.id && !isPendingOwnDirectLead) return true
+  return isAccepted
 }
