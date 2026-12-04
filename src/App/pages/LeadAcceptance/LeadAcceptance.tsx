@@ -1,24 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Button, Spin, Tag, theme, Tooltip } from 'antd'
+import { Button, Spin, theme, Tooltip } from 'antd'
 import {
   CheckCircle,
-  Copy,
   Lock,
-  Phone,
-  Envelope,
-  WhatsappLogo,
   Kanban,
   XCircle,
-  Megaphone,
   WarningCircle,
-  User as UserIcon,
 } from '@phosphor-icons/react'
 import { getLeadById, acceptLead, rejectLead } from '../../../services/leadService'
-import { getLeadSourceLabel, LeadStatus, type Lead } from '../../../types/lead'
-import { digitsOnly, formatPhoneNumber } from '../../common/helpers'
+import { isDirectBrokerLead, LeadStatus, type Lead } from '../../../types/lead'
 import { useUiFeedback } from '../../../hooks/useUiFeedback'
 import LeadAcceptanceCountdown from '../../components/LeadCountdown/LeadAcceptanceCountdown'
+import LeadAcceptedSummary from '../../components/LeadAcceptedSummary/LeadAcceptedSummary'
 import logo from '../../../assets/logo.png'
 import axios from 'axios'
 
@@ -161,38 +155,6 @@ const LeadAcceptancePage: React.FC = () => {
     })
   }
 
-  const handleCopyContact = async () => {
-    if (!lead) return
-    const phone = formatPhoneNumber(lead.phoneNumber ?? '')
-    const text = phone !== '-' ? `${lead.name} - ${phone}` : lead.name
-    try {
-      await navigator.clipboard.writeText(text)
-      ui.success('Dados do cliente copiados')
-    } catch {
-      try {
-        const textarea = document.createElement('textarea')
-        textarea.value = text
-        textarea.style.position = 'fixed'
-        textarea.style.opacity = '0'
-        document.body.appendChild(textarea)
-        textarea.select()
-        document.execCommand('copy')
-        document.body.removeChild(textarea)
-        ui.success('Dados do cliente copiados')
-      } catch {
-        ui.error('Não foi possível copiar')
-      }
-    }
-  }
-
-  const handleOpenWhatsApp = () => {
-    if (!lead?.phoneNumber) return
-    const digits = digitsOnly(lead.phoneNumber)
-    if (!digits) return
-    const withCountryCode = digits.length <= 11 ? `55${digits}` : digits
-    window.open(`https://wa.me/${withCountryCode}`, '_blank', 'noopener,noreferrer')
-  }
-
   const goToPipeline = () => navigate('/leads/kanban')
 
   const pageStyle: React.CSSProperties = {
@@ -238,24 +200,6 @@ const LeadAcceptancePage: React.FC = () => {
     fontSize: 14,
     color: token.colorTextSecondary,
     lineHeight: 1.6,
-  }
-
-  const sectionLabelStyle: React.CSSProperties = {
-    fontSize: 11,
-    fontWeight: 700,
-    textTransform: 'uppercase',
-    letterSpacing: '0.06em',
-    color: token.colorTextSecondary,
-    marginBottom: 8,
-  }
-
-  const infoRowStyle: React.CSSProperties = {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 10,
-    fontSize: 14,
-    color: token.colorText,
-    padding: '6px 0',
   }
 
   const renderMessage = (icon: React.ReactNode, title: string, message: string, showPipelineButton = true) => (
@@ -357,120 +301,34 @@ const LeadAcceptancePage: React.FC = () => {
               >
                 Aceitar lead
               </Button>
-              <Button
-                size="large"
-                block
-                danger
-                type="text"
-                loading={actionLoading === 'reject'}
-                disabled={actionLoading !== null}
-                onClick={handleReject}
-                style={{ height: 48 }}
+              <Tooltip
+                title={lead && isDirectBrokerLead(lead)
+                  ? 'Leads da sua própria integração não podem ser recusados'
+                  : undefined}
               >
-                Não aceitar
-              </Button>
+                {/* span wrapper: tooltips don't fire on disabled buttons */}
+                <span style={{ display: 'block' }}>
+                  <Button
+                    size="large"
+                    block
+                    danger
+                    type="text"
+                    loading={actionLoading === 'reject'}
+                    disabled={actionLoading !== null || (!!lead && isDirectBrokerLead(lead))}
+                    onClick={handleReject}
+                    style={{ height: 48 }}
+                  >
+                    Não aceitar
+                  </Button>
+                </span>
+              </Tooltip>
             </div>
           </div>
         )
 
       case 'accepted':
         if (!lead) return null
-        const hasCampaignInfo = Boolean(
-          lead.campaignName || lead.adSetName || lead.adName || lead.leadRouletteName || lead.sourceRaw
-        )
-        const hasPhone = Boolean(digitsOnly(lead.phoneNumber))
-        return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <div style={centeredStyle}>
-              <CheckCircle size={48} weight="fill" color="#22c55e" />
-              <h1 style={titleStyle}>Lead aceito!</h1>
-            </div>
-
-            <div>
-              <div style={sectionLabelStyle}>Contato</div>
-              <div style={infoRowStyle}>
-                <UserIcon size={18} style={{ color: token.colorTextSecondary, flexShrink: 0 }} />
-                <span style={{ fontWeight: 600 }}>{lead.name}</span>
-              </div>
-              {lead.phoneNumber && (
-                <div style={infoRowStyle}>
-                  <Phone size={18} style={{ color: token.colorTextSecondary, flexShrink: 0 }} />
-                  <span>{formatPhoneNumber(lead.phoneNumber)}</span>
-                </div>
-              )}
-              {lead.email && (
-                <div style={infoRowStyle}>
-                  <Envelope size={18} style={{ color: token.colorTextSecondary, flexShrink: 0 }} />
-                  <span style={{ wordBreak: 'break-all' }}>{lead.email}</span>
-                </div>
-              )}
-              <div style={infoRowStyle}>
-                <Tag color="orange" style={{ margin: 0 }}>{getLeadSourceLabel(lead)}</Tag>
-                {lead.pipelineStageName && (
-                  <span style={{ fontSize: 12, color: token.colorTextSecondary }}>
-                    Etapa: {lead.pipelineStageName}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {hasCampaignInfo && (
-              <div>
-                <div style={sectionLabelStyle}>
-                  <Megaphone size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />
-                  Origem & Campanha
-                </div>
-                {lead.campaignName && <div style={infoRowStyle}>Campanha: {lead.campaignName}</div>}
-                {lead.adSetName && <div style={infoRowStyle}>Conjunto: {lead.adSetName}</div>}
-                {lead.adName && <div style={infoRowStyle}>Anúncio: {lead.adName}</div>}
-                {lead.leadRouletteName && <div style={infoRowStyle}>Roleta: {lead.leadRouletteName}</div>}
-                {lead.sourceRaw && <div style={infoRowStyle}>Origem bruta: {lead.sourceRaw}</div>}
-              </div>
-            )}
-
-            {lead.notes && (
-              <div>
-                <div style={sectionLabelStyle}>Observações</div>
-                <p style={{ ...bodyTextStyle, textAlign: 'left' }}>{lead.notes}</p>
-              </div>
-            )}
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <Tooltip title={!hasPhone ? 'Lead sem telefone cadastrado' : undefined}>
-                <Button
-                  type="primary"
-                  size="large"
-                  block
-                  icon={<WhatsappLogo size={20} weight="fill" />}
-                  disabled={!hasPhone}
-                  onClick={handleOpenWhatsApp}
-                  style={{ height: 52, fontWeight: 600, background: hasPhone ? '#22c55e' : undefined }}
-                >
-                  Chamar no WhatsApp
-                </Button>
-              </Tooltip>
-              <Button
-                size="large"
-                block
-                icon={<Copy size={18} weight="bold" />}
-                onClick={() => void handleCopyContact()}
-                style={{ height: 48 }}
-              >
-                Copiar dados do cliente
-              </Button>
-              <Button
-                size="large"
-                block
-                type="text"
-                icon={<Kanban size={18} weight="bold" />}
-                onClick={goToPipeline}
-                style={{ height: 48 }}
-              >
-                Ir para o Pipeline
-              </Button>
-            </div>
-          </div>
-        )
+        return <LeadAcceptedSummary lead={lead} onGoToPipeline={goToPipeline} />
     }
   }
 
