@@ -5,8 +5,12 @@ import type { LeadDateFilter } from '../types/dateFilter'
 
 export const getLeads = async (period?: LeadDateFilter): Promise<Lead[]> => {
   const hasPeriod = period?.startDate || period?.endDate || period?.analysisStartDate || period?.analysisEndDate
+  // dateType only matters alongside startDate/endDate; omit it otherwise.
+  const { dateType, ...dates } = period ?? {}
   const { data } = await api.get<Lead[]>('/leads', {
-    params: hasPeriod ? period : undefined,
+    params: hasPeriod
+      ? { ...dates, ...(dateType && (dates.startDate || dates.endDate) ? { dateType } : {}) }
+      : undefined,
   })
   return data
 }
