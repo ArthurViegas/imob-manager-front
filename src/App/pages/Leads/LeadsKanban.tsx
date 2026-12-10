@@ -20,7 +20,8 @@ import { getLeadBusinessStatuses } from '../../../services/leadBusinessStatusSer
 import type { Tag as TagModel } from '../../../types/tag'
 import type { LeadBusinessStatus } from '../../../types/leadBusinessStatus'
 import { ProfileType, type User } from '../../../types/auth'
-import type { EntryPeriodFilter } from '../../../types/dateFilter'
+import type { EntryPeriodFilter, LeadDateFilterType } from '../../../types/dateFilter'
+import { getDateRangePresets, isDatePresetKey, matchDatePreset, resolveDatePreset, type DatePresetKey } from '../../../utils/datePresets'
 import KanbanColumn, { type ResponseFilter } from '../../components/KanbanColumn/KanbanColumn'
 import LeadCard from '../../components/LeadCard/LeadCard'
 import LeadFormModal from '../../components/modais/LeadFormModal'
@@ -46,12 +47,37 @@ import { isNightWindow } from '../../../utils/pollingWindow'
 // do Lead catalog, string), so old persisted values must not be restored as-is.
 const LEAD_KANBAN_FILTERS_VERSION = 2
 
+// Full page reload interval. Keeps relative date shortcuts ("Hoje", "Últimos
+// 7 dias"...) and the app bundle fresh when the board stays open for long.
+const PAGE_RELOAD_INTERVAL_MS = 2 * 60 * 60 * 1000
+const PAGE_RELOAD_CHECK_MS = 60 * 1000
+
+const DATE_TYPE_OPTIONS: { value: LeadDateFilterType; label: string }[] = [
+  { value: 'Created', label: 'Criação' },
+  { value: 'Moved', label: 'Movimentação' },
+]
+
+const toEntryPeriod = ([start, end]: [Dayjs, Dayjs]): EntryPeriodFilter => ({
+  startDate: start.startOf('day').toISOString(),
+  endDate: end.endOf('day').toISOString(),
+})
+
+// Avoid reloading while the user is in the middle of something (open modal
+// or drawer with possibly unsaved edits).
+const hasOpenOverlay = (): boolean =>
+  Array.from(document.querySelectorAll<HTMLElement>('.ant-modal-wrap, .ant-drawer-open'))
+    .some((element) => window.getComputedStyle(element).display !== 'none')
+
 type PersistedLeadKanbanFilters = {
   version: number
   searchTerm: string
   originFilter: string | null
   brokerFilter: string | null
   entryPeriod?: EntryPeriodFilter
+  // Shortcut that produced entryPeriod ("Hoje", "Este mês"...). When present
+  // the period is recomputed on restore instead of reusing stale dates.
+  entryPeriodPreset?: DatePresetKey
+  dateType?: LeadDateFilterType
   responseFilters: Record<string, ResponseFilter>
   visitFilter: 'all' | 'scheduled' | 'done'
   closingFilter: 'all' | 'scheduled' | 'done'
@@ -152,6 +178,8 @@ const LeadsKanban: React.FC = () => {
   // filter change (clearing the broker can add every lead back to the board).
   const deferredBrokerFilter = useDeferredValue(brokerFilter)
   const [entryPeriod, setEntryPeriod] = useState<EntryPeriodFilter | undefined>()
+  const [entryPeriodPreset, setEntryPeriodPreset] = useState<DatePresetKey | undefined>()
+  const [dateType, setDateType] = useState<LeadDateFilterType>('Created')
   const [brokers, setBrokers] = useState<User[]>([])
   const [detailsModalOpen, setDetailsModalOpen] = useState(false)
   const [detailsActiveTab, setDetailsActiveTab] = useState('details')
@@ -254,6 +282,8 @@ const LeadsKanban: React.FC = () => {
   leadsRef.current = leads
   const entryPeriodRef = useRef<EntryPeriodFilter | undefined>(entryPeriod)
   entryPeriodRef.current = entryPeriod
+  const dateTypeRef = useRef<LeadDateFilterType>(dateType)
+  dateTypeRef.current = dateType
 
   useEffect(() => {
     if (!filterScope || !user) return
@@ -295,7 +325,18 @@ const LeadsKanban: React.FC = () => {
             ? user.id
             : null,
     )
-    setEntryPeriod(stored?.entryPeriod)
+    const storedPreset = stored?.entryPeriodPreset
+    const restoredPreset = isDatePresetKey(storedPreset) ? storedPreset : undefined
+    const restoredPresetRange = restoredPreset ? resolveDatePreset(restoredPreset) : undefined
+    const restoredPeriod = restoredPresetRange ? toEntryPeriod(restoredPresetRange) : stored?.entryPeriod
+    const restoredDateType: LeadDateFilterType = stored?.dateType === 'Moved' ? 'Moved' : 'Created'
+    setEntryPeriod(restoredPeriod)
+    setEntryPeriodPreset(restoredPresetRange ? restoredPreset : undefined)
+    setDateType(restoredDateType)
+    // Update the refs right away so the first board load already uses the
+    // restored filter instead of waiting for the next render/poll.
+    entryPeriodRef.current = restoredPeriod
+    dateTypeRef.current = restoredDateType
     const restoredResponseFilters = stored?.responseFilters ?? {}
     const restoredBrokerFilter = isRegionalMaster
       ? null
@@ -330,6 +371,8 @@ const LeadsKanban: React.FC = () => {
       originFilter,
       brokerFilter,
       entryPeriod,
+      entryPeriodPreset,
+      dateType,
       responseFilters,
       visitFilter,
       closingFilter,
@@ -347,7 +390,9 @@ const LeadsKanban: React.FC = () => {
   }, [
     brokerFilter,
     closingFilter,
+    dateType,
     entryPeriod,
+    entryPeriodPreset,
     filterScope,
     qualificationFilter,
     restoredFilterScope,
@@ -383,7 +428,7 @@ const LeadsKanban: React.FC = () => {
   const loadLeads = useCallback(async (period: EntryPeriodFilter | undefined = entryPeriod) => {
     setLoading(true)
     try {
-      const data = await getLeads(period)
+      const data = await getLeads(period ? { ...period, dateType: dateTypeRef.current } : period)
       setLeads(await mergeLeadsPreservingRefs(leadsRef.current, data))
     } catch (error) {
       ui.error('Erro ao carregar leads')
@@ -643,11 +688,9 @@ const LeadsKanban: React.FC = () => {
 
   const handleEntryPeriodChange = useCallback((dates: [Dayjs | null, Dayjs | null] | null) => {
     if (dates?.[0] && dates[1]) {
-      const period = {
-        startDate: dates[0].startOf('day').toISOString(),
-        endDate: dates[1].endOf('day').toISOString(),
-      }
+      const period = toEntryPeriod([dates[0], dates[1]])
       setEntryPeriod(period)
+      setEntryPeriodPreset(matchDatePreset(dates[0], dates[1]))
       void loadLeads(period)
       if (responseFilters[stages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id ?? ''] === 'expired') {
         setExpiredPage(1)
@@ -661,6 +704,7 @@ const LeadsKanban: React.FC = () => {
     }
 
     setEntryPeriod(undefined)
+    setEntryPeriodPreset(undefined)
     void loadLeads({})
     if (responseFilters[stages.find((stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry)?.id ?? ''] === 'expired') {
       setExpiredPage(1)
@@ -677,6 +721,9 @@ const LeadsKanban: React.FC = () => {
     setOriginFilter(null)
     setBrokerFilter(null)
     setEntryPeriod(undefined)
+    setEntryPeriodPreset(undefined)
+    setDateType('Created')
+    dateTypeRef.current = 'Created'
     const entryStageId = stages.find(
       (stage) => stage.requiredStageType?.code === REQUIRED_STAGE_CODES.LeadEntry,
     )?.id
@@ -696,6 +743,7 @@ const LeadsKanban: React.FC = () => {
     try {
       await downloadLeadsReport(format, {
         ...entryPeriod,
+        dateType: entryPeriod ? dateType : undefined,
         search: searchTerm,
         origin: originFilter,
         assignedBrokerIds: brokerFilter ? [brokerFilter] : undefined,
@@ -716,11 +764,21 @@ const LeadsKanban: React.FC = () => {
     } catch {
       ui.error('Não foi possível exportar o relatório')
     }
-  }, [entryPeriod, searchTerm, originFilter, brokerFilter, visitFilter, closingFilter, qualificationFilter, ui])
+  }, [entryPeriod, dateType, searchTerm, originFilter, brokerFilter, visitFilter, closingFilter, qualificationFilter, ui])
+
+  const handleDateTypeChange = useCallback((value: LeadDateFilterType) => {
+    setDateType(value)
+    dateTypeRef.current = value
+    if (entryPeriod) {
+      void loadLeads(entryPeriod)
+    }
+  }, [entryPeriod, loadLeads])
 
   const refreshLeadsSilently = async () => {
     try {
-      const data = await getLeads(entryPeriodRef.current)
+      const data = await getLeads(
+        entryPeriodRef.current ? { ...entryPeriodRef.current, dateType: dateTypeRef.current } : undefined,
+      )
       const currentIds = new Set(leadsRef.current.map((l) => l.id))
       const newLeads = data.filter((l) => !currentIds.has(l.id))
 
@@ -813,6 +871,28 @@ const LeadsKanban: React.FC = () => {
         refreshLeadsSilently()
       }
     }, POLL_INTERVAL_MS)
+
+    return () => clearInterval(interval)
+  }, [])
+
+  // Persisted filters can be restored after the initial load (e.g. when the
+  // auth user arrives late); reload the board with them right away.
+  useEffect(() => {
+    if (!restoredFilterScope) return
+    void loadLeads(entryPeriodRef.current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restoredFilterScope])
+
+  // Reload the whole page every 2h so relative shortcuts ("Hoje"...) are
+  // recomputed. Filters survive through localStorage. Postponed while the
+  // user is dragging or has a modal/drawer open.
+  useEffect(() => {
+    const loadedAt = Date.now()
+    const interval = setInterval(() => {
+      if (Date.now() - loadedAt < PAGE_RELOAD_INTERVAL_MS) return
+      if (isDraggingRef.current || hasOpenOverlay()) return
+      window.location.reload()
+    }, PAGE_RELOAD_CHECK_MS)
 
     return () => clearInterval(interval)
   }, [])
@@ -2079,12 +2159,22 @@ const LeadsKanban: React.FC = () => {
                 style={inputStyle}
               />
 
+              <Select<LeadDateFilterType>
+                size={isMobile ? 'large' : 'small'}
+                value={dateType}
+                onChange={handleDateTypeChange}
+                options={DATE_TYPE_OPTIONS}
+                aria-label="Tipo de data"
+                style={{ ...selectStyle, width: isMobile ? '100%' : '140px' }}
+              />
+
               <DatePicker.RangePicker
                 size={isMobile ? 'large' : 'small'}
                 value={entryPeriod ? [dayjs(entryPeriod.startDate), dayjs(entryPeriod.endDate)] : null}
                 onChange={handleEntryPeriodChange}
+                presets={getDateRangePresets()}
                 format="DD/MM/YYYY"
-                placeholder={['Data inicial', 'Data final']}
+                placeholder={dateType === 'Moved' ? ['Movimentação inicial', 'Movimentação final'] : ['Data inicial', 'Data final']}
                 style={{ ...selectStyle, width: isMobile ? '100%' : '250px' }}
               />
 
